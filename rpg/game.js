@@ -1,8 +1,13 @@
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
-const STORE='veronium-rpg-v1';
-let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE)||'null')}catch{}
+const STORE='veronium-rpg-v1',SAMPLE_STORE='veronium-rpg-sample-v1',VOICE_STORE='veronium-rpg-voice-v2';
+function readSave(key){try{const value=JSON.parse(localStorage.getItem(key)||'null');return value?.game?.action?value:null}catch{return null}}
+function isSampleSave(value){return value?.game?.token==='sample'||(!value?.game?.token&&value?.demo===true)}
+let saved=readSave(STORE),sampleSaved=readSave(SAMPLE_STORE);
+// Migrate legacy sample saves without ever deleting or replacing a real campaign.
+if(isSampleSave(saved)){if(!sampleSaved){sampleSaved=saved;try{localStorage.setItem(SAMPLE_STORE,JSON.stringify(sampleSaved))}catch{}}saved=null}
+if(sampleSaved&&!isSampleSave(sampleSaved))sampleSaved=null;
 const VOICES=[
  {id:'af_heart',name:'Hearth',description:'Female · warm'},
  {id:'am_michael',name:'Aldric',description:'Male · calm'},
@@ -18,7 +23,7 @@ const VOICES=[
 ];
 const DEFAULT_VOICE='af_heart';
 const QUICK_VOICES=new Set(['af_heart','am_michael']);
-const preferred=localStorage.getItem('veronium-rpg-voice-v2');
+const preferred=localStorage.getItem(VOICE_STORE)||saved?.voice||sampleSaved?.voice;
 const migrateVoice=v=>VOICES.some(x=>x.id===v)?v:DEFAULT_VOICE;
 let game=null,journal=[],mode='generate',gender='Male',voice=migrateVoice(preferred||DEFAULT_VOICE),demo=false,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null,mediaCancel=null,previewStop=null,dialogResume=null;
 const audioCache=new Map();
@@ -70,10 +75,16 @@ music.addEventListener('play',syncMusic);music.addEventListener('pause',syncMusi
 music.addEventListener('error',()=>{syncMusic();$('musicToggle').title='Music could not load. Tap to retry.'});
 syncMusic();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
-function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');if(id==='game')startMusic();else stopMusic();window.scrollTo(0,0)}
-function persist(){try{localStorage.setItem(STORE,JSON.stringify({game,journal,demo,voice}));saved={game,journal,demo,voice}}catch{}}
+function show(id){if(id==='home')warmState=null;for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');if(id==='game')startMusic();else stopMusic();window.scrollTo(0,0)}
+function persist(){
+  if(!game)return;
+  const sample=game.token==='sample',value={game,journal,demo:sample,voice};
+  if(sample)sampleSaved=value;else saved=value;
+  try{localStorage.setItem(sample?SAMPLE_STORE:STORE,JSON.stringify(value))}catch{}
+  updateResume();
+}
 function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Hearth'}
-function chooseVoice(v){voice=migrateVoice(v);try{localStorage.setItem('veronium-rpg-voice-v2',voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
+function chooseVoice(v){voice=migrateVoice(v);try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
 chooseVoice(voice);
 function stopAudio(){playVersion++;playing=false;speechPaused=false;if(mediaCancel){const cancel=mediaCancel;mediaCancel=null;cancel()}if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$('pause').textContent='Pause';$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('audioStatus').classList.add('hidden')}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
@@ -93,10 +104,11 @@ function progressText(text,ratio){
   const current=parts[i];if($('storyText').textContent!==current)subtitle(current);
 }
 async function getAudio(scene,index,v,preview=false,ticket=null){
-  const key=(preview?'preview':scene.turn+':'+scene.narration[index])+':'+v;
+  const sample=!preview&&(scene.token==='sample'||(demo&&!scene.token&&!ticket));
+  const key=(preview?'preview':(sample?'sample:':'quest:')+scene.turn+':'+scene.narration[index])+':'+v;
   if(audioCache.has(key))return audioCache.get(key);
   const body=ticket?{voice:v,ticket}:{voice:v,token:scene.token||game?.token,turn:scene.turn,index};
-  const request=preview?fetch(API+'/voice?preview='+encodeURIComponent(v)):fetch(API+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const request=preview?fetch(API+'/voice?preview='+encodeURIComponent(v)):sample?fetch(API+'/voice?'+new URLSearchParams({sample:scene.narration[index],voice:v})):fetch(API+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const p=request.then(async r=>{
     if(!r.ok){let message='Voice unavailable';try{message=(await r.json()).error||message}catch{}throw Error(message)}
     const blob=await r.blob();if(!blob.size||!blob.type.startsWith('audio/'))throw Error('No playable audio returned');
@@ -136,11 +148,11 @@ function speakDevice(text,v,onStart=()=>{},onProgress=()=>{}){
 }
 function storyParagraphs(scene,index,all=false){$('storyText').replaceChildren(...scene.narration.map((p,i)=>el('p',p,all?'':i<index?'past':i>index?'future':'')))}
 function finishNarration(scene,full=true){hideLoading();if(full)storyParagraphs(scene,scene.narration.length,true);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;storyParagraphs(game,game.narration.length,true);renderAction()}}
-function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent='Narration did not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{stopAudio();finishNarration(scene,true)}}
+function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent=voiceName(voice)+' could not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{stopAudio();finishNarration(scene,true)}}
 async function narrate(scene){
   stopAudio();const v=playVersion;activeScene=scene;$('actionArea').classList.add('hidden');$('voiceNotice').classList.add('hidden');
   if(voice==='off'){finishNarration(scene,true);return}
-  const selected=voice,useDevice=selected==='browser'||demo;
+  const selected=voice,useDevice=selected==='browser';
   playing=true;loadingAudio('Preparing '+voiceName(useDevice?'browser':selected)+'…');$('pause').classList.remove('hidden');$('skip').classList.remove('hidden');
   const prefetch=useDevice?[]:scene.narration.map((_,i)=>getAudio(scene,i,selected).then(url=>({url}),error=>({error})));
   for(let i=0;i<scene.narration.length;i++){
@@ -222,13 +234,23 @@ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.da
 for(const b of document.querySelectorAll('[data-gender]'))b.onclick=()=>{gender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b))};
 $('voiceChooser').onclick=()=>openNarrator();
 $('narratorBtn').onclick=()=>openNarrator();
-$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}if(saved?.game?.action?.type!=='end'&&saved?.game&&!confirm('Replace your saved adventure with a new one?'))return;game=null;journal=[];warmState=null;$('setupError').textContent='';dispatch({character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
+$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}const existing=demo?sampleSaved:saved;if(existing?.game?.action?.type!=='end'&&existing?.game&&!confirm(demo?'Replace your saved sample quest? Your main adventure is safe.':'Replace your saved adventure with a new one?'))return;game=null;journal=[];warmState=null;$('setupError').textContent='';dispatch({character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first)};
 $('replay').onclick=()=>{if(!busy&&activeScene)narrate(activeScene)};
 $('skip').onclick=()=>{const scene=activeScene;stopAudio();if(scene)finishNarration(scene)};
 $('pause').onclick=()=>{if(!playing)return;speechPaused=!speechPaused;$('pause').textContent=speechPaused?'Resume':'Pause';if(currentAudio){if(speechPaused)currentAudio.pause();else currentAudio.play().catch(()=>{})}if('speechSynthesis'in window){if(speechPaused)speechSynthesis.pause();else speechSynthesis.resume()}};
-function updateResume(){$('resumeBtn').classList.toggle('hidden',!saved?.game||saved.game.action.type==='end')};updateResume();
-$('resumeBtn').onclick=()=>{if(!saved?.game)return;game=saved.game;journal=saved.journal||[];demo=!!saved.demo;chooseVoice(localStorage.getItem('veronium-rpg-voice-v2')||DEFAULT_VOICE);renderGame(game,false)};
+function updateResume(){
+  $('resumeBtn').classList.toggle('hidden',!saved?.game||saved.game.action.type==='end');
+  $('resumeSampleBtn').classList.toggle('hidden',!sampleSaved?.game||sampleSaved.game.action.type==='end');
+}
+function resumeAdventure(value){
+  if(!value?.game||busy)return;
+  stopAudio();warmState=null;game=value.game;journal=value.journal||[];demo=isSampleSave(value);
+  chooseVoice(localStorage.getItem(VOICE_STORE)||value.voice||DEFAULT_VOICE);renderGame(game,false);
+}
+updateResume();
+$('resumeBtn').onclick=()=>resumeAdventure(saved);
+$('resumeSampleBtn').onclick=()=>resumeAdventure(sampleSaved);
 function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('panelBody')}
 function stopPreview(){if(previewStop){const cancel=previewStop;previewStop=null;cancel()}}
 function openNarrator(){
@@ -267,7 +289,7 @@ function openNarrator(){
     const use=el('button',item.id===voice?'Selected':'Use','use-voice');use.type='button';use.disabled=item.id===voice;use.onclick=()=>{++previewGeneration;stopPreview();chooseVoice(item.id);if(inGame&&game){persist();dialogResume={scene:game,wasPlaying:true}}$('panel').close()};
     card.append(listen,use);if(item.id==='browser'||item.id==='off')otherList.append(card);else if(QUICK_VOICES.has(item.id)||item.id===voice)list.append(card);else moreList.append(card);
   }
-  if(demo)body.append(el('p','The offline sample quest uses the device voice (or text only). Cloud voice previews work here; AI adventures use the selected narrator.','voice-intro'));
+  if(demo)body.append(el('p','The sample uses your selected narrator. Its story and progress are separate from your main adventure.','voice-intro'));
 }
 $('closePanel').onclick=()=>$('panel').close();$('panel').addEventListener('click',e=>{if(e.target===$('panel'))$('panel').close()});
 $('panel').addEventListener('close',()=>{stopPreview();const resume=dialogResume;dialogResume=null;if(resume&&!busy){if(resume.wasPlaying)narrate(resume.scene);else finishNarration(game,true)}});
