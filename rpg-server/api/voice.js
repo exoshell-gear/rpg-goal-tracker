@@ -13,17 +13,23 @@ const voices={
   'af_heart':{model:'hexgrad/Kokoro-82M',voice:'af_heart'}
 };
 const previewText='You step into the tavern, and the whole place smells of fresh bread. A man in the corner waves you over. “Well, look who finally made it! Come on, I have something to show you.”';
-function audioResponse(res,buf,type){if(!buf.length)throw Error('Empty audio');res.setHeader('Content-Type',type||'audio/mpeg');res.setHeader('Content-Length',String(buf.length));return res.status(200).send(buf)}
+function audioResponse(res,buf,type,publicPreview=false){
+  if(!buf.length)throw Error('Empty audio');
+  if(publicPreview){res.removeHeader('Vary');res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','public, max-age=31536000, immutable');res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=31536000');}
+  res.setHeader('Content-Type',type||'audio/mpeg');res.setHeader('Content-Length',String(buf.length));return res.status(200).send(buf)
+}
 export default async function handler(req,res){
   cors(req,res);
   if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});
   if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
+  const publicPreview=req.method==='GET';
+  if(publicPreview){const q=new URL(req.url,'https://veronium-rpg-api.vercel.app').searchParams;if([...q.keys()].length!==1||!q.has('preview')||!Object.hasOwn(voices,q.get('preview')))return res.status(400).json({error:'Unknown narrator sample.'});}
+  else if(req.method!=='POST')return res.status(405).json({error:'Use POST for narration or GET for a sample.'});
   if(!tokenKey())return res.status(503).json({error:'Voice service is not configured.'});
   if(!rate(req,'voice',35))return res.status(429).json({error:'Voice rate limit reached.'});
   try{
-    const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
-    const selected=voices[b.voice];
+    const b=publicPreview?{preview:true,voice:new URL(req.url,'https://veronium-rpg-api.vercel.app').searchParams.get('preview')}:typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+    const selected=Object.hasOwn(voices,b.voice)?voices[b.voice]:null;
     if(!selected)return res.status(400).json({error:'Unknown narrator.'});
     let text;
     if(b.preview===true)text=previewText;
@@ -51,8 +57,8 @@ export default async function handler(req,res){
       const data=await r.json(),audio=data.audio;
       if(typeof audio!=='string')throw Error('No audio returned.');
       const [prefix,base64]=audio.includes(',')?audio.split(','):[null,audio];
-      const buf=Buffer.from(base64,'base64');console.log('RPG timing voice audio',JSON.stringify({model:selected.model,ms:Date.now()-started,bytes:buf.length}));return audioResponse(res,buf,prefix?.match(/data:([^;]+)/)?.[1]||'audio/mpeg');
+      const buf=Buffer.from(base64,'base64');console.log('RPG timing voice audio',JSON.stringify({model:selected.model,ms:Date.now()-started,bytes:buf.length}));return audioResponse(res,buf,prefix?.match(/data:([^;]+)/)?.[1]||'audio/mpeg',publicPreview);
     }
-    const buf=Buffer.from(await r.arrayBuffer());console.log('RPG timing voice audio',JSON.stringify({model:selected.model,ms:Date.now()-started,bytes:buf.length}));return audioResponse(res,buf,type||'audio/mpeg');
+    const buf=Buffer.from(await r.arrayBuffer());console.log('RPG timing voice audio',JSON.stringify({model:selected.model,ms:Date.now()-started,bytes:buf.length}));return audioResponse(res,buf,type||'audio/mpeg',publicPreview);
   }catch(e){console.error('RPG voice error',e.message);return res.status(502).json({error:'That voice is unavailable right now. Try another narrator or retry.'})}
 }
