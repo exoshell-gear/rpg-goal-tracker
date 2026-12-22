@@ -1,2 +1,23 @@
-import {acceptedOrigin,cors,rate,tokenKey,character,open,nextTurn,MODEL} from '../lib/engine.js';
-export default async function handler(req,res){cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL});if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet. You can play the sample quest in the meantime.'});if(!rate(req,'game',12))return res.status(429).json({error:'Slow down for a moment and try again.'});try{const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};const state=b.token?open(b.token):{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null};const result=await nextTurn(state,b.input||{});return res.status(200).json(result)}catch(e){console.error('RPG turn error',e.message);return res.status(400).json({error:e.message||'Could not continue the adventure.'})}}
+import {acceptedOrigin,cors,rate,tokenKey,character,open,seal,nextTurn,MODEL} from '../lib/engine.js';
+export default async function handler(req,res){
+  cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:true});
+  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet. You can play the sample quest in the meantime.'});
+  if(!rate(req,'game',12))return res.status(429).json({error:'Slow down for a moment and try again.'});
+  let streaming=false;const started=Date.now();
+  try{
+    const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+    const state=b.token?open(b.token):{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null};
+    if(state.kind==='voice')throw Error('Invalid game save.');
+    const turn=state.turn+1;streaming=b.stream===true;
+    if(streaming){
+      res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
+      // First completed narrative paragraphs authorize only exact, short AI-generated audio.
+      const send=(event)=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
+      send({type:'start'});
+      const result=await nextTurn(state,b.input||{},(text,index)=>{send({type:'narration',turn,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})})});
+      send({type:'turn',scene:result});console.log('RPG timing turn',JSON.stringify({turn,totalMs:Date.now()-started}));return res.end();
+    }
+    const result=await nextTurn(state,b.input||{});console.log('RPG timing turn',JSON.stringify({turn,totalMs:Date.now()-started}));return res.status(200).json(result);
+  }catch(e){console.error('RPG turn error',e.message);if(streaming){if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',error:e.message||'Could not continue the adventure.'})+'\n');return res.end()}return}return res.status(400).json({error:e.message||'Could not continue the adventure.'})}
+}
