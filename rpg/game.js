@@ -36,8 +36,41 @@ function attachGain(audio){
   let source,gain,limiter;
   try{source=audioContext.createMediaElementSource(audio);gain=audioContext.createGain();limiter=audioContext.createDynamicsCompressor();gain.gain.value=voiceVolume;limiter.threshold.value=-3;limiter.knee.value=3;limiter.ratio.value=15;limiter.attack.value=.003;limiter.release.value=.15;audio.volume=1;source.connect(gain);gain.connect(limiter);limiter.connect(audioContext.destination);currentGain=gain;return ()=>{if(currentGain===gain)currentGain=null;try{source.disconnect();gain.disconnect();limiter.disconnect()}catch{}}}catch{return ()=>{}}
 }
+// Ambient soundtrack is a separate static audio stream, never mixed into AI narration requests.
+const music = new Audio(new URL('./assets/ambient.webm',import.meta.url).href);
+music.loop=true;music.preload='none';
+let musicVolume=12,musicMuted=false,musicWanted=false,musicGain=null,musicSource=null;
+try{
+  const value=localStorage.getItem('veronium-rpg-music-volume');
+  if(value!==null&&Number.isFinite(Number(value)))musicVolume=Math.max(0,Math.min(100,Math.round(Number(value))));
+  musicMuted=localStorage.getItem('veronium-rpg-music-muted')==='true';
+}catch{}
+function syncMusic(){
+  const silent=musicMuted||musicVolume===0;
+  if(musicGain){musicGain.gain.value=silent?0:musicVolume/100;music.volume=1;}else music.volume=silent?0:musicVolume/100;
+  $('musicVolume').value=String(musicVolume);$('musicPercent').textContent=musicVolume+'%';
+  const button=$('musicToggle'),paused=silent||music.paused;
+  button.setAttribute('aria-pressed',String(paused));button.setAttribute('aria-label',paused?'Play music':'Mute music');
+  button.title=paused?'Play music':'Mute music';button.textContent=paused?'♫̸':'♫';
+  try{localStorage.setItem('veronium-rpg-music-volume',String(musicVolume));localStorage.setItem('veronium-rpg-music-muted',String(musicMuted))}catch{}
+}
+function startMusic(){
+  musicWanted=true;$('musicControls').classList.remove('hidden');
+  // Use a distinct gain node on browsers with Web Audio (including those that ignore media-element volume).
+  if(!musicSource&&audioContext?.state==='running'){
+    try{const gain=audioContext.createGain();gain.gain.value=musicMuted?0:musicVolume/100;gain.connect(audioContext.destination);musicSource=audioContext.createMediaElementSource(music);musicSource.connect(gain);musicGain=gain;}catch{}
+  }
+  syncMusic();
+  if(!musicMuted&&musicVolume>0&&music.paused)music.play().then(()=>{if(!musicWanted)music.pause();syncMusic()}).catch(()=>syncMusic());
+}
+function stopMusic(){musicWanted=false;music.pause();$('musicControls').classList.add('hidden');syncMusic()}
+$('musicVolume').addEventListener('input',()=>{musicVolume=Number($('musicVolume').value);musicMuted=musicVolume===0;if(musicMuted)music.pause();syncMusic();if(!musicMuted&&musicWanted)startMusic()});
+$('musicToggle').onclick=()=>{if(musicMuted||musicVolume===0||music.paused){if(!musicVolume)musicVolume=12;musicMuted=false;startMusic()}else{musicMuted=true;music.pause();syncMusic()}};
+music.addEventListener('play',syncMusic);music.addEventListener('pause',syncMusic);
+music.addEventListener('error',()=>{syncMusic();$('musicToggle').title='Music could not load. Tap to retry.'});
+syncMusic();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
-function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');window.scrollTo(0,0)}
+function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');if(id==='game')startMusic();else stopMusic();window.scrollTo(0,0)}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify({game,journal,demo,voice}));saved={game,journal,demo,voice}}catch{}}
 function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Hearth'}
 function chooseVoice(v){voice=migrateVoice(v);try{localStorage.setItem('veronium-rpg-voice-v2',voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
@@ -182,7 +215,7 @@ async function obtainTurn(body,first){
   return gameRequest(body);
 }
 function record(scene){journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false){if(busy)return;busy=true;lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await obtainTurn(body,first);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await obtainTurn(body,first);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
 function advance(input){if(busy||playing)return;dispatch({token:game.token,input})}
 $('startBtn').onclick=()=>{demo=false;show('setup')};$('demoBtn').onclick=()=>{demo=true;show('setup')};$('backHome').onclick=()=>{stopAudio();show('home')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
@@ -243,7 +276,8 @@ $('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [
 $('settingsBtn').onclick=()=>{const p=panel('Settings');const voiceButton=el('button','Change narrator · '+voiceName(voice),'secondary');voiceButton.onclick=()=>openNarrator();p.append(voiceButton,el('p','Progress is saved on this device automatically.'));
   const perf=el('div',null,'fast-setting'),toggle=el('input');toggle.type='checkbox';toggle.checked=fastTurns;toggle.id='fastTurns';toggle.onchange=()=>{fastTurns=toggle.checked;try{localStorage.setItem('veronium-rpg-fast-turns',fastTurns?'on':'off')}catch{}if(fastTurns&&game)prepareNext(game);else warmState=null};const perfLabel=el('label','Fast turns');perfLabel.htmlFor='fastTurns';perf.append(toggle,perfLabel,el('p','Prepares possible choices and both dice outcomes while you listen. Uses extra AI calls; turn off to save API usage.'));p.append(perf);const b=el('button','Return to home','secondary');b.onclick=()=>{$('panel').close();stopAudio();persist();updateResume();show('home')};p.append(b)};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('panel').open||$('game').classList.contains('hidden')||playing||busy||!game)return;if(game.action.type==='choice'&&['a','b','c','d'].includes(e.key.toLowerCase())&&game.action.options.some(o=>o.id===e.key.toLowerCase()))advance({id:e.key.toLowerCase()})});
-window.addEventListener('pagehide',stopAudio);
+window.addEventListener('pagehide',()=>{stopAudio();stopMusic()});
+window.addEventListener('pageshow',()=>{if(!$('game').classList.contains('hidden'))startMusic()});
 // A small explicitly labeled, fully playable offline sample, separate from generated AI adventures.
 const demoOptions=(...labels)=>({type:'choice',options:labels.map((label,i)=>({id:'abcd'[i],label}))});
 function demoTurn(prev,input,p){let c=prev?structuredClone(prev.character):{name:p?.mode==='custom'?p.name:(p?.gender==='Female'?'Mira':p?.gender==='Male'?'Rowan':'Ash'),gender:p?.gender||'Nonbinary',className:p?.mode==='custom'?p.className:'Artificer',backstory:p?.backstory||'An independent traveler looking for an honest reward.',hp:20,maxHp:20,gold:50,potions:2,inventory:['Steel sword','Rope','Lantern']};let location='Pinebrook',objective='Recover the missing guild chest',narration,action,node='intro',lastRoll=null;const roll=(die,reason)=>({type:'roll',die,reason});const win=outcome=>({type:'end',outcome});
