@@ -1,1 +1,1 @@
-{"functions":{"api/game.js":{"maxDuration":60},"api/voice.js":{"maxDuration":30}}}
+{"functions":{"api/game.js":{"maxDuration":60},"api/voice.js":{"maxDuration":100}}}
