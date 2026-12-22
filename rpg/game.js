@@ -3,48 +3,171 @@ const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
 const STORE='veronium-rpg-v1';
 let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE)||'null')}catch{}
-let game=null,journal=[],mode='generate',gender='Male',voice=localStorage.getItem('veronium-rpg-voice')||'am_michael',demo=false,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null;
+const VOICES=[
+ {id:'leo',name:'Leo',model:'Orpheus',description:'Male voice'},
+ {id:'dan',name:'Dan',model:'Orpheus',description:'Male voice'},
+ {id:'tara',name:'Tara',model:'Orpheus',description:'Female voice'},
+ {id:'jess',name:'Jess',model:'Orpheus',description:'Female voice'},
+ {id:'ryan',name:'Ryan',model:'Qwen3 TTS',description:'Male voice · expressive'},
+ {id:'vivian',name:'Vivian',model:'Qwen3 TTS',description:'Female voice · expressive'},
+ {id:'chatterbox',name:'Chatterbox',model:'Chatterbox Turbo',description:'Expressive alternative'},
+ {id:'am_michael',name:'Michael',model:'Kokoro',description:'Legacy voice'},
+ {id:'af_heart',name:'Heart',model:'Kokoro',description:'Legacy voice'},
+ {id:'browser',name:'Device voice',model:'Browser',description:'Offline voice'},
+ {id:'off',name:'Text only',model:'Silent',description:'Read at your own pace'}
+];
+const preferred=localStorage.getItem('veronium-rpg-voice-v2');
+const migrateVoice=v=>VOICES.some(x=>x.id===v)?v:'leo';
+let game=null,journal=[],mode='generate',gender='Male',voice=migrateVoice(preferred||'leo'),demo=false,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null,mediaCancel=null,previewStop=null,dialogResume=null;
 const audioCache=new Map();
-$('voice').value=voice;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');window.scrollTo(0,0)}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify({game,journal,demo,voice}));saved={game,journal,demo,voice}}catch{}}
-function chooseVoice(v){voice=v;try{localStorage.setItem('veronium-rpg-voice',v)}catch{}$('voice').value=v}
-function stopAudio(){playVersion++;playing=false;speechPaused=false;if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$('pause').textContent='Pause';$('pause').classList.add('hidden');$('skip').classList.add('hidden')}
+function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Leo'}
+function chooseVoice(v){voice=migrateVoice(v);try{localStorage.setItem('veronium-rpg-voice-v2',voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
+chooseVoice(voice);
+function stopAudio(){playVersion++;playing=false;speechPaused=false;if(mediaCancel){const cancel=mediaCancel;mediaCancel=null;cancel()}if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$('pause').textContent='Pause';$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('audioStatus').classList.add('hidden')}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
-function speakDevice(text,v){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.91;const voices=speechSynthesis.getVoices().filter(x=>x.lang.startsWith('en'));u.voice=voices.find(x=>/natural|premium|enhanced/i.test(x.name))||voices[0]||null;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u)})}
-async function getAudio(scene,index,v,preview=false){const key=(preview?'preview':scene.turn+':'+scene.narration[index])+':'+v;if(audioCache.has(key))return audioCache.get(key);const p=fetch(API+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(preview?{preview:true,voice:v}:{voice:v,token:game.token,turn:scene.turn,index})}).then(async r=>{if(!r.ok)throw Error('Voice unavailable');return URL.createObjectURL(await r.blob())});audioCache.set(key,p);try{return await p}catch(e){audioCache.delete(key);throw e}}
-function playUrl(url,v){return new Promise((resolve,reject)=>{if(v!==playVersion){resolve();return}const a=new Audio(url);currentAudio=a;a.onended=()=>{if(currentAudio===a)currentAudio=null;resolve()};a.onerror=reject;a.play().catch(reject)})}
+function loadingAudio(label){$('storyText').replaceChildren();$('audioStatusText').textContent=label||'Preparing narration…';$('audioStatus').classList.remove('hidden')}
+function hideLoading(){$('audioStatus').classList.add('hidden')}
+function chunks(text){
+  const words=text.trim().split(/\s+/),result=[];let part=[];
+  for(const word of words){part.push(word);if(part.length>=12||(part.length>=4&&/[.!?;:]["”’)]?$/.test(word))){result.push(part.join(' '));part=[]}}
+  if(part.length)result.push(part.join(' '));
+  return result.length?result:[''];
+}
+function subtitle(text){hideLoading();const p=el('p',text,'reading');$('storyText').replaceChildren(p)}
+function progressText(text,ratio){
+  const parts=chunks(text),weights=parts.map(s=>Math.max(6,s.length)+(/[.!?]["”’)]?$/.test(s)?12:0)),total=weights.reduce((a,b)=>a+b,0);
+  const point=Math.max(0,Math.min(.99999,ratio))*total;
+  let sum=0,i=0;for(;i<weights.length-1;i++){sum+=weights[i];if(point<sum)break}
+  const current=parts[i];if($('storyText').textContent!==current)subtitle(current);
+}
+async function getAudio(scene,index,v,preview=false){
+  const key=(preview?'preview':scene.turn+':'+scene.narration[index])+':'+v;
+  if(audioCache.has(key))return audioCache.get(key);
+  const body=preview?{preview:true,voice:v}:{voice:v,token:game?.token,turn:scene.turn,index};
+  const p=fetch(API+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{
+    if(!r.ok){let message='Voice unavailable';try{message=(await r.json()).error||message}catch{}throw Error(message)}
+    const blob=await r.blob();if(!blob.size||!blob.type.startsWith('audio/'))throw Error('No playable audio returned');
+    return URL.createObjectURL(blob)
+  });
+  audioCache.set(key,p);try{return await p}catch(e){audioCache.delete(key);throw e}
+}
+function playUrl(url,v,text='',onStart=()=>{},onProgress=()=>{}){
+  return new Promise((resolve,reject)=>{
+    if(v!==playVersion){resolve(false);return}
+    const a=new Audio(url);currentAudio=a;let ended=false,raf=0,started=false;
+    const finish=(err,ok=true)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);a.onplaying=a.ontimeupdate=a.onended=a.onerror=null;if(currentAudio===a)currentAudio=null;if(mediaCancel===cancel)mediaCancel=null;err?reject(err):resolve(ok)};
+    const cancel=()=>{a.pause();finish(null,false)};
+    mediaCancel=cancel;
+    const tick=()=>{if(ended)return;if(v!==playVersion){cancel();return}if(started&&Number.isFinite(a.duration)&&a.duration>0)onProgress(a.currentTime/a.duration);raf=requestAnimationFrame(tick)};
+    a.onplaying=()=>{if(!started){started=true;onStart();onProgress(0);tick()}};
+    a.onended=()=>{onProgress(1);finish(null,true)};
+    a.onerror=()=>finish(Error('Audio could not play'));
+    a.play().catch(e=>finish(e));
+  })
+}
+function speakDevice(text,v,onStart=()=>{},onProgress=()=>{}){
+  return new Promise((resolve,reject)=>{
+    if(!('speechSynthesis'in window)){reject(Error('Device voice unavailable'));return}
+    const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.94;
+    const list=speechSynthesis.getVoices().filter(x=>x.lang.startsWith('en'));u.voice=list.find(x=>/natural|premium|enhanced/i.test(x.name))||list[0]||null;
+    let ended=false,started=false,raf=0,start=0,pausedAt=0,pausedTotal=0,hasBoundary=false;
+    const finish=(err,ok=true)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);if(mediaCancel===cancel)mediaCancel=null;err?reject(err):resolve(ok)};
+    const cancel=()=>{speechSynthesis.cancel();finish(null,false)};
+    mediaCancel=cancel;
+    const tick=()=>{if(ended)return;if(v!==playVersion){cancel();return}if(!hasBoundary&&started){const now=performance.now();if(speechPaused&&!pausedAt)pausedAt=now;if(!speechPaused&&pausedAt){pausedTotal+=now-pausedAt;pausedAt=0}const elapsed=(pausedAt||now)-start-pausedTotal;onProgress(Math.min(.95,elapsed/(Math.max(1,text.trim().split(/\s+/).length)*420)))}raf=requestAnimationFrame(tick)};
+    u.onstart=()=>{started=true;start=performance.now();onStart();onProgress(0);tick()};
+    u.onboundary=e=>{if(e.name==='word'){hasBoundary=true;onProgress(e.charIndex/Math.max(1,text.length))}};
+    u.onend=()=>{onProgress(1);finish(null,true)};u.onerror=()=>finish(Error('Device narration unavailable'));
+    speechSynthesis.speak(u)
+  })
+}
 function storyParagraphs(scene,index,all=false){$('storyText').replaceChildren(...scene.narration.map((p,i)=>el('p',p,all?'':i<index?'past':i>index?'future':'')))}
-function finishNarration(scene){storyParagraphs(scene,scene.narration.length,true);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;storyParagraphs(game,game.narration.length,true);renderAction()}}
-async function narrate(scene,fromJournal=false){stopAudio();const v=playVersion;activeScene=scene;$('actionArea').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(voice==='off'){finishNarration(scene);return}playing=true;$('pause').classList.remove('hidden');$('skip').classList.remove('hidden');let useDevice=voice==='browser'||demo;
-const prefetch=useDevice?[]:scene.narration.map((_,i)=>getAudio(scene,i,voice).then(x=>({url:x}),()=>({error:true})));
-for(let i=0;i<scene.narration.length;i++){if(v!==playVersion)return;storyParagraphs(scene,i);while(speechPaused&&v===playVersion)await sleep(100);if(v!==playVersion)return;try{if(useDevice){const ok=await speakDevice(scene.narration[i],v);if(!ok)throw Error('Device narration unavailable')}else{const a=await prefetch[i];if(v!==playVersion)return;while(speechPaused&&v===playVersion)await sleep(100);if(a.error)throw Error('Voice unavailable');await playUrl(a.url,v)}}catch(e){if(v!==playVersion)return;$('voiceNotice').textContent='AI voice unavailable. Using your device voice.';$('voiceNotice').classList.remove('hidden');useDevice=true;await speakDevice(scene.narration[i],v)}if(v!==playVersion)return;if(i<scene.narration.length-1)await sleep(550)}
-if(v===playVersion)finishNarration(scene)}
+function finishNarration(scene,full=true){hideLoading();if(full)storyParagraphs(scene,scene.narration.length,true);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;storyParagraphs(game,game.narration.length,true);renderAction()}}
+function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent='Narration did not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{stopAudio();finishNarration(scene,true)}}
+async function narrate(scene){
+  stopAudio();const v=playVersion;activeScene=scene;$('actionArea').classList.add('hidden');$('voiceNotice').classList.add('hidden');
+  if(voice==='off'){finishNarration(scene,true);return}
+  const selected=voice,useDevice=selected==='browser'||demo;
+  playing=true;loadingAudio('Preparing '+voiceName(useDevice?'browser':selected)+'…');$('pause').classList.remove('hidden');$('skip').classList.remove('hidden');
+  const prefetch=useDevice?[]:scene.narration.map((_,i)=>getAudio(scene,i,selected).then(url=>({url}),error=>({error})));
+  for(let i=0;i<scene.narration.length;i++){
+    if(v!==playVersion)return;
+    const text=scene.narration[i];let a=null;
+    try{
+      if(!useDevice){a=await prefetch[i];if(v!==playVersion)return;if(a.error)throw a.error}
+      while(speechPaused&&v===playVersion)await sleep(100);if(v!==playVersion)return;
+      const onStart=()=>{if(v===playVersion)progressText(text,0)};
+      const onProgress=ratio=>{if(v===playVersion)progressText(text,ratio)};
+      if(useDevice)await speakDevice(text,v,onStart,onProgress);else await playUrl(a.url,v,text,onStart,onProgress);
+    }catch(e){if(v!==playVersion)return;narrationError(scene,e);return}
+    if(v!==playVersion)return;
+    if(i<scene.narration.length-1){await sleep(650);if(v!==playVersion)return}
+  }
+  if(v===playVersion)finishNarration(scene,false)
+}
 function renderGame(scene,play=true){show('game');$('location').textContent=(demo?'Sample quest · ':'')+scene.location;$('quest').textContent=scene.objective;$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp;document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;if(play)narrate(scene);else finishNarration(scene)}
 function renderAction(){if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');if(game.lastRoll)area.append(el('p','Rolled '+game.lastRoll.roll+' on D'+game.lastRoll.die+' · '+(game.lastRoll.success?'Success':'Failed check'),'last-roll'));
 if(a.type==='choice'){area.append(el('p','What do you do?','action-title'));for(const o of a.options){const b=el('button',null,'choice');b.append(el('span',o.id.toUpperCase(),'key'),el('span',o.label),el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}if(!demo){const f=el('form',null,'custom-row'),i=el('input'),b=el('button','Do it','secondary');i.placeholder='Or try something else…';i.maxLength=240;i.setAttribute('aria-label','Custom action');f.append(i,b);f.onsubmit=e=>{e.preventDefault();if(i.value.trim())advance({custom:i.value.trim()})};area.append(f)}}else if(a.type==='roll'){area.append(el('p','Roll a D'+a.die+' · '+a.reason,'action-title'));const grid=el('div',null,'dice-grid');if(a.die===6)grid.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';for(let i=1;i<=a.die;i++){const b=el('button',i,'die');b.onclick=()=>advance({roll:i});b.setAttribute('aria-label','Rolled '+i);grid.append(b)}area.append(grid);const b=el('button','Roll for me','primary roll-for-me');b.onclick=()=>advance({auto:true});area.append(b)}else if(a.type==='end'){area.append(el('p',a.outcome,'end-title'));const b=el('button','Start another adventure','primary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}}
 async function gameRequest(body){const r=await fetch(API+'/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let data;try{data=await r.json()}catch{throw Error('The game server is unavailable. Please try again.')}if(!r.ok)throw Error(data.error||'The game could not continue.');return data}
 function record(scene){journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false){if(busy)return;busy=true;lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await gameRequest(body);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false){if(busy)return;busy=true;lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await gameRequest(body);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
 function advance(input){if(busy||playing)return;dispatch({token:game.token,input})}
-$('startBtn').onclick=()=>{demo=false;show('setup')};$('demoBtn').onclick=()=>{demo=true;show('setup');if(voice!=='off')chooseVoice('browser')};$('backHome').onclick=()=>{stopAudio();show('home')};
+$('startBtn').onclick=()=>{demo=false;show('setup')};$('demoBtn').onclick=()=>{demo=true;show('setup')};$('backHome').onclick=()=>{stopAudio();show('home')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
 for(const b of document.querySelectorAll('[data-gender]'))b.onclick=()=>{gender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b))};
-$('voice').onchange=e=>chooseVoice(e.target.value);
-$('testVoice').onclick=async()=>{stopAudio();const b=$('testVoice');b.disabled=true;b.textContent='Playing…';try{if(voice==='off')return;if(voice==='browser'||demo)await speakDevice('Welcome to Veronium. The road ahead is yours to choose.',playVersion);else await playUrl(await getAudio({},0,voice,true),playVersion)}catch{$('setupError').textContent='AI voice unavailable. Try device voice.'}finally{b.disabled=false;b.textContent='▶ Preview voice'}};
+$('voiceChooser').onclick=()=>openNarrator();
+$('narratorBtn').onclick=()=>openNarrator();
 $('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}if(saved?.game?.action?.type!=='end'&&saved?.game&&!confirm('Replace your saved adventure with a new one?'))return;game=null;journal=[];$('setupError').textContent='';dispatch({character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first)};
 $('replay').onclick=()=>{if(!busy&&activeScene)narrate(activeScene)};
 $('skip').onclick=()=>{const scene=activeScene;stopAudio();if(scene)finishNarration(scene)};
 $('pause').onclick=()=>{if(!playing)return;speechPaused=!speechPaused;$('pause').textContent=speechPaused?'Resume':'Pause';if(currentAudio){if(speechPaused)currentAudio.pause();else currentAudio.play().catch(()=>{})}if('speechSynthesis'in window){if(speechPaused)speechSynthesis.pause();else speechSynthesis.resume()}};
 function updateResume(){$('resumeBtn').classList.toggle('hidden',!saved?.game||saved.game.action.type==='end')};updateResume();
-$('resumeBtn').onclick=()=>{if(!saved?.game)return;game=saved.game;journal=saved.journal||[];demo=!!saved.demo;chooseVoice(saved.voice||voice);renderGame(game,false)};
-function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();$('panel').showModal();return $('panelBody')}
+$('resumeBtn').onclick=()=>{if(!saved?.game)return;game=saved.game;journal=saved.journal||[];demo=!!saved.demo;chooseVoice(localStorage.getItem('veronium-rpg-voice-v2')||'leo');renderGame(game,false)};
+function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('panelBody')}
+function stopPreview(){if(previewStop){const cancel=previewStop;previewStop=null;cancel()}}
+function openNarrator(){
+  const inGame=!$('game').classList.contains('hidden')&&!!game;
+  dialogResume=inGame?{scene:activeScene||game,wasPlaying:playing||$('actionArea').classList.contains('hidden')}:null;
+  if(inGame&&!busy)stopAudio();
+  const body=panel('Choose your narrator');
+  body.append(el('p','Listen to the same passage in each voice. Pick your favorite and change it anytime.','voice-intro'));
+  const list=el('div',null,'voice-list'),status=el('p','','voice-preview-status');body.append(list,status);
+  let previewGeneration=0,activeButton=null;
+  const resetButton=()=>{if(activeButton){activeButton.textContent='▶ Listen';activeButton=null}};
+  for(const item of VOICES){
+    const card=el('div',null,'voice-card'+(item.id===voice?' selected':''));
+    const info=el('div');info.append(el('strong',item.name),el('small',item.model+' · '+item.description));card.append(info);
+    const listen=el('button','▶ Listen','preview-button');listen.type='button';
+    if(item.id==='off'){listen.disabled=true;listen.textContent='—'}else listen.onclick=async()=>{
+      const same=activeButton===listen;++previewGeneration;stopPreview();resetButton();if(same){status.textContent='';return}
+      const version=previewGeneration;activeButton=listen;listen.textContent='Stop';status.textContent='Preparing '+item.name+'…';
+      try{
+        if(item.id==='browser'){
+          const sample='You step into the tavern, and the whole place smells of fresh bread. A man in the corner waves you over. Well, look who finally made it! Come on, I have something to show you.';
+          await new Promise((resolve,reject)=>{if(!('speechSynthesis'in window)){reject(Error('Device voice unavailable'));return}const u=new SpeechSynthesisUtterance(sample);u.lang='en-US';u.rate=.94;u.onstart=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};u.onend=resolve;u.onerror=reject;previewStop=()=>{speechSynthesis.cancel();resolve()};speechSynthesis.speak(u)})
+        }else{
+          const url=await getAudio({},0,item.id,true);
+          if(version!==previewGeneration||!$('panel').open||!list.isConnected)return;
+          await new Promise((resolve,reject)=>{const a=new Audio(url);currentAudio=a;a.onplaying=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};a.onended=()=>{if(currentAudio===a)currentAudio=null;resolve()};a.onerror=reject;previewStop=()=>{a.pause();if(currentAudio===a)currentAudio=null;resolve()};a.play().catch(reject)})
+        }
+        if(version===previewGeneration)status.textContent='Preview finished.';
+      }catch(e){if(version===previewGeneration)status.textContent='Could not play '+item.name+'. Try another voice or listen again.'}
+      finally{if(version===previewGeneration){previewStop=null;resetButton()}}
+    };
+    const use=el('button',item.id===voice?'Selected':'Use','use-voice');use.type='button';use.disabled=item.id===voice;use.onclick=()=>{++previewGeneration;stopPreview();chooseVoice(item.id);if(inGame&&game){persist();dialogResume={scene:game,wasPlaying:true}}$('panel').close()};
+    card.append(listen,use);list.append(card);
+  }
+  if(demo)body.append(el('p','The offline sample quest uses the device voice (or text only). Cloud voice previews work here; AI adventures use the selected narrator.','voice-intro'));
+}
 $('closePanel').onclick=()=>$('panel').close();$('panel').addEventListener('click',e=>{if(e.target===$('panel'))$('panel').close()});
+$('panel').addEventListener('close',()=>{stopPreview();const resume=dialogResume;dialogResume=null;if(resume&&!busy){if(resume.wasPlaying)narrate(resume.scene);else finishNarration(game,true)}});
 $('statsBtn').onclick=()=>{if(!game)return;const c=game.character,p=panel(c.name);p.append(el('p',c.gender+' · '+c.className),el('p',c.backstory));const g=el('div',null,'stat-grid');for(const [k,v] of Object.entries({Health:c.hp+'/'+c.maxHp,Gold:c.gold,Potions:c.potions})){const stat=el('div',null,'stat');stat.append(el('small',k),el('strong',v));g.append(stat)}p.append(g,el('h3','Inventory'));const ul=el('ul');for(const item of c.inventory)ul.append(el('li',item));p.append(ul)};
-$('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [...journal].reverse()){const item=el('div',null,'journal-entry');item.append(el('strong',s.location),el('p',s.narration.join(' ')));const b=el('button','▶ Replay this passage','text-btn');b.onclick=()=>{$('panel').close();stopAudio();const scene=game;activeScene=s;narrate(s,true).finally(()=>{if(activeScene===s&&game===scene){activeScene=scene;storyParagraphs(scene,scene.narration.length,true);renderAction()}})};item.append(b);p.append(item)}};
-$('settingsBtn').onclick=()=>{const p=panel('Settings');const label=el('label','Narrator'),select=$('voice').cloneNode(true);select.removeAttribute('id');select.value=voice;select.onchange=e=>{stopAudio();chooseVoice(e.target.value);persist();if(game)finishNarration(game)};p.append(label,select,el('p','Progress is saved on this device automatically.'));const b=el('button','Return to home','secondary');b.onclick=()=>{$('panel').close();stopAudio();persist();updateResume();show('home')};p.append(b)};
+$('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [...journal].reverse()){const item=el('div',null,'journal-entry');item.append(el('strong',s.location),el('p',s.narration.join(' ')));const b=el('button','▶ Replay this passage','text-btn');b.onclick=()=>{$('panel').close();stopAudio();activeScene=s;narrate(s)};item.append(b);p.append(item)}};
+$('settingsBtn').onclick=()=>{const p=panel('Settings');const voiceButton=el('button','Change narrator · '+voiceName(voice),'secondary');voiceButton.onclick=()=>openNarrator();p.append(voiceButton,el('p','Progress is saved on this device automatically.'));const b=el('button','Return to home','secondary');b.onclick=()=>{$('panel').close();stopAudio();persist();updateResume();show('home')};p.append(b)};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('panel').open||$('game').classList.contains('hidden')||playing||busy||!game)return;if(game.action.type==='choice'&&['a','b','c','d'].includes(e.key.toLowerCase())&&game.action.options.some(o=>o.id===e.key.toLowerCase()))advance({id:e.key.toLowerCase()})});
 window.addEventListener('pagehide',stopAudio);
 // A small explicitly labeled, fully playable offline sample, separate from generated AI adventures.
