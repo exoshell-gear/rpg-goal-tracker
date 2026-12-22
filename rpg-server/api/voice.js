@@ -27,33 +27,32 @@ export default async function handler(req,res){
     if(!selected)return res.status(400).json({error:'Unknown narrator.'});
     let text;
     if(b.preview===true)text=previewText;
-    else{
+    else if(b.ticket){
+      const ticket=open(b.ticket);
+      if(ticket.kind!=='voice'||!Number.isFinite(ticket.expires)||ticket.expires<Date.now()||typeof ticket.text!=='string'||ticket.text.length>900)throw Error('Invalid narration ticket.');
+      text=ticket.text;
+    }else{
       const state=open(b.token),turn=Number(b.turn),idx=Number(b.index),record=state.history[turn-1];
       if(!record||!Number.isInteger(idx)||idx<0||idx>=record.narration.length)throw Error('Invalid narration.');
       text=record.narration[idx];
     }
     const headers={Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'};
-    // Native API accepts model-specific speech parameters and returns a data URL.
-    // MP3 keeps downloads small; the browser reveals subtitles only when audio plays.
-    const nativeBody={text,response_format:'mp3',...(selected.voice?{voice:selected.voice}:{}),...(selected.instruct?{instruct:selected.instruct,language:'English'}:{})};
-    let r=await fetch('https://api.deepinfra.com/v1/inference/'+selected.model,{method:'POST',headers,body:JSON.stringify(nativeBody),signal:AbortSignal.timeout(45000)});
-    if(!r.ok){
-      const detail=(await r.text()).slice(0,300);
-      console.error('TTS upstream rejected',selected.model,r.status,detail);
-      // Some models only expose their OpenAI-compatible speech interface.
-      if(r.status===400||r.status===422||r.status===404){
-        const payload={model:selected.model,input:text,response_format:'mp3',...(selected.voice?{voice:selected.voice}:{voice:'default'}),...(selected.instruct?{instructions:selected.instruct}:{})};
-        r=await fetch('https://api.deepinfra.com/v1/openai/audio/speech',{method:'POST',headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(40000)});
-      }
-    }
+    const started=Date.now();
+    // The OpenAI-compatible speech endpoint is verified for Orpheus and Qwen.
+    // Use the working native Chatterbox/Kokoro requests directly instead of attempting a known rejected input shape.
+    const native=selected.model==='ResembleAI/chatterbox-turbo'||selected.model==='hexgrad/Kokoro-82M';
+    const endpoint=native?'https://api.deepinfra.com/v1/inference/'+selected.model:'https://api.deepinfra.com/v1/openai/audio/speech';
+    const payload=native?{text,response_format:'mp3',...(selected.voice?{voice:selected.voice}:{})}:{model:selected.model,input:text,response_format:'mp3',voice:selected.voice,...(selected.instruct?{instructions:selected.instruct}:{})};
+    const r=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(22000)});
+    console.log('RPG timing voice',JSON.stringify({model:selected.model,status:r.status,headersMs:Date.now()-started}));
     if(!r.ok)throw Error('Voice provider returned '+r.status);
     const type=r.headers.get('content-type')||'';
     if(type.includes('json')){
       const data=await r.json(),audio=data.audio;
       if(typeof audio!=='string')throw Error('No audio returned.');
       const [prefix,base64]=audio.includes(',')?audio.split(','):[null,audio];
-      return audioResponse(res,Buffer.from(base64,'base64'),prefix?.match(/data:([^;]+)/)?.[1]||'audio/mpeg');
+      const buf=Buffer.from(base64,'base64');console.log('RPG timing voice audio',JSON.stringify({model:selected.model,ms:Date.now()-started,bytes:buf.length}));return audioResponse(res,buf,prefix?.match(/data:([^;]+)/)?.[1]||'audio/mpeg');
     }
-    return audioResponse(res,Buffer.from(await r.arrayBuffer()),type||'audio/mpeg');
+    const buf=Buffer.from(await r.arrayBuffer());console.log('RPG timing voice audio',JSON.stringify({model:selected.model,ms:Date.now()-started,bytes:buf.length}));return audioResponse(res,buf,type||'audio/mpeg');
   }catch(e){console.error('RPG voice error',e.message);return res.status(502).json({error:'That voice is unavailable right now. Try another narrator or retry.'})}
 }
