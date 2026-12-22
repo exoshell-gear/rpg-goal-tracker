@@ -20,6 +20,7 @@ const preferred=localStorage.getItem('veronium-rpg-voice-v2');
 const migrateVoice=v=>VOICES.some(x=>x.id===v)?v:'leo';
 let game=null,journal=[],mode='generate',gender='Male',voice=migrateVoice(preferred||'leo'),demo=false,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null,mediaCancel=null,previewStop=null,dialogResume=null;
 const audioCache=new Map();
+let fastTurns=localStorage.getItem("veronium-rpg-fast-turns")!=="off",warmState=null;
 let voiceVolume=Math.min(2,Math.max(.5,Number(localStorage.getItem('veronium-rpg-volume'))||1.4)),audioContext=null,currentGain=null;
 function unlockAudio(){
   try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audioContext)audioContext=new C();if(audioContext.state!=='running')audioContext.resume().catch(()=>{})}catch{}
@@ -59,7 +60,7 @@ function progressText(text,ratio){
 async function getAudio(scene,index,v,preview=false,ticket=null){
   const key=(preview?'preview':scene.turn+':'+scene.narration[index])+':'+v;
   if(audioCache.has(key))return audioCache.get(key);
-  const body=preview?{preview:true,voice:v}:ticket?{voice:v,ticket}:{voice:v,token:game?.token,turn:scene.turn,index};
+  const body=preview?{preview:true,voice:v}:ticket?{voice:v,ticket}:{voice:v,token:scene.token||game?.token,turn:scene.turn,index};
   const p=fetch(API+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{
     if(!r.ok){let message='Voice unavailable';try{message=(await r.json()).error||message}catch{}throw Error(message)}
     const blob=await r.blob();if(!blob.size||!blob.type.startsWith('audio/'))throw Error('No playable audio returned');
@@ -121,12 +122,12 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,false)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=(demo?'Sample quest · ':'')+scene.location;$('quest').textContent=scene.objective;$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp;document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');$('location').textContent=(demo?'Sample quest · ':'')+scene.location;$('quest').textContent=scene.objective;$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp;document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;prepareNext(scene);if(play)narrate(scene);else finishNarration(scene)}
 function renderAction(){if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');if(game.lastRoll)area.append(el('p','Rolled '+game.lastRoll.roll+' on D'+game.lastRoll.die+' · '+(game.lastRoll.success?'Success':'Failed check'),'last-roll'));
 if(a.type==='choice'){area.append(el('p','What do you do?','action-title'));for(const o of a.options){const b=el('button',null,'choice');b.append(el('span',o.id.toUpperCase(),'key'),el('span',o.label),el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}if(!demo){const f=el('form',null,'custom-row'),i=el('input'),b=el('button','Do it','secondary');i.placeholder='Or try something else…';i.maxLength=240;i.setAttribute('aria-label','Custom action');f.append(i,b);f.onsubmit=e=>{e.preventDefault();if(i.value.trim())advance({custom:i.value.trim()})};area.append(f)}}else if(a.type==='roll'){area.append(el('p','Roll a D'+a.die+' · '+a.reason,'action-title'));const grid=el('div',null,'dice-grid');if(a.die===6)grid.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';for(let i=1;i<=a.die;i++){const b=el('button',i,'die');b.onclick=()=>advance({roll:i});b.setAttribute('aria-label','Rolled '+i);grid.append(b)}area.append(grid);const b=el('button','Roll for me','primary roll-for-me');b.onclick=()=>advance({auto:true});area.append(b)}else if(a.type==='end'){area.append(el('p',a.outcome,'end-title'));const b=el('button','Start another adventure','primary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}}
-async function gameRequest(body){
+async function gameRequest(body,prefetch=false){
   const selectedVoice=voice;
-  const r=await fetch(API+'/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true})});
+  const r=await fetch(API+'/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:!prefetch,prefetch})});
   if(!r.ok){let data;try{data=await r.json()}catch{}throw Error(data?.error||'The game could not continue.')}
   if(!(r.headers.get('content-type')||'').includes('application/x-ndjson')){
     let data;try{data=await r.json()}catch{throw Error('The game server is unavailable. Please try again.')}return data;
@@ -138,7 +139,7 @@ async function gameRequest(body){
     if(!line.trim())return;let e;try{e=JSON.parse(line)}catch{return}
     if(e.type==='error')throw Error(e.error);
     if(e.type==='turn')scene=e.scene;
-    if(e.type==='narration'&&selectedVoice!=='off'&&selectedVoice!=='browser'&&!demo){
+    if(e.type==='narration'&&!prefetch&&selectedVoice!=='off'&&selectedVoice!=='browser'&&!demo){
       const narration=[];narration[e.index]=e.text;
       getAudio({turn:e.turn,narration},e.index,selectedVoice,false,e.ticket).catch(()=>{});
     }
@@ -147,15 +148,44 @@ async function gameRequest(body){
   buffer+=decoder.decode();if(buffer.trim())handle(buffer);
   if(!scene)throw Error('The narrator did not finish the turn. Please retry.');return scene;
 }
+function prepareNext(scene){
+  if(!fastTurns||demo||!scene?.token||scene.action.type==='end'){warmState=null;return}
+  if(warmState?.token===scene.token)return;
+  const cache={token:scene.token,choices:new Map(),rolls:[]};warmState=cache;
+  if(scene.action.type==='choice'){
+    for(const option of scene.action.options){
+      const promise=gameRequest({token:scene.token,input:{id:option.id}},true).then(next=>{
+        // Warm only the first spoken paragraph, and only while this decision is still relevant.
+        if(warmState===cache&&voice!=='off'&&voice!=='browser'&&next.narration?.length)getAudio(next,0,voice).catch(()=>{});
+        return next
+      }).catch(()=>null);
+      cache.choices.set(option.id,promise);
+    }
+  }else if(scene.action.type==='roll'){
+    cache.rolls=['success','failure'].map(outcome=>gameRequest({token:scene.token,prepareRoll:outcome},true).then(x=>x.prepared||null).catch(()=>null));
+  }
+}
+async function obtainTurn(body,first){
+  const pre=fastTurns&&!first&&warmState?.token===body.token?warmState:null;
+  if(pre&&body.input?.id&&pre.choices.has(body.input.id)){
+    const next=await pre.choices.get(body.input.id);
+    if(next?.token){return next}
+  }
+  if(pre&&pre.rolls.length>0&&(body.input?.auto===true||Number.isInteger(body.input?.roll))){
+    const prepared=(await Promise.all(pre.rolls)).filter(Boolean);
+    if(prepared.length)return gameRequest({...body,preparedRoll:prepared});
+  }
+  return gameRequest(body);
+}
 function record(scene){journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false){if(busy)return;busy=true;lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await gameRequest(body);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false){if(busy)return;busy=true;lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await obtainTurn(body,first);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
 function advance(input){if(busy||playing)return;dispatch({token:game.token,input})}
 $('startBtn').onclick=()=>{demo=false;show('setup')};$('demoBtn').onclick=()=>{demo=true;show('setup')};$('backHome').onclick=()=>{stopAudio();show('home')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
 for(const b of document.querySelectorAll('[data-gender]'))b.onclick=()=>{gender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b))};
 $('voiceChooser').onclick=()=>openNarrator();
 $('narratorBtn').onclick=()=>openNarrator();
-$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}if(saved?.game?.action?.type!=='end'&&saved?.game&&!confirm('Replace your saved adventure with a new one?'))return;game=null;journal=[];$('setupError').textContent='';dispatch({character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
+$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}if(saved?.game?.action?.type!=='end'&&saved?.game&&!confirm('Replace your saved adventure with a new one?'))return;game=null;journal=[];warmState=null;$('setupError').textContent='';dispatch({character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first)};
 $('replay').onclick=()=>{if(!busy&&activeScene)narrate(activeScene)};
 $('skip').onclick=()=>{const scene=activeScene;stopAudio();if(scene)finishNarration(scene)};
@@ -205,7 +235,8 @@ $('closePanel').onclick=()=>$('panel').close();$('panel').addEventListener('clic
 $('panel').addEventListener('close',()=>{stopPreview();const resume=dialogResume;dialogResume=null;if(resume&&!busy){if(resume.wasPlaying)narrate(resume.scene);else finishNarration(game,true)}});
 $('statsBtn').onclick=()=>{if(!game)return;const c=game.character,p=panel(c.name);p.append(el('p',c.gender+' · '+c.className),el('p',c.backstory));const g=el('div',null,'stat-grid');for(const [k,v] of Object.entries({Health:c.hp+'/'+c.maxHp,Gold:c.gold,Potions:c.potions})){const stat=el('div',null,'stat');stat.append(el('small',k),el('strong',v));g.append(stat)}p.append(g,el('h3','Inventory'));const ul=el('ul');for(const item of c.inventory)ul.append(el('li',item));p.append(ul)};
 $('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [...journal].reverse()){const item=el('div',null,'journal-entry');item.append(el('strong',s.location),el('p',s.narration.join(' ')));const b=el('button','▶ Replay this passage','text-btn');b.onclick=()=>{$('panel').close();stopAudio();activeScene=s;narrate(s)};item.append(b);p.append(item)}};
-$('settingsBtn').onclick=()=>{const p=panel('Settings');const voiceButton=el('button','Change narrator · '+voiceName(voice),'secondary');voiceButton.onclick=()=>openNarrator();p.append(voiceButton,el('p','Progress is saved on this device automatically.'));const b=el('button','Return to home','secondary');b.onclick=()=>{$('panel').close();stopAudio();persist();updateResume();show('home')};p.append(b)};
+$('settingsBtn').onclick=()=>{const p=panel('Settings');const voiceButton=el('button','Change narrator · '+voiceName(voice),'secondary');voiceButton.onclick=()=>openNarrator();p.append(voiceButton,el('p','Progress is saved on this device automatically.'));
+  const perf=el('div',null,'fast-setting'),toggle=el('input');toggle.type='checkbox';toggle.checked=fastTurns;toggle.id='fastTurns';toggle.onchange=()=>{fastTurns=toggle.checked;try{localStorage.setItem('veronium-rpg-fast-turns',fastTurns?'on':'off')}catch{}if(fastTurns&&game)prepareNext(game);else warmState=null};const perfLabel=el('label','Fast turns');perfLabel.htmlFor='fastTurns';perf.append(toggle,perfLabel,el('p','Prepares possible choices and both dice outcomes while you listen. Uses extra AI calls; turn off to save API usage.'));p.append(perf);const b=el('button','Return to home','secondary');b.onclick=()=>{$('panel').close();stopAudio();persist();updateResume();show('home')};p.append(b)};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('panel').open||$('game').classList.contains('hidden')||playing||busy||!game)return;if(game.action.type==='choice'&&['a','b','c','d'].includes(e.key.toLowerCase())&&game.action.options.some(o=>o.id===e.key.toLowerCase()))advance({id:e.key.toLowerCase()})});
 window.addEventListener('pagehide',stopAudio);
 // A small explicitly labeled, fully playable offline sample, separate from generated AI adventures.
