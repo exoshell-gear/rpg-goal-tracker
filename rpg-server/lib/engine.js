@@ -1,5 +1,6 @@
 import {createHash, createCipheriv, createDecipheriv, randomBytes, randomInt} from 'node:crypto';
-export const MODEL=process.env.DEEPINFRA_MODEL||'deepseek-ai/DeepSeek-V4.1-Flash-1214';
+export const MODEL=process.env.DEEPINFRA_MODEL||'deepseek-ai/DeepSeek-V4-Flash-0731';
+export const FALLBACK_MODEL=process.env.DEEPINFRA_FALLBACK_MODEL||'google/gemma-4-31B-it-turbo';
 export const tokenKey=()=>process.env.DEEPINFRA_API_KEY||process.env.DEEPINFRA_API_TOKEN;
 export const cors=(req,res)=>{const origin=req.headers.origin; if(['https://veronium.com','https://www.veronium.com','https://veronium-rpg-api.vercel.app'].includes(origin)){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin')}res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS, GET');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Cache-Control','no-store');};
 export const acceptedOrigin=req=>!req.headers.origin||['https://veronium.com','https://www.veronium.com','https://veronium-rpg-api.vercel.app'].includes(req.headers.origin);
@@ -36,14 +37,14 @@ export function completedNarration(json){
   }
   return parts;
 }
-async function callDM(messages,onNarration){
+async function callDM(messages,onNarration,model,timeout){
   const started=Date.now();let first=0,content='',seen=0;
   const res=await fetch('https://api.deepinfra.com/v1/openai/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'},
-    body:JSON.stringify({model:MODEL,messages,temperature:0.75,max_tokens:1200,reasoning_effort:'none',stream:true,response_format:{type:'json_object'}}),
-    signal:AbortSignal.timeout(22000)
+    body:JSON.stringify({model,messages,temperature:0.75,max_tokens:1000,...(model.startsWith('deepseek-ai/')?{reasoning_effort:'none'}:{}),stream:true,response_format:{type:'json_object'}}),
+    signal:AbortSignal.timeout(timeout)
   });
-  if(!res.ok)throw Error('The AI service returned '+res.status+'. Please try again.');
+  if(!res.ok){const err=Error('The AI service returned '+res.status+'. Please try again.');err.status=res.status;throw err;}
   const emit=()=>{const parts=completedNarration(content);while(seen<parts.length){onNarration?.(parts[seen],seen);seen++}};
   if((res.headers?.get('content-type')||'').includes('text/event-stream')&&res.body){
     const reader=res.body.getReader(),decoder=new TextDecoder();let buffer='';
@@ -53,7 +54,7 @@ async function callDM(messages,onNarration){
   }else{
     const obj=await res.json();content=obj.choices?.[0]?.message?.content||'';first=Date.now()-started;emit();
   }
-  console.log('RPG timing DM',JSON.stringify({model:MODEL,firstTokenMs:first,totalMs:Date.now()-started,chars:content.length}));
+  console.log('RPG timing DM',JSON.stringify({model,firstTokenMs:first,totalMs:Date.now()-started,chars:content.length}));
   return content;
 }
 export function resolveRoll(s,input){
@@ -105,7 +106,13 @@ export async function nextTurn(s,input,onNarration,prepared=false){
 
 const character=s.character;const messages=[{role:'system',content:PROMPT},{role:'user',content:JSON.stringify({character,turn:s.turn,world:s.world,previousTitle:s.title,history:s.history.slice(-80),input:instruction,forceEnd:character.hp===0})}];let scene;for(let attempt=0;attempt<2;attempt++){
   let output;
-  try{output=await callDM(messages,onNarration)}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('The narrator timed out. Try the same action again.');throw e}
+  const model=attempt===0?MODEL:FALLBACK_MODEL;
+  try{output=await callDM(messages,onNarration,model,attempt===0?10000:12000)}catch(e){
+    console.warn('RPG timing upstream retry',JSON.stringify({model,error:e.name,status:e.status||null}));
+    if(attempt===0&&(e.name==='TimeoutError'||e.name==='AbortError'||e.status===429||e.status>=500||e.status===400||e instanceof TypeError))continue;
+    if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('The AI service is taking too long. Try the same action again.');
+    throw e;
+  }
   try{scene=normalize(JSON.parse(output));break}catch(e){if(attempt===1)throw Error('The narrator returned an invalid turn. Please retry.');console.warn('RPG timing invalid JSON, retrying');messages.push({role:'user',content:'Return a valid compact JSON object exactly in the required shape.'})}
 }
 if(!locked)apply(character,scene.delta);if(character.hp===0)scene.action={type:'end',outcome:'Defeated'};s.turn++;s.title=s.title||scene.title||'A Veronian adventure';s.world=scene.world;s.pending=scene.action;s.history.push({input:instruction,narration:scene.narration,location:scene.location,objective:scene.objective});s.current={title:s.title,location:scene.location,objective:scene.objective,narration:scene.narration};const publicAction=scene.action.type==='roll'?{type:'roll',die:scene.action.die,reason:scene.action.reason}:scene.action;return {token:seal(s),character,...s.current,action:publicAction,lastRoll,turn:s.turn};}
