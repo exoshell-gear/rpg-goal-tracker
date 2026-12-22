@@ -1,7 +1,8 @@
+import {adventureFor,adventureIds} from '../lib/adventures/index.js';
 import {acceptedOrigin,cors,rate,tokenKey,character,open,seal,nextTurn,prepareRoll,finalizePreparedRoll,MODEL} from '../lib/engine.js';
 export default async function handler(req,res){
   cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:true});
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:true,adventures:adventureIds});
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet. You can play the sample quest in the meantime.'});
   
   let streaming=false;const started=Date.now();
@@ -18,7 +19,7 @@ export default async function handler(req,res){
       if(finalized.scene){console.log('RPG timing prepared roll hit',Date.now()-started);return res.status(200).json(finalized.scene)}
       input=finalized.resolvedInput;
     }
-    const state=b.token?open(b.token):{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null};
+    const state=b.token?open(b.token):{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null,adventureId:adventureFor(b.adventureId)?.id||null};
     if(state.kind)throw Error('Invalid game save.');
     const turn=state.turn+1;streaming=b.stream===true;
     if(streaming){

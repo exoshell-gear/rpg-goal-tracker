@@ -1,10 +1,10 @@
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
-const views=['home','setup','game'];
-const STORE='veronium-rpg-v1',SAMPLE_STORE='veronium-rpg-sample-v1',VOICE_STORE='veronium-rpg-voice-v2';
+const views=['home','adventures','setup','game'];
+const STORE='veronium-rpg-v1',SAMPLE_STORE='veronium-rpg-sample-v1',VOICE_STORE='veronium-rpg-voice-v2',TROLL_STORE='veronium-rpg-troll-v1',TROLL_ID='troll-in-the-woods';
 function readSave(key){try{const value=JSON.parse(localStorage.getItem(key)||'null');return value?.game?.action?value:null}catch{return null}}
 function isSampleSave(value){return value?.game?.token==='sample'||(!value?.game?.token&&value?.demo===true)}
-let saved=readSave(STORE),sampleSaved=readSave(SAMPLE_STORE);
+let saved=readSave(STORE),sampleSaved=readSave(SAMPLE_STORE),trollSaved=readSave(TROLL_STORE);
 // Migrate legacy sample saves without ever deleting or replacing a real campaign.
 if(isSampleSave(saved)){if(!sampleSaved){sampleSaved=saved;try{localStorage.setItem(SAMPLE_STORE,JSON.stringify(sampleSaved))}catch{}}saved=null}
 if(sampleSaved&&!isSampleSave(sampleSaved))sampleSaved=null;
@@ -23,9 +23,9 @@ const VOICES=[
 ];
 const DEFAULT_VOICE='af_heart';
 const QUICK_VOICES=new Set(['af_heart','am_michael']);
-const preferred=localStorage.getItem(VOICE_STORE)||saved?.voice||sampleSaved?.voice;
+const preferred=localStorage.getItem(VOICE_STORE)||saved?.voice||sampleSaved?.voice||trollSaved?.voice;
 const migrateVoice=v=>VOICES.some(x=>x.id===v)?v:DEFAULT_VOICE;
-let game=null,journal=[],mode='generate',gender='Male',voice=migrateVoice(preferred||DEFAULT_VOICE),demo=false,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null,mediaCancel=null,previewStop=null,dialogResume=null;
+let game=null,journal=[],mode='generate',gender='Male',voice=migrateVoice(preferred||DEFAULT_VOICE),demo=false,adventureId=null,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null,mediaCancel=null,previewStop=null,dialogResume=null;
 const audioCache=new Map();
 let fastTurns=localStorage.getItem("veronium-rpg-fast-turns")!=="off",warmState=null;
 let voiceVolume=Math.min(2,Math.max(.5,Number(localStorage.getItem('veronium-rpg-volume'))||1.4)),audioContext=null,currentGain=null;
@@ -79,8 +79,9 @@ function show(id){if(id==='home')warmState=null;for(const v of views)$(v).classL
 function persist(){
   if(!game)return;
   const sample=game.token==='sample',value={game,journal,demo:sample,voice};
-  if(sample)sampleSaved=value;else saved=value;
-  try{localStorage.setItem(sample?SAMPLE_STORE:STORE,JSON.stringify(value))}catch{}
+  const authored=game.adventureId===TROLL_ID;
+  if(sample)sampleSaved=value;else if(authored)trollSaved=value;else saved=value;
+  try{localStorage.setItem(sample?SAMPLE_STORE:authored?TROLL_STORE:STORE,JSON.stringify(value))}catch{}
   updateResume();
 }
 function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Hearth'}
@@ -227,30 +228,34 @@ async function obtainTurn(body,first){
   return gameRequest(body);
 }
 function record(scene){journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await obtainTurn(body,first);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await obtainTurn(body,first);if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
 function advance(input){if(busy||playing)return;dispatch({token:game.token,input})}
-$('startBtn').onclick=()=>{demo=false;show('setup')};$('demoBtn').onclick=()=>{demo=true;show('setup')};$('backHome').onclick=()=>{stopAudio();show('home')};
+function setupAdventure(id,sample=false){if(busy)return;demo=sample;adventureId=id;$('setupAdventure').textContent=sample?'Sample quest':id===TROLL_ID?'A Troll in the Woods':'Into the Unknown';$('setupError').textContent='';show('setup')}
+$('startBtn').onclick=()=>{if(!busy)show('adventures')};$('backAdventureHome').onclick=()=>show('home');
+$('trollBtn').onclick=()=>setupAdventure(TROLL_ID);$('originalBtn').onclick=()=>setupAdventure(null);$('demoBtn').onclick=()=>setupAdventure(null,true);$('backHome').onclick=()=>{if(busy)return;stopAudio();show(demo?'home':'adventures')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
 for(const b of document.querySelectorAll('[data-gender]'))b.onclick=()=>{gender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b))};
 $('voiceChooser').onclick=()=>openNarrator();
 $('narratorBtn').onclick=()=>openNarrator();
-$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}const existing=demo?sampleSaved:saved;if(existing?.game?.action?.type!=='end'&&existing?.game&&!confirm(demo?'Replace your saved sample quest? Your main adventure is safe.':'Replace your saved adventure with a new one?'))return;game=null;journal=[];warmState=null;$('setupError').textContent='';dispatch({character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
+$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}const existing=demo?sampleSaved:adventureId===TROLL_ID?trollSaved:saved;if(existing?.game?.action?.type!=='end'&&existing?.game&&!confirm(demo?'Replace your saved sample quest? Your main adventure is safe.':adventureId===TROLL_ID?'Replace your saved A Troll in the Woods quest? Your other adventures are safe.':'Replace your saved adventure with a new one?'))return;game=null;journal=[];warmState=null;$('setupError').textContent='';dispatch({adventureId,character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first)};
 $('replay').onclick=()=>{if(!busy&&activeScene)narrate(activeScene)};
 $('skip').onclick=()=>{const scene=activeScene;stopAudio();if(scene)finishNarration(scene)};
 $('pause').onclick=()=>{if(!playing)return;speechPaused=!speechPaused;$('pause').textContent=speechPaused?'Resume':'Pause';if(currentAudio){if(speechPaused)currentAudio.pause();else currentAudio.play().catch(()=>{})}if('speechSynthesis'in window){if(speechPaused)speechSynthesis.pause();else speechSynthesis.resume()}};
 function updateResume(){
   $('resumeBtn').classList.toggle('hidden',!saved?.game||saved.game.action.type==='end');
+  $('resumeTrollBtn').classList.toggle('hidden',!trollSaved?.game||trollSaved.game.action.type==='end');
   $('resumeSampleBtn').classList.toggle('hidden',!sampleSaved?.game||sampleSaved.game.action.type==='end');
 }
 function resumeAdventure(value){
   if(!value?.game||busy)return;
-  stopAudio();warmState=null;game=value.game;journal=value.journal||[];demo=isSampleSave(value);
+  stopAudio();warmState=null;game=value.game;journal=value.journal||[];demo=isSampleSave(value);adventureId=game.adventureId||null;
   chooseVoice(localStorage.getItem(VOICE_STORE)||value.voice||DEFAULT_VOICE);renderGame(game,false);
 }
 updateResume();
 $('resumeBtn').onclick=()=>resumeAdventure(saved);
 $('resumeSampleBtn').onclick=()=>resumeAdventure(sampleSaved);
+$('resumeTrollBtn').onclick=()=>resumeAdventure(trollSaved);
 function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('panelBody')}
 function stopPreview(){if(previewStop){const cancel=previewStop;previewStop=null;cancel()}}
 function openNarrator(){

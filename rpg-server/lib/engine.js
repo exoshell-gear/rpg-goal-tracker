@@ -1,3 +1,4 @@
+import {adventureFor} from './adventures/index.js';
 import {createHash, createCipheriv, createDecipheriv, randomBytes, randomInt} from 'node:crypto';
 export const MODEL=process.env.DEEPINFRA_MODEL||'deepseek-ai/DeepSeek-V4-Flash-0731';
 export const FALLBACK_MODEL=process.env.DEEPINFRA_FALLBACK_MODEL||'google/gemma-4-31B-it-turbo';
@@ -96,15 +97,16 @@ export function finalizePreparedRoll(token,prepared,input){
 }
 export async function nextTurn(s,input,onNarration,prepared=false){
   if(s.turn>=90)throw Error('This adventure has reached its session limit. Start a new one.');
+  const adventure=adventureFor(s.adventureId);
   let instruction='',locked=false,lastRoll=null;
-  if(!s.pending){instruction='Begin a new original adventure immediately.'}
+  if(!s.pending){instruction=adventure?'Begin the selected authored adventure immediately with its opening situation.':'Begin a new original adventure immediately.'}
   else if(s.pending.type==='choice'){
     const option=s.pending.options.find(o=>o.id===input.id),custom=clean(input.custom,240);if(!option&&!custom)throw Error('Select a valid choice.');instruction='Player chose: '+(option?.label||custom);
   }else if(s.pending.type==='roll'){
     const r=resolveRoll(s,input);apply(s.character,r.outcome);locked=true;lastRoll={roll:r.roll,die:r.die,success:r.success};instruction=lockedInstruction(r,prepared);
   }else throw Error('The adventure is over.');
 
-const character=s.character;const messages=[{role:'system',content:PROMPT},{role:'user',content:JSON.stringify({character,turn:s.turn,world:s.world,previousTitle:s.title,history:s.history.slice(-80),input:instruction,forceEnd:character.hp===0})}];let scene;for(let attempt=0;attempt<2;attempt++){
+const character=s.character;const messages=[{role:'system',content:PROMPT+(adventure?'\n\nFor this selected, licensed authored adventure, the following reference replaces the original-adventure premise and setting-generation requirement. Follow it on every turn, applying the same engine mechanics and narration rules. The adventure reference sets initial conditions, not a script.\n'+adventure.guide:'')},{role:'user',content:JSON.stringify({character,turn:s.turn,world:s.world,previousTitle:s.title,history:s.history.slice(-80),input:instruction,forceEnd:character.hp===0})}];let scene;for(let attempt=0;attempt<2;attempt++){
   let output;
   const model=attempt===0?MODEL:FALLBACK_MODEL;
   try{output=await callDM(messages,onNarration,model,attempt===0?10000:12000)}catch(e){
@@ -115,4 +117,4 @@ const character=s.character;const messages=[{role:'system',content:PROMPT},{role
   }
   try{scene=normalize(JSON.parse(output));break}catch(e){if(attempt===1)throw Error('The narrator returned an invalid turn. Please retry.');console.warn('RPG timing invalid JSON, retrying');messages.push({role:'user',content:'Return a valid compact JSON object exactly in the required shape.'})}
 }
-if(!locked)apply(character,scene.delta);if(character.hp===0)scene.action={type:'end',outcome:'Defeated'};s.turn++;s.title=s.title||scene.title||'A Veronian adventure';s.world=scene.world;s.pending=scene.action;s.history.push({input:instruction,narration:scene.narration,location:scene.location,objective:scene.objective});s.current={title:s.title,location:scene.location,objective:scene.objective,narration:scene.narration};const publicAction=scene.action.type==='roll'?{type:'roll',die:scene.action.die,reason:scene.action.reason}:scene.action;return {token:seal(s),character,...s.current,action:publicAction,lastRoll,turn:s.turn};}
+if(!locked)apply(character,scene.delta);if(character.hp===0)scene.action={type:'end',outcome:'Defeated'};s.turn++;s.title=adventure?.title||s.title||scene.title||'A Veronian adventure';s.world=scene.world;s.pending=scene.action;s.history.push({input:instruction,narration:scene.narration,location:scene.location,objective:scene.objective});s.current={title:s.title,location:scene.location,objective:scene.objective,narration:scene.narration};const publicAction=scene.action.type==='roll'?{type:'roll',die:scene.action.die,reason:scene.action.reason}:scene.action;return {token:seal(s),adventureId:adventure?.id||null,character,...s.current,action:publicAction,lastRoll,turn:s.turn};}
