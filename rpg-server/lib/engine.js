@@ -1,8 +1,8 @@
 import {createHash, createCipheriv, createDecipheriv, randomBytes, randomInt} from 'node:crypto';
 export const MODEL=process.env.DEEPINFRA_MODEL||'deepseek-ai/DeepSeek-V4.1-Flash-1214';
 export const tokenKey=()=>process.env.DEEPINFRA_API_KEY||process.env.DEEPINFRA_API_TOKEN;
-export const cors=(req,res)=>{const origin=req.headers.origin; if(['https://veronium.com','https://www.veronium.com'].includes(origin)){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin')}res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS, GET');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Cache-Control','no-store');};
-export const acceptedOrigin=req=>!req.headers.origin||['https://veronium.com','https://www.veronium.com'].includes(req.headers.origin);
+export const cors=(req,res)=>{const origin=req.headers.origin; if(['https://veronium.com','https://www.veronium.com','https://veronium-rpg-api.vercel.app'].includes(origin)){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin')}res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS, GET');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Cache-Control','no-store');};
+export const acceptedOrigin=req=>!req.headers.origin||['https://veronium.com','https://www.veronium.com','https://veronium-rpg-api.vercel.app'].includes(req.headers.origin);
 const requests=new Map();
 export function rate(req,scope,max){const ip=(req.headers['x-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim();const key=scope+':'+ip;const now=Date.now();if(requests.size>3000)for(const [k,v] of requests)if(now-v.start>60000)requests.delete(k);let v=requests.get(key);if(!v||now-v.start>60000){v={start:now,count:0};requests.set(key,v)}return ++v.count<=max}
 const key=()=>createHash('sha256').update('veronium-rpg-v1:'+tokenKey()).digest();
