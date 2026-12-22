@@ -56,7 +56,53 @@ async function callDM(messages,onNarration){
   console.log('RPG timing DM',JSON.stringify({model:MODEL,firstTokenMs:first,totalMs:Date.now()-started,chars:content.length}));
   return content;
 }
-export async function nextTurn(s,input,onNarration){if(s.turn>=90)throw Error('This adventure has reached its session limit. Start a new one.');let instruction='',locked=false,lastRoll=null;if(!s.pending){instruction='Begin a new original adventure immediately.'}else if(s.pending.type==='choice'){const option=s.pending.options.find(o=>o.id===input.id);const custom=clean(input.custom,240);if(!option&&!custom)throw Error('Select a valid choice.');instruction='Player chose: '+(option?.label||custom);}else if(s.pending.type==='roll'){const p=s.pending;let roll=input.auto===true?randomInt(1,p.die+1):Number(input.roll);if(!Number.isInteger(roll)||roll<1||roll>p.die)throw Error('Select a valid die result.');const mod=p.die===20?(s.character.attributes[p.attribute]||0):0;const success=p.die===20?(roll===20||(roll!==1&&roll+mod>=p.target)):roll>=p.target;const outcome=success?p.success:p.failure;apply(s.character,outcome);locked=true;lastRoll={roll,die:p.die,success};instruction='LOCKED ROLL: '+JSON.stringify({roll,die:p.die,modifier:mod,target:p.target,success,consequence:outcome.story,deltaAlreadyApplied:outcome})+'. Narrate this exact outcome. Do not change or apply its stats again.';}else throw Error('The adventure is over.');
+export function resolveRoll(s,input){
+  const p=s.pending;if(p?.type!=='roll')throw Error('No roll is pending.');
+  const roll=input.auto===true?randomInt(1,p.die+1):Number(input.roll);
+  if(!Number.isInteger(roll)||roll<1||roll>p.die)throw Error('Select a valid die result.');
+  const mod=p.die===20?(s.character.attributes[p.attribute]||0):0;
+  const success=p.die===20?(roll===20||(roll!==1&&roll+mod>=p.target)):roll>=p.target;
+  const outcome=success?p.success:p.failure;
+  return {roll,die:p.die,modifier:mod,target:p.target,success,outcome};
+}
+const lockedInstruction=(r,prepared=false)=>'LOCKED ROLL: '+JSON.stringify({...(prepared?{}:{roll:r.roll}),die:r.die,modifier:r.modifier,target:r.target,success:r.success,consequence:r.outcome.story,deltaAlreadyApplied:r.outcome})+'. Narrate this exact outcome. Do not change or apply its stats again. Never speak about the number rolled.';
+const sourceHash=token=>createHash('sha256').update(token).digest('base64url');
+export async function prepareRoll(token,desired){
+  const s=open(token);if(s.pending?.type!=='roll')throw Error('No roll is pending.');
+  const die=s.pending.die,values=Array.from({length:die},(_,i)=>i+1);
+  // Choose an ordinary roll with the required success/failure solely to precompute its narrative;
+  // natural 1/20 have the same locked outcome as any other failure/success in this engine.
+  const candidates=values.filter(n=>resolveRoll(s,{roll:n}).success===desired);
+  const representative=candidates.find(n=>die!==20||(n!==1&&n!==20))??candidates[0];
+  if(!representative)throw Error('That outcome is impossible.');
+  const scene=await nextTurn(s,{roll:representative},undefined,true);
+  // Do not expose the hypothetical text, stats or future choices to the UI.
+  return {prepared:seal({kind:'prepared-roll',source:sourceHash(token),success:desired,scene})};
+}
+export function finalizePreparedRoll(token,prepared,input){
+  const s=open(token),r=resolveRoll(s,input);
+  for(const candidate of prepared||[]){
+    try{
+      const p=open(candidate);
+      if(p.kind!=='prepared-roll'||p.source!==sourceHash(token)||p.success!==r.success)continue;
+      const scene=p.scene,state=open(scene.token);
+      if(state.turn!==s.turn+1||state.history.length!==s.history.length+1)continue;
+      state.history[state.history.length-1].input=lockedInstruction(r,false);
+      return {scene:{...scene,lastRoll:{roll:r.roll,die:r.die,success:r.success},token:seal(state)},resolvedInput:{roll:r.roll}};
+    }catch{}
+  }
+  return {scene:null,resolvedInput:{roll:r.roll}};
+}
+export async function nextTurn(s,input,onNarration,prepared=false){
+  if(s.turn>=90)throw Error('This adventure has reached its session limit. Start a new one.');
+  let instruction='',locked=false,lastRoll=null;
+  if(!s.pending){instruction='Begin a new original adventure immediately.'}
+  else if(s.pending.type==='choice'){
+    const option=s.pending.options.find(o=>o.id===input.id),custom=clean(input.custom,240);if(!option&&!custom)throw Error('Select a valid choice.');instruction='Player chose: '+(option?.label||custom);
+  }else if(s.pending.type==='roll'){
+    const r=resolveRoll(s,input);apply(s.character,r.outcome);locked=true;lastRoll={roll:r.roll,die:r.die,success:r.success};instruction=lockedInstruction(r,prepared);
+  }else throw Error('The adventure is over.');
+
 const character=s.character;const messages=[{role:'system',content:PROMPT},{role:'user',content:JSON.stringify({character,turn:s.turn,world:s.world,previousTitle:s.title,history:s.history.slice(-80),input:instruction,forceEnd:character.hp===0})}];let scene;for(let attempt=0;attempt<2;attempt++){
   let output;
   try{output=await callDM(messages,onNarration)}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('The narrator timed out. Try the same action again.');throw e}
