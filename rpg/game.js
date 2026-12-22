@@ -20,6 +20,19 @@ const preferred=localStorage.getItem('veronium-rpg-voice-v2');
 const migrateVoice=v=>VOICES.some(x=>x.id===v)?v:'leo';
 let game=null,journal=[],mode='generate',gender='Male',voice=migrateVoice(preferred||'leo'),demo=false,busy=false,lastRequest=null,playVersion=0,currentAudio=null,speechPaused=false,playing=false,activeScene=null,mediaCancel=null,previewStop=null,dialogResume=null;
 const audioCache=new Map();
+let voiceVolume=Math.min(2,Math.max(.5,Number(localStorage.getItem('veronium-rpg-volume'))||1.4)),audioContext=null,currentGain=null;
+function unlockAudio(){
+  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audioContext)audioContext=new C();if(audioContext.state!=='running')audioContext.resume().catch(()=>{})}catch{}
+}
+document.addEventListener('pointerdown',unlockAudio,{capture:true,passive:true});
+document.addEventListener('keydown',unlockAudio,{capture:true,passive:true});
+function setVolume(v){voiceVolume=Math.min(2,Math.max(.5,v));try{localStorage.setItem('veronium-rpg-volume',String(voiceVolume))}catch{}if(currentGain)currentGain.gain.value=voiceVolume;else if(currentAudio)currentAudio.volume=Math.min(1,voiceVolume)}
+function attachGain(audio){
+  audio.volume=Math.min(1,voiceVolume);
+  if(!audioContext||audioContext.state!=='running')return ()=>{};
+  let source,gain,limiter;
+  try{source=audioContext.createMediaElementSource(audio);gain=audioContext.createGain();limiter=audioContext.createDynamicsCompressor();gain.gain.value=voiceVolume;limiter.threshold.value=-3;limiter.knee.value=3;limiter.ratio.value=15;limiter.attack.value=.003;limiter.release.value=.15;audio.volume=1;source.connect(gain);gain.connect(limiter);limiter.connect(audioContext.destination);currentGain=gain;return ()=>{if(currentGain===gain)currentGain=null;try{source.disconnect();gain.disconnect();limiter.disconnect()}catch{}}}catch{return ()=>{}}
+}
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');window.scrollTo(0,0)}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify({game,journal,demo,voice}));saved={game,journal,demo,voice}}catch{}}
@@ -43,10 +56,10 @@ function progressText(text,ratio){
   let sum=0,i=0;for(;i<weights.length-1;i++){sum+=weights[i];if(point<sum)break}
   const current=parts[i];if($('storyText').textContent!==current)subtitle(current);
 }
-async function getAudio(scene,index,v,preview=false){
+async function getAudio(scene,index,v,preview=false,ticket=null){
   const key=(preview?'preview':scene.turn+':'+scene.narration[index])+':'+v;
   if(audioCache.has(key))return audioCache.get(key);
-  const body=preview?{preview:true,voice:v}:{voice:v,token:game?.token,turn:scene.turn,index};
+  const body=preview?{preview:true,voice:v}:ticket?{voice:v,ticket}:{voice:v,token:game?.token,turn:scene.turn,index};
   const p=fetch(API+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{
     if(!r.ok){let message='Voice unavailable';try{message=(await r.json()).error||message}catch{}throw Error(message)}
     const blob=await r.blob();if(!blob.size||!blob.type.startsWith('audio/'))throw Error('No playable audio returned');
@@ -57,8 +70,8 @@ async function getAudio(scene,index,v,preview=false){
 function playUrl(url,v,text='',onStart=()=>{},onProgress=()=>{}){
   return new Promise((resolve,reject)=>{
     if(v!==playVersion){resolve(false);return}
-    const a=new Audio(url);currentAudio=a;let ended=false,raf=0,started=false;
-    const finish=(err,ok=true)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);a.onplaying=a.ontimeupdate=a.onended=a.onerror=null;if(currentAudio===a)currentAudio=null;if(mediaCancel===cancel)mediaCancel=null;err?reject(err):resolve(ok)};
+    const a=new Audio(url);currentAudio=a;const releaseGain=attachGain(a);let ended=false,raf=0,started=false;
+    const finish=(err,ok=true)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);releaseGain();a.onplaying=a.ontimeupdate=a.onended=a.onerror=null;if(currentAudio===a)currentAudio=null;if(mediaCancel===cancel)mediaCancel=null;err?reject(err):resolve(ok)};
     const cancel=()=>{a.pause();finish(null,false)};
     mediaCancel=cancel;
     const tick=()=>{if(ended)return;if(v!==playVersion){cancel();return}if(started&&Number.isFinite(a.duration)&&a.duration>0)onProgress(a.currentTime/a.duration);raf=requestAnimationFrame(tick)};
@@ -71,7 +84,7 @@ function playUrl(url,v,text='',onStart=()=>{},onProgress=()=>{}){
 function speakDevice(text,v,onStart=()=>{},onProgress=()=>{}){
   return new Promise((resolve,reject)=>{
     if(!('speechSynthesis'in window)){reject(Error('Device voice unavailable'));return}
-    const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.94;
+    const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.94;u.volume=Math.min(1,voiceVolume);
     const list=speechSynthesis.getVoices().filter(x=>x.lang.startsWith('en'));u.voice=list.find(x=>/natural|premium|enhanced/i.test(x.name))||list[0]||null;
     let ended=false,started=false,raf=0,start=0,pausedAt=0,pausedTotal=0,hasBoundary=false;
     const finish=(err,ok=true)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);if(mediaCancel===cancel)mediaCancel=null;err?reject(err):resolve(ok)};
@@ -111,7 +124,29 @@ async function narrate(scene){
 function renderGame(scene,play=true){show('game');$('location').textContent=(demo?'Sample quest · ':'')+scene.location;$('quest').textContent=scene.objective;$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp;document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;if(play)narrate(scene);else finishNarration(scene)}
 function renderAction(){if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');if(game.lastRoll)area.append(el('p','Rolled '+game.lastRoll.roll+' on D'+game.lastRoll.die+' · '+(game.lastRoll.success?'Success':'Failed check'),'last-roll'));
 if(a.type==='choice'){area.append(el('p','What do you do?','action-title'));for(const o of a.options){const b=el('button',null,'choice');b.append(el('span',o.id.toUpperCase(),'key'),el('span',o.label),el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}if(!demo){const f=el('form',null,'custom-row'),i=el('input'),b=el('button','Do it','secondary');i.placeholder='Or try something else…';i.maxLength=240;i.setAttribute('aria-label','Custom action');f.append(i,b);f.onsubmit=e=>{e.preventDefault();if(i.value.trim())advance({custom:i.value.trim()})};area.append(f)}}else if(a.type==='roll'){area.append(el('p','Roll a D'+a.die+' · '+a.reason,'action-title'));const grid=el('div',null,'dice-grid');if(a.die===6)grid.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';for(let i=1;i<=a.die;i++){const b=el('button',i,'die');b.onclick=()=>advance({roll:i});b.setAttribute('aria-label','Rolled '+i);grid.append(b)}area.append(grid);const b=el('button','Roll for me','primary roll-for-me');b.onclick=()=>advance({auto:true});area.append(b)}else if(a.type==='end'){area.append(el('p',a.outcome,'end-title'));const b=el('button','Start another adventure','primary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}}
-async function gameRequest(body){const r=await fetch(API+'/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let data;try{data=await r.json()}catch{throw Error('The game server is unavailable. Please try again.')}if(!r.ok)throw Error(data.error||'The game could not continue.');return data}
+async function gameRequest(body){
+  const selectedVoice=voice;
+  const r=await fetch(API+'/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true})});
+  if(!r.ok){let data;try{data=await r.json()}catch{}throw Error(data?.error||'The game could not continue.')}
+  if(!(r.headers.get('content-type')||'').includes('application/x-ndjson')){
+    let data;try{data=await r.json()}catch{throw Error('The game server is unavailable. Please try again.')}return data;
+  }
+  // The backend emits authorized narration fragments before the full turn is ready.
+  // Audio starts generating early, but the player sees nothing until the complete turn is validated.
+  const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',scene=null;
+  const handle=line=>{
+    if(!line.trim())return;let e;try{e=JSON.parse(line)}catch{return}
+    if(e.type==='error')throw Error(e.error);
+    if(e.type==='turn')scene=e.scene;
+    if(e.type==='narration'&&selectedVoice!=='off'&&selectedVoice!=='browser'&&!demo){
+      const narration=[];narration[e.index]=e.text;
+      getAudio({turn:e.turn,narration},e.index,selectedVoice,false,e.ticket).catch(()=>{});
+    }
+  };
+  while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))!==-1){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);handle(line)}}
+  buffer+=decoder.decode();if(buffer.trim())handle(buffer);
+  if(!scene)throw Error('The narrator did not finish the turn. Please retry.');return scene;
+}
 function record(scene){journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
 async function dispatch(body,first=false){if(busy)return;busy=true;lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=demo?demoTurn(first?null:game,body.input||{},body.character):await gameRequest(body);record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
 function advance(input){if(busy||playing)return;dispatch({token:game.token,input})}
@@ -135,6 +170,9 @@ function openNarrator(){
   if(inGame&&!busy)stopAudio();
   const body=panel('Choose your narrator');
   body.append(el('p','Listen to the same passage in each voice. Pick your favorite and change it anytime.','voice-intro'));
+  const volumeRow=el('div',null,'volume-row'),volumeLabel=el('label','Narration volume'),volumeValue=el('strong',Math.round(voiceVolume*100)+'%'),volumeSlider=el('input');
+  volumeSlider.type='range';volumeSlider.min='50';volumeSlider.max='200';volumeSlider.step='5';volumeSlider.value=String(Math.round(voiceVolume*100));volumeSlider.setAttribute('aria-label','Narration volume');volumeSlider.oninput=()=>{setVolume(Number(volumeSlider.value)/100);volumeValue.textContent=volumeSlider.value+'%'};
+  volumeRow.append(volumeLabel,volumeValue,volumeSlider);body.append(volumeRow);
   const list=el('div',null,'voice-list'),status=el('p','','voice-preview-status');body.append(list,status);
   let previewGeneration=0,activeButton=null;
   const resetButton=()=>{if(activeButton){activeButton.textContent='▶ Listen';activeButton=null}};
@@ -148,11 +186,11 @@ function openNarrator(){
       try{
         if(item.id==='browser'){
           const sample='You step into the tavern, and the whole place smells of fresh bread. A man in the corner waves you over. Well, look who finally made it! Come on, I have something to show you.';
-          await new Promise((resolve,reject)=>{if(!('speechSynthesis'in window)){reject(Error('Device voice unavailable'));return}const u=new SpeechSynthesisUtterance(sample);u.lang='en-US';u.rate=.94;u.onstart=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};u.onend=resolve;u.onerror=reject;previewStop=()=>{speechSynthesis.cancel();resolve()};speechSynthesis.speak(u)})
+          await new Promise((resolve,reject)=>{if(!('speechSynthesis'in window)){reject(Error('Device voice unavailable'));return}const u=new SpeechSynthesisUtterance(sample);u.lang='en-US';u.rate=.94;u.volume=Math.min(1,voiceVolume);u.onstart=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};u.onend=resolve;u.onerror=reject;previewStop=()=>{speechSynthesis.cancel();resolve()};speechSynthesis.speak(u)})
         }else{
           const url=await getAudio({},0,item.id,true);
           if(version!==previewGeneration||!$('panel').open||!list.isConnected)return;
-          await new Promise((resolve,reject)=>{const a=new Audio(url);currentAudio=a;a.onplaying=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};a.onended=()=>{if(currentAudio===a)currentAudio=null;resolve()};a.onerror=reject;previewStop=()=>{a.pause();if(currentAudio===a)currentAudio=null;resolve()};a.play().catch(reject)})
+          await new Promise((resolve,reject)=>{const a=new Audio(url);currentAudio=a;const release=attachGain(a);a.onplaying=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};a.onended=()=>{release();if(currentAudio===a)currentAudio=null;resolve()};a.onerror=()=>{release();reject(Error('Audio could not play'))};previewStop=()=>{a.pause();release();if(currentAudio===a)currentAudio=null;resolve()};a.play().catch(e=>{release();reject(e)})})
         }
         if(version===previewGeneration)status.textContent='Preview finished.';
       }catch(e){if(version===previewGeneration)status.textContent='Could not play '+item.name+'. Try another voice or listen again.'}
