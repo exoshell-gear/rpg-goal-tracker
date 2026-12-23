@@ -161,3 +161,17 @@ test('decline is an authoritative village scene without an AI call or movement',
  const y=await proceduralScene(t.state,t.context,undefined,async()=>{assert.fail('decline must not call AI')});
  assert.equal(y.action.outcome,'Quest abandoned');assert.equal(y.location,'Briarwatch');assert.match(y.narration[0],/decline/);assert.equal(open(y.token).world.mana,6);
 });
+
+test('crystals are safer and more powerful while anchors cost no village resources',()=>{
+ const a=legalActions({...base,riftPressure:9},p);
+ const bind=a.find(x=>x.verb==='bind'), disrupt=a.find(x=>x.verb==='disrupt');
+ assert(bind.dc<disrupt.dc);assert(bind.risk<disrupt.risk);
+ assert.equal(bind.effect.riftPressure.after,4);assert.equal(disrupt.effect.riftPressure.after,6);
+ assert.equal(bind.effect.mana.after,base.mana-2);assert.equal(disrupt.effect.mana,undefined);
+});
+test('quiet victory recalls actual completed deeds, not declined ones',async()=>{
+ const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap(quietWorld));
+ state.recentQuests=[{status:'completed',conditions:[{field:'roadRaiders'}]},{status:'completed',conditions:[{field:'riftPressure'}]},{status:'abandoned',conditions:[{field:'missingTravelers'}]}];
+ const x=await proceduralScene(state,context,undefined,async()=>{assert.fail('no AI needed')});
+ const text=x.narration.join(' ');assert.match(text,/Finn/);assert.match(text,/calmed the rift/);assert.match(text,/drove bandits/);assert(!text.includes('freed captive'));
+});

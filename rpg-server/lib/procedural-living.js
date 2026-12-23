@@ -129,7 +129,7 @@ function actionDetails(a){
  const effects=a.effect||{},details=[];
  const t=effects[a.target],enemy=enemyNames[a.target];
  if(enemy&&t&&t.before>t.after)details.push((a.target==='missingTravelers'?'Frees ':'Drives off ')+(t.before-t.after)+' '+enemy);
- if(effects.riftPressure?.before>effects.riftPressure?.after)details.push('Reduces rift pressure by '+(effects.riftPressure.before-effects.riftPressure.after));
+ if(effects.riftPressure?.before>effects.riftPressure?.after)details.push('Rift pressure '+effects.riftPressure.before+' → '+effects.riftPressure.after);
  for(const [k,name] of Object.entries(resourceNames)){const c=effects[k];if(c&&c.after<c.before)details.push('Uses '+(c.before-c.after)+' '+name+' ('+c.before+' available)');}
  return details;
 }
@@ -167,6 +167,13 @@ function emergencyQuest(s,all,hints){
  }
  return null;
 }
+function peaceScene(s){
+ const recent=(s.recentQuests||[]).filter(q=>q.status==='completed'),deeds=[];
+ const past={goblinFighters:'fought the goblin raiders',roadRaiders:'drove bandits off the road',forestMonsters:'cleared creatures from the woods',riftPressure:'calmed the rift at Ashen Hollow',missingTravelers:'freed captive travelers',defense:'protected the barricade builders',roadDamage:'guarded the road repair crew',food:'helped bring food to Briarwatch',dragonHunger:'fed the dragon',dragonFavor:'won the dragon’s trust',farmControl:'freed the farm',mineControl:'freed the mine',woodsControl:'reopened the woods'};
+ for(const q of [...recent].reverse())for(const c of q.conditions||[]){const d=past[c.field];if(d&&!deeds.includes(d))deeds.push(d);}
+ const known=deeds.slice(0,3),list=known.length>1?known.slice(0,-1).join(', ')+' and '+known.at(-1):known[0];
+ return [list?'Mara raises a cup as you return. “'+s.identity.name+', you '+list+'. Briarwatch owes you a quiet evening. Enjoy it while it lasts.”':'Mara welcomes you. “There’s no immediate danger that needs your help. Rest while you can.”','The world changes on its own every few minutes. Check back when you are ready.'];
+}
 export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  let narration,source='ai',err='';
  if(ctx.outcome?.abandoned){narration=[ctx.outcome.message];source='rules';}
@@ -175,7 +182,7 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  const all=ctx.event==='arrival'?legalActions(s.world,s.player,s.location):(ctx.event==='result'||ctx.event==='rested')?viableActions(s.world,s.player,s.quest,s.location):[];
  const hints=ctx.event==='arrival'?hintsFor(s,all):[];
  if(ctx.event==='rested'&&all.length){makeOptions(s,all,[]);narration=[ctx.outcome.message,'You still need to '+listGoals(s)+'.'];source='rules';}
- if(ctx.event==='arrival'&&!hints.length){finish(s,'A moment of peace');s.pending.quiet=true;narration=[s.previousQuest?.status==='completed'?'Mara smiles as you return. “You’ve made a real difference here. Take a moment to enjoy it.”':'Mara greets you. “There’s no immediate danger that needs your help. Rest while you can.”','The valley carries on without you. Check back for new adventures when the world changes.'];source='rules'}
+ if(ctx.event==='arrival'&&!hints.length){finish(s,'A moment of peace');s.pending.quiet=true;narration=peaceScene(s);source='rules'}
  if(planning&&!all.length&&!narration){finish(s,'No viable path remains');narration=['The situation has changed. There is no safe way to finish this assignment now. You return to Mara.'];source='rules'}
  if(!narration)for(const model of (ctx.event==='arrival'?[MODEL,MODEL,FALLBACK_MODEL]:[MODEL,FALLBACK_MODEL])){
   try{
@@ -214,7 +221,7 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
   }catch(e){err=e.message?.slice(0,180)||'Invalid generated response';console.warn('Procedural DM retry',model,ctx.event,err)}
  }
  if(!narration){source='rules';
-  if(ctx.event==='arrival'){narration=emergencyQuest(s,all,hints);if(!narration){finish(s,'A moment of peace');s.pending.quiet=true;narration=['Mara has no work you can take on at the moment. The valley will carry on without you. Check back for new adventures.']}}
+  if(ctx.event==='arrival'){narration=emergencyQuest(s,all,hints);if(!narration){finish(s,'A moment of peace');s.pending.quiet=true;narration=peaceScene(s)}}
   else if(ctx.event==='result'){makeOptions(s,all,[]);narration=fallbackResult(s,ctx)}
   else if(ctx.event==='attempt')narration=fallbackAttempt(s,ctx);
   else narration=fallbackResult(s,ctx);

@@ -94,8 +94,8 @@ export function legalActions(input,player,location='village'){
   if(n(s,'gold')>=4)add('bargain','road','missingTravelers','presence',9+localDanger(s,'road'),2,'Negotiate captive release',x=>{transfer(x,'gold','raiderLoot',4);delta(x,'missingTravelers',-2)});
  }
  if(n(s,'riftPressure')>0){
-  if(n(s,'mana')>=2&&s.mage>0)add('bind','rift','riftPressure','wits',9+Math.ceil(n(s,'riftPressure')/3),3,'Use the mage’s crystals to bind the rift',x=>{delta(x,'mana',-2);delta(x,'riftPressure',-4)});
-  add('disrupt','rift','riftPressure','might',10+Math.ceil(n(s,'riftPressure')/3),4,'Disrupt the magical anchors',x=>delta(x,'riftPressure',-3));
+  if(n(s,'mana')>=2&&s.mage>0)add('bind','rift','riftPressure','wits',6+Math.ceil(n(s,'riftPressure')/3),2,'Use the mage’s crystals to bind the rift',x=>{delta(x,'mana',-2);delta(x,'riftPressure',-5)});
+  add('disrupt','rift','riftPressure','might',13+Math.ceil(n(s,'riftPressure')/3),5,'Disrupt the magical anchors',x=>delta(x,'riftPressure',-3));
  }
  // Goblins are hostile raiders, never treaty partners. The player can drive off actual fighters.
  for(const at of new Set(['camp',s.goblinFront])){
