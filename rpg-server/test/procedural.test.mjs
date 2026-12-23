@@ -14,3 +14,31 @@ test('reject fake variables, already met objectives, impossible goals, fake acti
 test('a failed roll really fails and does not mutate stock or objective',()=>{const q=validateQuest(base,p,proposed),r=resolveAction(base,p,q,'protect:village:defense',1);assert.equal(r.state.defense,12);assert.equal(r.state.wood,36);assert.equal(r.player.hp,9);assert.equal(r.outcome.dice.success,false)});
 test('AI generates objective and first choice; next turn roll, then result then end, no repeated board',async()=>{const {state,context}=await beginProcedural({mode:'custom',name:'Reesh',gender:'Male',className:'Warrior'},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,worldDay:1,worldHour:7,state:base})}));const provider=async(messages)=>{const data=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks for your help.'],...(data.event==='arrival'?{quest:proposed,choices:[{id:'protect:village:defense'}]}:data.event==='result'?{choices:[{id:'fight:woods:forestMonsters'}]}:{})})};let x=await proceduralScene(state,context,undefined,provider);assert.equal(x.objective,proposed.title);let pick=x.action.options.find(o=>o.label.includes('Guard builders'));let z=proceduralTransition(open(x.token),{id:pick.id});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'roll');z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'choice');pick=x.action.options.find(o=>o.label.toLowerCase().includes('fight forest monsters'));assert(pick);z=proceduralTransition(open(x.token),{id:pick.id});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'roll');z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'end');assert.equal(x.character.xp,50)});
 test('unavailable AI cannot silently substitute a predefined quest',async()=>{const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));const x=await proceduralScene(state,context,undefined,async()=>{throw Error('offline')});assert.equal(x.action.type,'end');assert.equal(open(x.token).quest,null)});
+test('DM preserves full conversational narration and remembers the entire current adventure, including the locked roll',async()=>{
+ const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));
+ const setup=['The builders are working outside the village walls, but the creatures keep coming out of the woods. Mara asks you to stand guard while they work.','A creature moves between the trees as the crew lifts another piece of wood. You step between the creature and the crew. If you can keep it away, the workers can finish the barricade. If you can’t, you could get hurt.'];
+ const result=['The creature pulls back into the trees, and the builders finish the repairs. One of them grins. “Thanks for that!”','The woods are still dangerous, though. Mara needs you to drive more creatures away before the village can relax.'];
+ let oldState;
+ const provider=async messages=>{
+  const d=JSON.parse(messages[1].content);
+  if(d.event==='arrival')return JSON.stringify({narration:['Mara asks you to guard the builders and drive creatures out of the woods.'],quest:proposed,choices:[{id:'protect:village:defense'},{id:'fight:woods:forestMonsters'}]});
+  if(d.event==='attempt'){assert.equal(d.attempt.id,'protect:village:defense');assert.equal(d.attempt.risk,3);assert(d.storyHistory[0].narration[0].includes('Mara'));return JSON.stringify({narration:setup})}
+  assert.equal(d.event,'result');assert.equal(d.outcome.dice.success,true);assert.equal(d.goals.find(g=>g.field==='defense').done,true);assert.equal(d.goals.find(g=>g.field==='forestMonsters').done,false);assert.deepEqual(d.storyHistory.at(-1).narration,setup);
+  return JSON.stringify({narration:result,choices:[{id:'fight:woods:forestMonsters'}]});
+ };
+ let x=await proceduralScene(state,context,undefined,provider);
+ let pick=x.action.options.find(o=>o.label.includes('Guard builders'));
+ let z=proceduralTransition(open(x.token),{id:pick.id});
+ x=await proceduralScene(z.state,z.context,undefined,provider);
+ assert.deepEqual(x.narration,setup);assert.equal(x.action.type,'roll');
+ oldState=open(x.token);delete oldState.storyStartTurn;
+ z=proceduralTransition(oldState,{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);
+ assert.deepEqual(x.narration,result);assert.equal(x.action.type,'choice');assert.equal(x.lastRoll.success,true);
+});
+test('incomplete AI paragraph is retried without clipping or changing the roll or choices',async()=>{
+ const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));
+ const x=await proceduralScene(state,context,undefined,async()=>JSON.stringify({narration:['Mara asks you to help the builders.'],quest:proposed,choices:[{id:'protect:village:defense'}]}));
+ const z=proceduralTransition(open(x.token),{id:x.action.options[0].id});let calls=0;
+ const y=await proceduralScene(z.state,z.context,undefined,async()=>JSON.stringify({narration:[++calls===1?'The creature starts to':'A creature approaches. You raise your sword to keep it away from the builders. If it gets past you, the repairs have to wait.']}));
+ assert.equal(calls,2);assert(y.narration[0].endsWith('wait.'));assert.equal(y.action.type,'roll');assert.equal(open(y.token).quest.turn,0);
+});
