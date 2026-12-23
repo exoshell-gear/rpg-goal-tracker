@@ -44,3 +44,26 @@ test('incomplete AI paragraph is retried without clipping or changing the roll o
 });
 
 test('goblins cannot be offered peace and can be fought at actual group locations',()=>{const state=geography({...base,relations:'peace'});assert.equal(state.relations,'uneasy');const actions=legalActions(state,p);assert(!actions.some(a=>a.at==='camp'&&['offer','negotiate'].includes(a.verb)));assert.throws(()=>validateQuest(state,p,{title:'Peace',premise:'Treaty',conditions:[{field:'relations',op:'eq',value:'peace'}]}));const q=validateQuest(state,p,{title:'Raiders at the gate',premise:'Drive off goblins',conditions:[{field:'goblinFighters',op:'lte',value:7}]});const a=actions.find(a=>a.target==='goblinFighters'&&a.verb==='fight');const r=resolveAction(state,p,q,a.id,20);assert(r.state.goblinFighters<state.goblinFighters);assert.notEqual(r.state.relations,'peace')});
+
+test('road bandits remain distinct from goblins across consecutive fights, and arrows cannot be invented as depleted',async()=>{
+ const world={...base,roadRaiders:5,goblinFront:'road'};
+ const {state,context}=await beginProcedural({mode:'custom',name:'Bram',className:'Ranger'},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:world})}));
+ const quest={title:'Open the road',premise:'Drive off bandits and goblins and free the travelers.',conditions:[{field:'roadRaiders',op:'lte',value:2},{field:'goblinFighters',op:'lte',value:7},{field:'missingTravelers',op:'lte',value:0}]};
+ let rejected=false;
+ const provider=async messages=>{
+  const d=JSON.parse(messages[1].content),f=d.sceneFacts;
+  assert.equal(f.captives.heldBy,'East Road bandits, NOT goblins');
+  assert(f.equipment.includes('Longbow'));
+  if(d.event==='arrival'){assert(f.firstVisit);return JSON.stringify({narration:['Mara, the leader of Briarwatch, welcomes you to the village. Bandits have taken two travelers, and goblins are raiding the same road. She asks you to help both groups of villagers.'],quest,choices:[{id:'fight:road:roadRaiders'},{id:'fight:road:goblinFighters'}]})}
+  if(d.event==='attempt'&&d.attempt.target==='roadRaiders'){assert.equal(f.roadBandits,5);assert.match(f.target,/bandits/);return JSON.stringify({narration:['You aim at the road bandits, hoping to drive them away before they can fight back.']})}
+  if(d.event==='result'){assert.equal(f.roadBandits,2);assert.equal(f.goblinsOnEastRoad,5);assert.equal(f.captives.count,2);assert(!d.attempt.effect);return JSON.stringify({narration:['Three bandits flee, leaving two guarding the travelers. A separate goblin patrol is still nearby.'],choices:[{id:'fight:road:goblinFighters'},{id:'liberate:road:missingTravelers'}]})}
+  assert.equal(d.attempt.target,'goblinFighters');assert.equal(f.roadBandits,2);assert.equal(f.goblinsOnEastRoad,5);assert.match(f.target,/not the bandits/);assert.match(f.lastScene[0],/separate goblin/);
+  if(!rejected){rejected=true;return JSON.stringify({narration:['Your arrows are spent. You draw your bow.']})}
+  return JSON.stringify({narration:['You turn toward the separate goblin patrol and raise your bow. The bandits still hold the prisoners. If you drive the goblins away, the road will be a little safer.']});
+ };
+ let x=await proceduralScene(state,context,undefined,provider);
+ let z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label==='Fight the road bandits').id});x=await proceduralScene(z.state,z.context,undefined,provider);
+ z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);
+ z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label.includes('Fight goblin')).id});x=await proceduralScene(z.state,z.context,undefined,provider);
+ assert(rejected);assert.equal(x.narrationSource,'ai');assert(!x.narration.join(' ').includes('spent'));assert.equal(x.action.type,'roll');
+});
