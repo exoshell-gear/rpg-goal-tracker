@@ -52,16 +52,16 @@ export function actions(s,p,q){
  const a=[];
  const add=(id,label,skill,dc,risk=0)=>a.push({id,label,skill,dc:clamp(Math.round(dc),3,20),risk});
  const danger=hostile(s)?3:0, weather=s.weather==='storm'?3:s.weather==='dry'?1:0;
- if(['food','dragon','peace','farm'].includes(q.id)){
+ if(q.id==='food'||(q.id==='dragon'&&s.food<8)||(q.id==='peace'&&s.food<12)||(q.id==='farm'&&s.food<12)){
   if(woods(s)&&s.food<600)add('forage','Forage for food in Moonbarrow Woods','wits',8+danger+weather,2);
   if(road(s)&&s.gold>=4&&s.food<600)add('buy_food','Purchase food on the East Road','presence',5+weather,0);
-  if(s.farmControl==='goblins'&&village(s)&&s.warriors>0)add('retake_farm','Help the guard reclaim the farm','might',12+Math.ceil((s.goblinFighters-s.warriors)/2)+Math.floor((s.goblinGear-s.equipment)/4),4);
   if(s.farmControl==='villagers'&&s.workers>0&&s.food<600)add('harvest','Help harvest the accessible fields','wits',7+weather+danger,2);
  }
- if(['dragon','peace','food','farm','mine','defense'].includes(q.id)&&s.dragonHunger>=3&&s.food>=8)add('feed_dragon','Deliver eight rations to the dragon','presence',7+Math.floor(s.dragonHunger/3)-Math.floor(s.dragonFavor/3),3);
- if(['dragon','peace','food','farm','mine','defense'].includes(q.id)&&s.gold>=3&&s.dragonHunger<=4&&s.dragonFavor<2)add('gift_dragon','Offer three gold to the dragon','presence',8-s.dragonFavor,1);
+ if(['food','farm'].includes(q.id)&&s.farmControl==='goblins'&&village(s)&&s.warriors>0)add('retake_farm','Help the guard reclaim the farm','might',12+Math.ceil((s.goblinFighters-s.warriors)/2)+Math.floor((s.goblinGear-s.equipment)/4),4);
+ if(['dragon','peace','food','farm','mine','defense'].includes(q.id)&&(s.dragonHunger>=5||(q.id==='dragon'&&s.dragonHunger>q.target))&&s.food>=8)add('feed_dragon','Deliver eight rations to the dragon','presence',7+Math.floor(s.dragonHunger/3)-Math.floor(s.dragonFavor/3),3);
+ if(['dragon','peace','food','farm','mine','defense'].includes(q.id)&&s.gold>=3&&s.dragonHunger<=4&&s.dragonFavor<0)add('gift_dragon','Offer three gold to the dragon','presence',8-s.dragonFavor,1);
  if(['peace','food','farm','mine','defense'].includes(q.id)&&s.goblins>0&&!['peace','truce'].includes(s.relations)&&s.food>=12)add('negotiate','Offer twelve rations for a ceasefire','presence',11+Math.floor(s.tension/20)+Math.max(0,Math.floor((s.goblinFighters-s.warriors)/3))-Math.max(0,Math.floor((s.goblins*2-s.goblinFood)/5)),3);
- if(['food','farm','mine','peace'].includes(q.id)&&s.goblins>0&&s.goblinFood>=6&&s.gold>=3&&s.food<600&&['peace','truce','uneasy'].includes(s.relations))add('barter','Buy six rations from the goblins','presence',8+Math.floor(s.tension/20),1);
+ if((q.id==='food'||(q.id==='peace'&&s.food<12)||(q.id==='farm'&&s.food<12))&&s.goblins>0&&s.goblinFood>=6&&s.gold>=3&&s.food<600&&['peace','truce','uneasy'].includes(s.relations))add('barter','Buy six rations from the goblins','presence',8+Math.floor(s.tension/20),1);
  if(q.id==='mine'&&village(s)&&s.mineControl==='goblins'&&s.warriors>0)add('retake_mine','Help the guard reclaim the mine','might',12+Math.ceil((s.goblinFighters-s.warriors)/2),4);
  if(['wood','defense','gear'].includes(q.id)&&woods(s)&&s.wood<200)add('timber','Gather timber from the woods','might',7+danger+weather,2);
  if(['ore','gear'].includes(q.id)&&s.mineControl==='villagers'&&s.ore<200)add('mine_ore','Collect ore from Ironhill','might',8+danger,2);
@@ -70,7 +70,8 @@ export function actions(s,p,q){
  if(q.id==='gear'&&s.craftsmen>0&&s.wood>=1&&s.ore>=1)add('craft','Help the smith turn materials into gear','wits',8+danger,1);
  if(q.id==='medicine'&&s.mage>0&&s.mana>=1&&s.injured>0)add('heal','Assist the mage with healing','wits',7+danger,1);
  if(q.id==='medicine'&&s.injured>0&&s.food>=2)add('treat','Use two rations to aid a wounded warrior','wits',10+danger,1);
- return a;
+ const direct={food:['harvest','forage','buy_food','barter'],farm:['retake_farm','negotiate'],mine:['retake_mine','negotiate'],dragon:['feed_dragon','gift_dragon'],peace:['negotiate'],defense:['build'],gear:['craft'],medicine:['heal','treat'],mana:['crystals'],wood:['timber'],ore:['mine_ore']}[q.id]||[];
+ return a.sort((x,y)=>Number(direct.includes(y.id))-Number(direct.includes(x.id)));
 }
 const change=(s,k,d)=>{s[k]=clamp(num(s,k)+d,k==='dragonFavor'?-10:0,stockCaps[k]??(k==='dragonFavor'?10:k==='tension'||k==='morale'?100:k==='dragonHunger'?12:Infinity))};
 function apply(s,id){
