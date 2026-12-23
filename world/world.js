@@ -1,4 +1,4 @@
-import { syncQuestLab } from './quest-lab.mjs';
+import { syncQuestLab } from './quest-lab.mjs?v=4';
 const API='https://veronium-world.vercel.app/api/world';
 const $=id=>document.getElementById(id);
 let current=null, offset=0,busy=false,refreshAt=0;
@@ -14,6 +14,8 @@ function render(data){
  const detail={uneasy:'The goblin tribe is seeking food and secure territory. The village is preparing.',war:'Both sides fight for control. Gear, numbers, morale and dice determine each clash.',peace:'A treaty is in effect. Trade and resource needs shape relations.',truce:'Fighting has stopped; both sides may recover.',occupation:'Goblins control Briarwatch; villagers pay tribute and may negotiate.'};
  $('phaseDetail').textContent=detail[s.relations]||'The simulation is updating.';
  $('lastSync').textContent='State at '+time(data.serverTime);$('tickCount').textContent=data.events.length+' recent events';
+ const threats=[['Forest monsters',s.forestMonsters,'Danger to timber workers'],['Road raiders',s.roadRaiders,'Disrupt trade and aid'],['Missing travelers',s.missingTravelers,'Captives of the road raiders'],['Rift instability',s.riftPressure,'Magic can release creatures'],['Raider loot',s.raiderLoot,'Stolen gold'],['Dragon hunger',s.dragonHunger,'Influences raids and defense']];
+ $('threats').replaceChildren(...threats.map(([label,value,info])=>{const e=node('div',undefined,'stat');e.append(node('small',label),node('strong',val(value)),node('p',info));return e}));
  const metrics=[['Food',s.food,s.population?Math.floor(s.food/s.population)+' full days of rations':'Rations'],['Wood',s.wood,'Building materials'],['Ore',s.ore,'Metal resources'],['Equipment',s.equipment,'Weapons, armor & tools'],['Gold',s.gold,'Village treasury'],['Mana crystals',s.mana,'Magical resources']];
  $('stats').replaceChildren(...metrics.map(([label,value,info])=>{const e=node('div',undefined,'stat');e.append(node('small',label),node('strong',val(value)),node('p',info));return e}));
  pairs('population',[['Total inhabitants',s.population],['Workers',s.workers,'Food, wood & ore'],['Craftsmen',s.craftsmen],['Active warriors',s.warriors],['Injured / training',val(s.injured)+' / '+val(s.training)],['Merchants',s.merchants],['Leader / mage',val(s.leader)+' / '+val(s.mage)],['Other residents',s.other]]);

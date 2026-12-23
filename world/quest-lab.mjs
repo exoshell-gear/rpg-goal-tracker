@@ -1,4 +1,4 @@
-import {newPlayer,goals,start,actions,resolve,achieved} from './quest-engine.mjs';
+import {newPlayer,goals,start,actions,resolve,achieved} from './quest-engine.mjs?v=4';
 const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const button=(label,fn)=>{const b=node('button',label);b.type='button';b.onclick=fn;return b};
@@ -39,5 +39,5 @@ function render(){
  const delta=Object.entries(s).filter(([k,v])=>typeof v!=='object'&&v!==lab.initial[k]);
  const changes=node('div',undefined,'lab-history');changes.append(node('h3','World changes in this test'));if(!delta.length)changes.append(node('p','No changes yet.'));for(const [k,v] of delta)changes.append(node('p',k+': '+lab.initial[k]+' → '+v));root.append(changes);
 }
-function objective(q){return ({farm:'Restore village control of the farm',mine:'Restore village control of the mine',peace:'End hostilities and restore village autonomy',dragon:'Reduce hunger to '+q.target+' or less and reach nonnegative favor',medicine:'Reduce wounded warriors to '+q.target+' or less',gear:'Reach '+q.target+' equipment'})[q.id]||'Reach '+q.target+' '+q.id}
+function objective(q){return ({forest:'Reduce the forest pack to '+q.target+' or fewer',road:'Disperse the band to '+q.target+' or fewer raiders',rift:'Reduce magical instability to '+q.target,rescue:'Free all captive travelers',farm:'Restore village control of the farm',mine:'Restore village control of the mine',peace:'End hostilities and restore village autonomy',dragon:'Reduce hunger to '+q.target+' or less and reach nonnegative favor',medicine:'Reduce wounded warriors to '+q.target+' or less',gear:'Reach '+q.target+' equipment'})[q.id]||'Reach '+q.target+' '+q.id}
 function act(id,roll){run(()=>{const result=resolve(lab.state,lab.player,lab.quest,id,roll);Object.assign(lab,result);selected=null})}
