@@ -1,8 +1,9 @@
+import {LIVING_ID,beginLiving,livingTransition,livingScene} from '../lib/living.js';
 import {adventureFor,adventureIds} from '../lib/adventures/index.js';
 import {acceptedOrigin,cors,rate,tokenKey,character,open,seal,nextTurn,prepareRoll,finalizePreparedRoll,MODEL} from '../lib/engine.js';
 export default async function handler(req,res){
   cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:true,adventures:adventureIds});
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:true,adventures:[LIVING_ID,...adventureIds]});
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet. You can play the sample quest in the meantime.'});
   
   let streaming=false;const started=Date.now();
@@ -10,6 +11,21 @@ export default async function handler(req,res){
     const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
     const speculative=b.prefetch===true||typeof b.prepareRoll==='string';
     if(!rate(req,speculative?'prefetch':'game',speculative?14:12))return res.status(429).json({error:'Slow down for a moment and try again.'});
+    // Living-world saves are a separate server-sealed mode. No speculative actions or AI-owned mechanics.
+    const existing=b.token?open(b.token):null;
+    if(existing?.kind==='living-preview'||(!existing&&b.adventureId===LIVING_ID)){
+      if(speculative||b.preparedRoll)throw Error('Living-world turns cannot be prepared speculatively.');
+      const {state,context}=existing?livingTransition(existing,b.input||{}):await beginLiving(b.character);
+      streaming=b.stream===true;
+      if(streaming){
+        res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
+        const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
+        send({type:'start'});
+        const scene=await livingScene(state,context,(text,index)=>send({type:'narration',turn:state.turn,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})}));
+        send({type:'turn',scene});return res.end();
+      }
+      return res.status(200).json(await livingScene(state,context));
+    }
     if(b.prepareRoll==='success'||b.prepareRoll==='failure'){
       const prepared=await prepareRoll(b.token,b.prepareRoll==='success');return res.status(200).json(prepared);
     }
@@ -19,7 +35,7 @@ export default async function handler(req,res){
       if(finalized.scene){console.log('RPG timing prepared roll hit',Date.now()-started);return res.status(200).json(finalized.scene)}
       input=finalized.resolvedInput;
     }
-    const state=b.token?open(b.token):{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null,adventureId:adventureFor(b.adventureId)?.id||null};
+    const state=existing||{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null,adventureId:adventureFor(b.adventureId)?.id||null};
     if(state.kind)throw Error('Invalid game save.');
     const turn=state.turn+1;streaming=b.stream===true;
     if(streaming){

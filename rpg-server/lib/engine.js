@@ -38,7 +38,7 @@ export function completedNarration(json){
   }
   return parts;
 }
-async function callDM(messages,onNarration,model,timeout){
+export async function callDM(messages,onNarration,model,timeout){
   const started=Date.now();let first=0,content='',seen=0;
   const res=await fetch('https://api.deepinfra.com/v1/openai/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'},
