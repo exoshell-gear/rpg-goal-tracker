@@ -12,7 +12,7 @@ const sessionId=(existing,token)=>existing?.liveId|| (existing?createHash('sha25
 export function rebaseLive(existing,input,snapshot){
  const s=structuredClone(existing);
  // Replace private snapshot with current authoritative state. Never replay past test rewards/effects.
- s.world=geography(snapshot.state);s.snapshotTick=snapshot.tick;s.worldDay=snapshot.worldDay;s.worldHour=snapshot.worldHour;
+ s.world=geography(snapshot.state);s.snapshotTick=snapshot.tick;s.worldDay=snapshot.worldDay;s.worldHour=snapshot.worldHour;s.nextWorldAt=snapshot.nextAt;
  if(!s.procedural)return migrateProcedural(s);
  const active=s.quest?.status==='active'&&s.pending.type!=='end';
  if(active&&achieved(s.world,s.quest)){

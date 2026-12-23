@@ -129,7 +129,9 @@ test('low-pressure rift is still actionable; crystal cost shown, only charged on
  let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  const threshold=scene.action.target;
  t=proceduralTransition(open(scene.token),{roll:1});assert.equal(t.state.world.mana,6);scene=await proceduralScene(t.state,t.context,undefined,provider);
- pick=scene.action.options.find(o=>o.label.includes('crystals'));assert.equal(pick.target,threshold);
+ assert(!scene.action.options.some(o=>o.label.includes('crystals')));pick=scene.action.options.find(o=>o.label.includes('anchors'));
+ t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
+ t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);pick=scene.action.options.find(o=>o.label.includes('crystals'));assert.equal(pick.target,threshold);
  t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.mana,4);scene=await proceduralScene(t.state,t.context,undefined,provider);
  assert.equal(scene.action.type,'end');assert(scene.worldFeedback.some(x=>x.label==='−2 village crystals · 4 left'));
@@ -145,14 +147,14 @@ test('failed ambush exposes fight and scare off, with no travel-based roll disco
  const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap({...quietWorld,goblinFighters:4,goblinWorkers:2,goblins:12}));
  const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['The goblin fighters block your path.'],...(d.event==='arrival'?{quest:{title:'Camp',premise:'Drive off goblins',conditions:[{field:'goblinFighters',op:'lte',value:0}]},choices:[{id:'ambush:camp:goblinFighters'},{id:'fight:camp:goblinFighters'}]}:{})})};
  let scene=await proceduralScene(state,context,undefined,provider);
- const fight=scene.action.options.find(o=>o.label.startsWith('Fight goblin'));assert(fight.details.includes('Drives off 3 goblins'));
+ const fight=scene.action.options.find(o=>o.label.startsWith('Fight goblin'));assert(fight.details.some(x=>x.startsWith('Drives off 3 goblins')));
  let t=proceduralTransition(open(scene.token),{id:scene.action.options.find(o=>o.label.startsWith('Ambush')).id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);
  assert(!scene.action.options.some(o=>o.label.startsWith('Ambush')));assert.equal(scene.action.options.find(o=>o.label.startsWith('Fight goblin')).target,fight.target);
- const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert(scare.details.includes('Drives off 2 goblins'));
+ const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert(scare.details.some(x=>x.startsWith('Drives off 4 goblins')));
  t=proceduralTransition(open(scene.token),{id:scare.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
- t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.goblinFighters,2);assert.equal(t.state.world.goblinWorkers,4);assert.equal(t.state.world.goblins,12);assert.equal(t.state.world.relations,'uneasy');
- scene=await proceduralScene(t.state,t.context,undefined,provider);assert(scene.worldFeedback.some(x=>x.label==='Goblins: 2 left here'));assert(!scene.narration.join(' ').includes('remain across the valley'));
+ t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.goblinFighters,0);assert.equal(t.state.world.goblinWorkers,6);assert.equal(t.state.world.goblins,12);assert.equal(t.state.world.relations,'uneasy');
+ scene=await proceduralScene(t.state,t.context,undefined,provider);assert(scene.worldFeedback.some(x=>x.label==='Goblins: 0 left here'));assert(!scene.narration.join(' ').includes('remain across the valley'));
 });
 test('decline is an authoritative village scene without an AI call or movement',async()=>{
  const {state,context}=await beginProcedural({},snap({...quietWorld,riftPressure:2}));
@@ -174,4 +176,17 @@ test('quiet victory recalls actual completed deeds, not declined ones',async()=>
  state.recentQuests=[{status:'completed',conditions:[{field:'roadRaiders'}]},{status:'completed',conditions:[{field:'riftPressure'}]},{status:'abandoned',conditions:[{field:'missingTravelers'}]}];
  const x=await proceduralScene(state,context,undefined,async()=>{assert.fail('no AI needed')});
  const text=x.narration.join(' ');assert.match(text,/Finn/);assert.match(text,/calmed the rift/);assert.match(text,/drove bandits/);assert(!text.includes('freed captive'));
+});
+
+test('failed sole approach stays available and failed alternatives rotate',async()=>{
+ const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap({...quietWorld,riftPressure:2,mana:0}));
+ const offline=async()=>{throw Error('offline')};
+ let scene=await proceduralScene(state,context,undefined,offline),pick=scene.action.options.find(o=>o.label.includes('anchors'));
+ let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,offline);
+ t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,offline);assert(scene.action.options.some(o=>o.label.includes('anchors')));
+});
+test('zero and partial treasury payout is authoritative',()=>{
+ const q=validateQuest({...base,gold:8},p,{title:'Road',premise:'Scare bandits away',conditions:[{field:'roadRaiders',op:'lte',value:0}]});
+ let r=resolveAction({...base,gold:0},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,0);assert.match(r.outcome.message,/no gold/);assert.equal(r.player.xp,50);
+ r=resolveAction({...base,gold:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,3);assert.equal(r.outcome.payout.treasury,0);
 });

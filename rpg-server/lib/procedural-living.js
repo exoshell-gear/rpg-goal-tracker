@@ -11,7 +11,7 @@ const choice=(id,label,command,value)=>({id,label,command,value});
 const plainAction=a=>a.verb==='intimidate'?(a.target==='goblinFighters'?'Scare off goblin fighters at '+({'camp':'the camp','road':'East Road','woods':'Moonbarrow Woods','farm':'the farm','mine':'the mine','village':'Briarwatch'}[a.at]||a.at):a.target==='forestMonsters'?'Scare off the forest creatures':'Scare off the road bandits'):(a.target==='roadRaiders' ? ({fight:'Fight the road bandits',ambush:'Ambush the road bandits',intimidate:'Scare off the road bandits'}[a.verb]||a.meaning) : ({'bind:rift:riftPressure':'Use magic crystals to calm the rift','disrupt:rift:riftPressure':'Break the magical anchors','bargain:road:missingTravelers':'Offer village gold for the prisoners','liberate:road:missingTravelers':'Rescue the prisoners from the bandit camp','ward:woods:forestMonsters':'Use the mage’s magic shield','offer:peak:food':'Offer village food to the dragon','infiltrate:mine:mineControl':'Sneak past the goblins at the mine','infiltrate:farm:farmControl':'Sneak past the goblins at the farm','infiltrate:woods:woodsControl':'Sneak past the goblins in the woods'}[a.id]||a.meaning.charAt(0).toUpperCase()+a.meaning.slice(1)));
 const endings={completed:'Quest complete',failed:'Quest failed',blocked:'No viable path remains',abandoned:'Quest abandoned',resolved:'The world resolved the objective'};
 const INN_PRICE=4,EMERGENCY_HP=3;
-function playerGrowth(s){s.player.maxHp=Math.max(s.player.maxHp,12+2*Math.max(0,s.player.level-1));}
+function playerGrowth(s){s.player.mainSkill=({Warrior:'might',Merchant:'presence',Mage:'wits',Ranger:'wits',Artificer:'wits',Rogue:'wits'})[s.identity?.className]||s.player.mainSkill||'might';s.player.maxHp=Math.max(s.player.maxHp,12+2*Math.max(0,s.player.level-1));}
 function restOption(s){const p=s.player;if(s.location!=='village'||p.hp>=p.maxHp)return null;if(p.gold>=INN_PRICE)return {id:'rest',label:'Rest at the inn · '+INN_PRICE+' gold (full health)',command:'rest',cost:INN_PRICE};if(p.hp<EMERGENCY_HP)return {id:'rest',label:'Get emergency treatment · free (up to '+EMERGENCY_HP+' HP)',command:'rest',cost:0};return null;}
 function finish(s,status){s.location='village';s.pending={type:'end',outcome:endings[status]||status,canReturn:true};}
 function rest(s){
@@ -23,12 +23,12 @@ function rest(s){
  if(active)s.pending=null;else s.pending={type:'end',outcome:'Rested at the inn',canReturn:true};
  return {state:s,context:{event:active?'rested':'recovery',outcome:{message,changes:{}},worldChanged:opt.cost>0,playerChanges:{healthLost:old-p.hp,goldEarned:-opt.cost,xpEarned:0,levelsGained:0}}};
 }
-function arrival(s){s.procedural=true;s.world=geography(s.world);s.location='village';if(s.quest){s.previousQuest={title:s.quest.title,conditions:s.quest.conditions,status:s.quest.status};s.recentQuests=[...(s.recentQuests||[]),s.previousQuest].slice(-8);}s.quest=null;s.pending=null;s.storyStartTurn=s.turn;return {state:s,context:{event:'arrival'}}}
+function arrival(s){s.procedural=true;playerGrowth(s);s.world=geography(s.world);s.location='village';if(s.quest){s.previousQuest={title:s.quest.title,conditions:s.quest.conditions,status:s.quest.status};s.recentQuests=[...(s.recentQuests||[]),s.previousQuest].slice(-8);}s.quest=null;s.pending=null;s.storyStartTurn=s.turn;return {state:s,context:{event:'arrival'}}}
 export async function beginProcedural(input,fetcher=fetch){
  const r=await fetcher(URL,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Briarwatch is temporarily unavailable.');
  const d=await r.json();if(d.id!=='briarwatch'||!d.caughtUp||d.state?.version!==2||!Number.isFinite(d.tick))throw Error('The world is catching up. Try again shortly.');
  const identity=character(input||{}),p=newPlayer();p.skills={might:identity.attributes.might,wits:Math.max(identity.attributes.intellect,identity.attributes.agility),presence:identity.attributes.presence};p.equipment=identity.inventory.slice();
- return arrival({kind:'living-preview',adventureId:ID,turn:0,history:[],world:d.state,snapshotTick:d.tick,worldDay:d.worldDay,worldHour:d.worldHour,identity,player:p});
+ return arrival({kind:'living-preview',adventureId:ID,turn:0,history:[],world:d.state,snapshotTick:d.tick,worldDay:d.worldDay,worldHour:d.worldHour,nextWorldAt:d.nextAt,identity,player:p});
 }
 export function migrateProcedural(previous){const s=copy(previous);playerGrowth(s);if(s.player.hp===0)s.player.hp=EMERGENCY_HP;return arrival(s)}
 export function proceduralTransition(previous,input={},random=()=>randomInt(1,21)){
@@ -50,8 +50,8 @@ export function proceduralTransition(previous,input={},random=()=>randomInt(1,21
    const result=resolveAction(s.world,s.player,s.quest,'abandon',null,s.location);Object.assign(s,{world:result.state,player:result.player,quest:result.quest,location:result.location});finish(s,'abandoned');return {state:s,context:{event:'end',outcome:result.outcome}};
   }
   if(pick.command==='attempt'){
-   const a=legalActions(s.world,s.player,s.location).find(a=>a.id===pick.value);if(!a||a.verb==='ambush'&&alerted(s.quest,a)){s.pending=null;return {state:s,context:{event:'result',outcome:{message:'That approach is no longer available. Choose another way forward.',changes:{}}}};}
-   s.pending={type:'roll',die:20,reason:plainAction(a),attempt:a.id,origin:s.location,check:a};s.location=a.at;
+   const a=viableActions(s.world,s.player,s.quest,s.location).find(a=>a.id===pick.value);if(!a||a.verb==='ambush'&&alerted(s.quest,a)){s.pending=null;return {state:s,context:{event:'result',outcome:{message:'That approach is no longer available. Choose another way forward.',changes:{}}}};}
+   s.pending={type:'roll',die:20,reason:plainAction(a),attempt:a.id,origin:s.location,check:{...a,rollCheck:checkFor(s.player,a)}};s.location=a.at;
    return {state:s,context:{event:'attempt',attempt:a,from:place(s,s.pending.origin)}};
   }
   throw Error('Unknown choice.');
@@ -59,7 +59,9 @@ export function proceduralTransition(previous,input={},random=()=>randomInt(1,21
  if(s.pending.type==='roll'){
   const a=s.pending,roll=input.auto===true?random():input.roll;
   const previousHealth=s.player.hp,previousGold=s.player.gold,previousXp=s.player.xp,previousLevel=s.player.level;
-  const r=resolveAction(s.world,s.player,s.quest,a.attempt,roll,a.origin,a.check);Object.assign(s,{world:r.state,player:r.player,quest:r.quest,location:r.location});s.lastAction=a.attempt;
+  if(!a.check.rollCheck){const mod=Math.max(0,Math.min(5,(s.player.skills[a.check.skill]||0)+Math.floor((s.player.level-1)/2)));a.check.rollCheck={modifier:mod,dc:a.check.dc,target:Math.max(2,Math.min(20,a.check.dc-mod)),risk:a.check.risk,skill:a.check.skill};}
+  const r=resolveAction(s.world,s.player,s.quest,a.attempt,roll,a.origin,a.check);
+  if(r.outcome.changes?.riftPressure?.after===0&&r.outcome.changes.riftPressure.before>0){r.state.riftQuietUntil=(s.snapshotTick||0)+3;}Object.assign(s,{world:r.state,player:r.player,quest:r.quest,location:r.location});s.lastAction=a.attempt;
   if(s.quest.status!=='active')finish(s,r.outcome.knockedOut?'Knocked out':s.quest.status);else s.pending=null;
   return {state:s,context:{event:s.quest.status==='active'?'result':'end',outcome:r.outcome,attempt:a.check,sceneLocation:place(s,a.check.at),playerChanges:{healthLost:previousHealth-s.player.hp,goldEarned:s.player.gold-previousGold,xpEarned:s.player.xp-previousXp,levelsGained:s.player.level-previousLevel,knockedOut:r.outcome.knockedOut},lastRoll:r.outcome.dice?{roll,die:20,success:r.outcome.dice.success,modifier:r.outcome.dice.modifier,target:r.outcome.dice.target}:null}};
  }
@@ -67,7 +69,7 @@ export function proceduralTransition(previous,input={},random=()=>randomInt(1,21
 }
 const SYSTEM=`You're a friend running a fantasy tabletop game in Veronium. Briarwatch is a small frontier village in this world; Mara is its leader. Tell a connected story in ordinary spoken English. Use short, clear sentences, natural dialogue, and 25–60 words per turn (two short paragraphs, no more than 75 words). Don't assume the player already knows the world. Make the goal, danger and next decision obvious. No stats, menu, dice instructions, or fancy language.
 
-Never introduce a quest or issue gear in an END scene. No promise of raids, reinforcements, deaths, resource depletion or other world changes outside the locked result. In an ATTEMPT, stakes are exactly the listed success effect and failure HP cost; describe immediate danger, not a future event. No 'only way' claims. If healthBand is healthy, do not describe limping, staggering, severe wounds or exhaustion. If returning to a place mentioned in recentQuests or recentObjectives, acknowledge familiarity. Do not ask the player to scout or take another action that is not offered. Never describe resource expenditure on failure unless outcome.changes says so.
+Never introduce a quest or issue gear in an END scene. When an approach fails, say it did not work THIS time. Never claim it is permanently impossible. If another approach is offered, it can be tried first; if no alternative exists, describe retrying with a different tactic. Never claim low food unless the current food is below three times population. Do not say a traveler is freed unless the exact effect changes missingTravelers. Do not compare speed between methods. On ARRIVAL and RESULT mention only approaches actually present in your returned choices. If the rift has returned after being sealed, explicitly say this is a new surge, not the old anchors inexplicably intact. Follow the locked payout exactly, including zero gold. No promise of raids, reinforcements, deaths, resource depletion or other world changes outside the locked result. In an ATTEMPT, stakes are exactly the listed success effect and failure HP cost; describe immediate danger, not a future event. No 'only way' claims. If healthBand is healthy, do not describe limping, staggering, severe wounds or exhaustion. If returning to a place mentioned in recentQuests or recentObjectives, acknowledge familiarity. Do not ask the player to scout or take another action that is not offered. Never describe resource expenditure on failure unless outcome.changes says so.
 
 Most important: continue from the last scene, not from a fresh introduction. Treat the scene facts, actual equipment, current location, quest and locked result as truth. Story history is continuity, not permission to invent changes. Road bandits and goblins are different enemies. The BANDITS on East Road hold the travelers, never the goblins. A second enemy must be introduced as a separate group only when relevant to the current action or offered options; don't mention unrelated threats or claim the hero saw them earlier. Never move prisoners between groups. Don't reset an encounter or say enemies haven't noticed the hero after a fight. If a different group is targeted, explain what changed without rewriting the prior scene. Only narrate weapons actually carried; never run out of arrows or supplies unless the engine tracked that change. Do not invent major events, rewards, enemies, movement or effects. Invent dialogue, scenery and the details of an attempt, not world facts. Goblins raid for supplies and cannot be negotiated with. The player is a hero, not a worker. Outcomes and endings belong to the game engine. The village supplies gold, food, crystals and equipment used in quest actions; never say these came from the hero's pocket or backpack unless the player changes say so. A mage supplies any ward; the hero is not casting spells unless their equipment supports that. A dragon accepting food does not agree to hunt unless the locked result says she hunts. A lowered enemy count is NOT an all-clear. Mention remaining threats rather than claiming safety. If health is critically low, describe their weakness; if knocked out, they are carried back, not walking. Never describe healing unless it happened. When outcome.encounter is present, the game displays exact counts separately. Do not mention any numeric enemy counts in your narration, including numbers spelled out. Describe the action and its consequences. Never call a threat gone if enemies remain. If unsure, omit a number rather than invent it. Failure only causes a knockout if failureKnocksOut is true. Do not ask what the player does during an ATTEMPT; they already chose and must roll. Never imply a second roll is needed for something already achieved.
 
@@ -97,7 +99,7 @@ function sanitize(raw){
  if(!kept.length)return compact;
  return [closeDialogue(kept.join(' '))];
 }
-const actionView=a=>({id:a.id,verb:a.verb,target:a.target,at:a.at,meaning:a.meaning,buttonLabel:plainAction(a),progress:a.progress,effect:a.effect,failure:'No progress; hero loses health.',risk:a.risk});
+const actionView=a=>({id:a.id,verb:a.verb,target:a.target,at:a.at,meaning:a.meaning,buttonLabel:plainAction(a),progress:a.progress,effect:a.effect,failure:'No progress; hero loses health.',risk:a.risk,localCount:a.localCount,successDetails:actionDetails(a)});
 function sceneFacts(s,ctx,history){
  const world=s.world,at=ctx.attempt?.at||s.location,local=world.map.units.filter(u=>u.at===at&&u.count>0);
  const groupCount=(id,faction)=>world.map.units.filter(u=>u.at===id&&u.faction===faction).reduce((n,u)=>n+u.count,0);
@@ -120,24 +122,23 @@ function fallbackAttempt(s,ctx){
 function fallbackResult(s,ctx){
  const result=ctx.outcome?.message||'Your adventure has ended.';
  if(ctx.event==='end')return [result,...(s.quest?.status==='failed'||s.quest?.status==='blocked'?['You return to Mara without finishing the quest.']:[])];
- const left=listGoals(s);
- return [result,...(left?['Your work isn’t finished yet. You still need to '+left+'.']:[])];
+ const left=listGoals(s);const retry=ctx.outcome?.dice?.success===false?viableActions(s.world,s.player,s.quest,s.location).some(a=>a.id===ctx.attempt?.id):null;return [result,...(left?['Your work isn’t finished yet. You still need to '+left+'.'+(retry===true?' You can try again.':retry===false?' Try a different approach first.':'')]:[])];
 }
 const resourceNames={mana:'village crystals',gold:'village gold',food:'village food',wood:'village timber',ore:'village ore'};
 const enemyNames={goblinFighters:'goblins',roadRaiders:'bandits',forestMonsters:'creatures',missingTravelers:'captives'};
 function actionDetails(a){
  const effects=a.effect||{},details=[];
  const t=effects[a.target],enemy=enemyNames[a.target];
- if(enemy&&t&&t.before>t.after)details.push((a.target==='missingTravelers'?'Frees ':'Drives off ')+(t.before-t.after)+' '+enemy);
+ if(enemy&&t&&t.before>t.after)details.push((a.target==='missingTravelers'?'Frees ':'Drives off ')+(t.before-t.after)+' '+((t.before-t.after)===1?({goblins:'goblin',bandits:'bandit',creatures:'creature',captives:'captive'}[enemy]):enemy)+' ('+(a.localCount??t.before)+' present)');
  if(effects.riftPressure?.before>effects.riftPressure?.after)details.push('Rift pressure '+effects.riftPressure.before+' → '+effects.riftPressure.after);
- for(const [k,name] of Object.entries(resourceNames)){const c=effects[k];if(c&&c.after<c.before)details.push('Uses '+(c.before-c.after)+' '+name+' ('+c.before+' available)');}
- return details;
+ for(const [k,name] of Object.entries(resourceNames)){const c=effects[k];if(c&&c.after<c.before)details.push('Uses '+(c.before-c.after)+' '+name+' ('+c.before+' available)');else if(c&&c.after>c.before)details.push('+'+(c.after-c.before)+' '+name);}
+ if(effects.dragonHunger?.after<effects.dragonHunger?.before)details.push('Calms the dragon’s hunger');if(effects.dragonFavor?.after>effects.dragonFavor?.before)details.push('Improves dragon’s trust');if(effects.defense?.after>effects.defense?.before)details.push('+'+(effects.defense.after-effects.defense.before)+' defense');if(effects.roadDamage?.after<effects.roadDamage?.before)details.push('Repairs road');return details;
 }
 function worldFeedback(ctx){
  const e=ctx.outcome?.encounter,a=ctx.attempt,changes=ctx.outcome?.changes||{},out=[];
  if(e&&ctx.outcome.dice?.success){const name=enemyNames[a?.target]||'Enemies';out.push({label:name[0].toUpperCase()+name.slice(1)+': '+e.remaining+(a?.target==='forestMonsters'?' left in the woods':' left here')+(e.total!==undefined&&e.total!==e.remaining?' · '+e.total+' in valley':''),kind:'positive'});}
- if(ctx.outcome?.dice?.success)for(const [k,name] of Object.entries(resourceNames)){const c=changes[k];if(c&&c.after<c.before){const spent=c.before-c.after-(k==='gold'?Math.max(0,ctx.playerChanges?.goldEarned||0):0);if(spent>0)out.push({label:'−'+spent+' '+name+' · '+c.after+' left',kind:'negative'});}}
- return out;
+ if(ctx.outcome?.dice?.success)for(const [k,name] of Object.entries(resourceNames)){const c=changes[k];if(c&&c.after<c.before){const spent=c.before-c.after-(k==='gold'?Math.max(0,ctx.playerChanges?.goldEarned||0):0);if(spent>0)out.push({label:'−'+spent+' '+name+' · '+c.after+' left',kind:'negative'});}else if(c&&c.after>c.before)out.push({label:'+'+(c.after-c.before)+' '+name+' · '+c.after+' available',kind:'positive'});}
+ if(ctx.outcome?.payout){const r=ctx.outcome.payout;out.push({label:'Village treasury: '+r.treasury+' gold left',kind:r.paid?'':'negative'});if(r.paid<r.promised||r.paid===0)out.push({label:r.paid?'Partial reward: '+r.paid+' gold':'Village cannot pay a gold reward',kind:'negative'});}if(changes.dragonHunger?.after<changes.dragonHunger?.before)out.push({label:'Dragon is less hungry',kind:'positive'});if(changes.dragonFavor?.after>changes.dragonFavor?.before)out.push({label:'Dragon trust improved',kind:'positive'});return out;
 }
 function makeOptions(s,offered,proposed=[]){
  const byId=new Map(offered.map(a=>[a.id,a])),used=new Set(),options=[];
@@ -170,7 +171,7 @@ function emergencyQuest(s,all,hints){
 function peaceScene(s){
  const recent=(s.recentQuests||[]).filter(q=>q.status==='completed'),deeds=[];
  const past={goblinFighters:'fought the goblin raiders',roadRaiders:'drove bandits off the road',forestMonsters:'cleared creatures from the woods',riftPressure:'calmed the rift at Ashen Hollow',missingTravelers:'freed captive travelers',defense:'protected the barricade builders',roadDamage:'guarded the road repair crew',food:'helped bring food to Briarwatch',dragonHunger:'fed the dragon',dragonFavor:'won the dragon’s trust',farmControl:'freed the farm',mineControl:'freed the mine',woodsControl:'reopened the woods'};
- for(const q of [...recent].reverse())for(const c of q.conditions||[]){const d=past[c.field];if(d&&!deeds.includes(d))deeds.push(d);}
+ for(const q of [...recent].reverse())for(const c of q.conditions||[]){const d=past[c.field];if(d&&!deeds.includes(d)&&!(c.field==='dragonFavor'&&deeds.includes('fed the dragon'))&&!(c.field==='dragonHunger'&&deeds.includes('won the dragon’s trust')))deeds.push(d);}
  const known=deeds.slice(0,3),list=known.length>1?known.slice(0,-1).join(', ')+' and '+known.at(-1):known[0];
  return [list?'Mara raises a cup as you return. “'+s.identity.name+', you '+list+'. Briarwatch owes you a quiet evening. Enjoy it while it lasts.”':'Mara welcomes you. “There’s no immediate danger that needs your help. Rest while you can.”','The world changes on its own every few minutes. Check back when you are ready.'];
 }
@@ -188,11 +189,11 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
   try{
    const {map,npcs,locations,...stats}=s.world;
    const history=ctx.event==='arrival'?[]:s.history.filter(h=>h.turn>(s.storyStartTurn??s.turn-24)).slice(-24);
-   const facts=sceneFacts(s,ctx,history);
+   const facts=sceneFacts(s,ctx,history);if(ctx.outcome?.dice?.success===false){facts.failedApproach=ctx.attempt?.id;facts.retryAvailable=all.some(a=>a.id===ctx.attempt?.id);}
    const attempt=ctx.attempt?actionView(ctx.attempt):undefined;
    // Predicted success effects are useful BEFORE a roll, but misleading AFTER a failure.
    if(attempt&&ctx.outcome)delete attempt.effect;
-   const payload={event:ctx.event,sceneFacts:facts,location:place(s,s.location),previousLocation:ctx.from,actionLocation:ctx.sceneLocation,character:publicCharacter(s),quest:s.quest,goals:goals(s),attempt,outcome:ctx.outcome,playerChanges:ctx.playerChanges,availableActions:all.map(actionView),world:ctx.event==='arrival'?stats:undefined,map:planning?map:undefined,causalSignals:planning?signals(s.world):undefined,knownPeople:ctx.event==='arrival'?npcs?.map(p=>({...p,role:p.role==='Village reeve'?'Village leader':p.role})):undefined,validPredicateExamples:ctx.event==='arrival'?hints:undefined,storyHistory:history,validationFeedback:err||undefined};
+   const payload={event:ctx.event,sceneFacts:facts,location:place(s,s.location),previousLocation:ctx.from,actionLocation:ctx.sceneLocation,character:publicCharacter(s),quest:s.quest,goals:goals(s),attempt,outcome:ctx.outcome,playerChanges:ctx.playerChanges,availableActions:all.map(actionView),world:stats,map:planning?map:undefined,causalSignals:planning?signals(s.world):undefined,knownPeople:ctx.event==='arrival'?npcs?.map(p=>({...p,role:p.role==='Village reeve'?'Village leader':p.role})):undefined,validPredicateExamples:ctx.event==='arrival'?hints:undefined,storyHistory:history,validationFeedback:err||undefined};
    const request=ctx.event==='arrival'?'Introduce the village and its immediate problem. Create a valid quest from predicate examples and choose related actions. Return narration, quest, choices.':ctx.event==='result'?'Continue the last scene. Describe the locked outcome and what is still needed. Return narration and choices.':ctx.event==='attempt'?'Continue the last scene. The chosen action targets '+(facts.target||ctx.attempt?.meaning)+'. Set up the challenge and stakes, without resolving it. Return narration.':'Finish the existing story using the locked outcome. Return narration.';
    const raw=JSON.parse(await provider([{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify(payload)},{role:'user',content:request+(err?' Correct the previous validation error: '+err:'')}],undefined,model,model===MODEL?8000:10000));
    let text=sanitize(raw);
@@ -227,7 +228,8 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
   else narration=fallbackResult(s,ctx);
  }
  if(!s.pending)throw Error('No valid action was prepared.');
+ if(ctx.outcome?.payout&&(ctx.outcome.payout.paid===0||ctx.outcome.payout.paid<ctx.outcome.payout.promised)){const pay=ctx.outcome.payout.paid;narration=[...narration,pay?'Mara can only pay '+pay+' gold. The treasury is empty.':'Mara thanks you. There is no gold reward for this assignment.'];}
  s.turn++;const location=place(s,s.location),objective=title(s.quest);s.history.push({turn:s.turn,location,objective,event:ctx.event,action:ctx.attempt?.id,outcome:ctx.outcome?.message,narration});s.history=s.history.slice(-80);narration.forEach((t,i)=>onNarration?.(t,i));
- const a=s.pending,action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label,value,command})=>{const act=command==='attempt'?all.find(x=>x.id===value)||legalActions(s.world,s.player,s.location).find(x=>x.id===value):null;return {id,label,...(act?{target:checkFor(s.player,act).target,risk:act.risk,details:actionDetails(act)}: {})}})}:a.type==='roll'?{type:'roll',die:20,reason:a.reason,details:actionDetails(a.check),...checkFor(s.player,a.check)}:{...a,rest:restOption(s)};
- return {token:seal(s),adventureId:ID,title:'Briarwatch',location,objective,narration,character:publicCharacter(s),action,lastRoll:ctx.lastRoll||null,playerChanges:ctx.playerChanges||null,worldFeedback:worldFeedback(ctx),turn:s.turn,narrationSource:source,worldPreview:!s.live,snapshotTick:s.snapshotTick};
+ const a=s.pending,action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label,value,command})=>{const act=command==='attempt'?all.find(x=>x.id===value)||legalActions(s.world,s.player,s.location).find(x=>x.id===value):null;return {id,label,...(act?{target:checkFor(s.player,act).target,risk:act.risk,details:actionDetails(act)}: {})}})}:a.type==='roll'?{type:'roll',die:20,reason:a.reason,details:actionDetails(a.check),...(a.check.rollCheck||checkFor(s.player,a.check))}:{...a,rest:restOption(s),nextWorldAt:s.nextWorldAt};
+ return {token:seal(s),adventureId:ID,title:'Briarwatch',location,objective,narration,character:publicCharacter(s),action,lastRoll:ctx.lastRoll||null,playerChanges:ctx.playerChanges||null,worldFeedback:worldFeedback(ctx),questReward:s.quest?.status==='active'?{gold:s.quest.reward,xp:s.quest.xpReward}:null,turn:s.turn,narrationSource:source,worldPreview:!s.live,snapshotTick:s.snapshotTick};
 }
