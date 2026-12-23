@@ -1,4 +1,4 @@
-import { syncQuestLab } from './quest-lab.mjs?v=4';
+import { renderGeography } from './geography-ui.mjs?v=5';
 const API='https://veronium-world.vercel.app/api/world';
 const $=id=>document.getElementById(id);
 let current=null, offset=0,busy=false,refreshAt=0;
@@ -14,7 +14,7 @@ function render(data){
  const detail={uneasy:'The goblin tribe is seeking food and secure territory. The village is preparing.',war:'Both sides fight for control. Gear, numbers, morale and dice determine each clash.',peace:'A treaty is in effect. Trade and resource needs shape relations.',truce:'Fighting has stopped; both sides may recover.',occupation:'Goblins control Briarwatch; villagers pay tribute and may negotiate.'};
  $('phaseDetail').textContent=detail[s.relations]||'The simulation is updating.';
  $('lastSync').textContent='State at '+time(data.serverTime);$('tickCount').textContent=data.events.length+' recent events';
- const threats=[['Forest monsters',s.forestMonsters,'Danger to timber workers'],['Road raiders',s.roadRaiders,'Disrupt trade and aid'],['Missing travelers',s.missingTravelers,'Captives of the road raiders'],['Rift instability',s.riftPressure,'Magic can release creatures'],['Raider loot',s.raiderLoot,'Stolen gold'],['Dragon hunger',s.dragonHunger,'Influences raids and defense']];
+ const threats=[['Forest monsters',s.forestMonsters,'Danger to timber workers'],['Road raiders',s.roadRaiders,'Disrupt trade and aid'],['Missing travelers',s.missingTravelers,'Captives of the road raiders'],['Rift instability',s.riftPressure,'Magic can release creatures'],['Raider loot',s.raiderLoot,'Stolen gold'],['Dragon hunger',s.dragonHunger,'Influences raids and defense'],['Road damage',s.roadDamage,'Disrupts trade and relief'],['Farm blight',s.farmBlight,'Reduces food production']];
  $('threats').replaceChildren(...threats.map(([label,value,info])=>{const e=node('div',undefined,'stat');e.append(node('small',label),node('strong',val(value)),node('p',info));return e}));
  const metrics=[['Food',s.food,s.population?Math.floor(s.food/s.population)+' full days of rations':'Rations'],['Wood',s.wood,'Building materials'],['Ore',s.ore,'Metal resources'],['Equipment',s.equipment,'Weapons, armor & tools'],['Gold',s.gold,'Village treasury'],['Mana crystals',s.mana,'Magical resources']];
  $('stats').replaceChildren(...metrics.map(([label,value,info])=>{const e=node('div',undefined,'stat');e.append(node('small',label),node('strong',val(value)),node('p',info));return e}));
@@ -27,7 +27,7 @@ function render(data){
  pairs('external',[['Dragon hunger',val(s.dragonHunger)+' / 12','Needs food; tribute or raids feed it'],['Dragon favor toward village',val(s.dragonFavor)+' / 10','Negative favors goblins'],['Dragon hoard',s.dragonHoard,'Gold from tribute'],['Last dragon target',s.dragonTarget],['Protective ward',val(s.ward)+' hours','Mage spends crystals to protect the village'],['Kingdom standing',val(s.kingdomStanding)+' / 100'],['Relief convoy',s.kingdomAidDue!=null?'Due at tick '+s.kingdomAidDue:'None requested']]);
  $('opportunities').replaceChildren(...((data.opportunities||[]).length?data.opportunities.map(q=>{const e=node('div',undefined,'opportunity');e.append(node('strong',q.title),node('p',q.reason),node('small',q.effect));return e}):[node('p','No urgent requests. The world continues to evolve.')]));
  $('events').replaceChildren(...data.events.map(i=>{const e=node('div',undefined,'event'+(['war_ended','siege_started','treaty','dragon'].includes(i.kind)?' important':'')),at=node('time',time(i.at)),right=node('div');right.append(node('p',i.summary));right.append(node('small','Tick '+i.tick+(i.rolls?.village?' · Village D6: '+i.rolls.village+' · Goblins D6: '+i.rolls.goblins:'')));e.append(at,right);return e}));
- syncQuestLab(data); $('dashboard').hidden=false;$('error').hidden=true;
+ renderGeography(data); $('dashboard').hidden=false;$('error').hidden=true;
 }
 async function load(){if(busy)return;busy=true;$('refresh').disabled=true;try{const res=await fetch(API,{cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not load the world');render(data);if(!data.caughtUp)refreshAt=Date.now()+5000;}catch(e){$('error').textContent=e.message+' You can retry; the clock never resets.';$('error').hidden=false;refreshAt=Date.now()+60000}finally{busy=false;$('refresh').disabled=false}}
 function clock(){if(current){const remaining=Math.max(0,Math.ceil((Date.parse(current.nextAt)-Date.now()-offset)/1000));$('countdown').textContent=remaining?Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'Updating…';if(!document.hidden&&Date.now()>=refreshAt)load()}}

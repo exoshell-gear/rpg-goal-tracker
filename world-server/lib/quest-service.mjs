@@ -1,8 +1,9 @@
 // Trusted backend adapter; do not expose as a public route before authentication.
 // The caller must derive playerId from an authenticated identity, never request JSON.
-import { newPlayer, goals, start, actions, resolve } from './quest-engine.mjs';
-const response=(state,record,tick)=>({state,player:record.player,quest:record.quest,version:Number(record.version),tick,goals:goals(state),actions:actions(state,record.player,record.quest)});
-export async function questCommand(pool, {realmId='briarwatch',playerId,version,command,questId,actionId,roll,requestId}){
+import { newPlayer, actions as legacyActions, resolve as legacyResolve } from './quest-engine.mjs';
+import {signals,legalActions,validateQuest,resolveAction} from './adventure-rules.mjs';
+const response=(state,record,tick)=>({state,player:record.player,quest:record.quest,version:Number(record.version),tick,signals:signals(state),actions:record.quest?.rulesVersion===3?legalActions(state,record.player,record.quest.location||'village'):record.quest?legacyActions(state,record.player,record.quest):legalActions(state,record.player,'village')});
+export async function questCommand(pool, {realmId='briarwatch',playerId,version,command,proposal,actionId,roll,requestId}){
  if(typeof playerId!=='string'||!playerId||playerId.length>128)throw Error('Authenticated player required');
  if(!['view','start','act','rest'].includes(command))throw Error('Unknown command');
  if(command!=='view'&&(!Number.isSafeInteger(version)||typeof requestId!=='string'||!requestId||requestId.length>128))throw Error('Version and unique request ID required');
@@ -21,14 +22,15 @@ export async function questCommand(pool, {realmId='briarwatch',playerId,version,
   let state=snap.state,player=rec.player,quest=rec.quest,outcome=null;
   if(command==='start'){
    if(quest?.status==='active')throw Error('Finish or abandon your active quest first');
-   quest=start(state,player,questId);
+   quest={...validateQuest(state,player,proposal),location:'village'};
   }else if(command==='rest'){
    if(quest?.status==='active')throw Error('Finish or abandon your active quest first');
    // Rest is a deliberate prototype rule: no XP, gold or world resources granted.
    player={...player,hp:player.maxHp};
   }else{
    if(!quest)throw Error('No quest');
-   const result=resolve(state,player,quest,actionId,roll);
+   const result=quest.rulesVersion===3?resolveAction(state,player,quest,actionId,roll,quest.location||'village'):legacyResolve(state,player,quest,actionId,roll);
+   if(quest.rulesVersion===3)result.quest.location=result.location;
    ({state,player,quest,outcome}=result);
    await c.query('UPDATE world.realms SET state=$2 WHERE id=$1',[realmId,state]);
    await c.query('INSERT INTO world.quest_events(realm_id,player_id,tick,action_id,outcome) VALUES($1,$2,$3,$4,$5)',[realmId,playerId,snap.tick,actionId,outcome]);

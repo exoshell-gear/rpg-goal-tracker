@@ -1,3 +1,4 @@
+import {beginProcedural,proceduralTransition,proceduralScene,migrateProcedural} from '../lib/procedural-living.js';
 import {LIVING_ID,beginLiving,livingTransition,livingScene} from '../lib/living.js';
 import {adventureFor,adventureIds} from '../lib/adventures/index.js';
 import {acceptedOrigin,cors,rate,tokenKey,character,open,seal,nextTurn,prepareRoll,finalizePreparedRoll,MODEL} from '../lib/engine.js';
@@ -15,16 +16,18 @@ export default async function handler(req,res){
     const existing=b.token?open(b.token):null;
     if(existing?.kind==='living-preview'||(!existing&&b.adventureId===LIVING_ID)){
       if(speculative||b.preparedRoll)throw Error('Living-world turns cannot be prepared speculatively.');
-      const {state,context}=existing?livingTransition(existing,b.input||{}):await beginLiving(b.character);
+      const modern=!existing||existing.procedural||existing.pending?.type==='end'&&b.input?.id==='return'||existing.pending?.type==='choice'&&!existing.quest;
+      const {state,context}=modern?(existing?(existing.procedural?proceduralTransition(existing,b.input||{}):migrateProcedural(existing)):await beginProcedural(b.character)):livingTransition(existing,b.input||{});
+      const render=modern?proceduralScene:livingScene;
       streaming=b.stream===true;
       if(streaming){
         res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
         const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
         send({type:'start'});
-        const scene=await livingScene(state,context,(text,index)=>send({type:'narration',turn:state.turn,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})}));
+        const scene=await render(state,context,(text,index)=>send({type:'narration',turn:state.turn,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})}));
         send({type:'turn',scene});return res.end();
       }
-      return res.status(200).json(await livingScene(state,context));
+      return res.status(200).json(await render(state,context));
     }
     if(b.prepareRoll==='success'||b.prepareRoll==='failure'){
       const prepared=await prepareRoll(b.token,b.prepareRoll==='success');return res.status(200).json(prepared);

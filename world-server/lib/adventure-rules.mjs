@@ -1,0 +1,163 @@
+// Procedural adventure RULEBOOK. No quest IDs, titles, premises or objective catalogue.
+// The model may compose predicates and select legal action instances. It cannot supply effects/DCs.
+export const RULES_VERSION=3;
+const clone=x=>structuredClone(x);
+const cap=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+const n=(s,k)=>Number(s[k]??0);
+const names={village:'Briarwatch',farm:'Barleybrook Farm',woods:'Moonbarrow Woods',mine:'Ironhill Mine',road:'East Road',camp:'Goblin camp',peak:'Dragon’s Peak',rift:'Ashen Hollow'};
+const links=[['village','farm'],['village','woods'],['village','mine'],['village','road'],['woods','peak'],['woods','rift'],['woods','farm'],['mine','camp'],['mine','road'],['camp','road'],['rift','farm']];
+const coords={village:[2,2],farm:[1,3],woods:[1,1],mine:[3,1],road:[4,2],camp:[4,0],peak:[0,0],rift:[0,2]};
+const controlKey={village:'control',farm:'farmControl',woods:'woodsControl',mine:'mineControl'};
+const bounds={forestMonsters:[0,24],roadRaiders:[0,16],missingTravelers:[0,6],riftPressure:[0,12],roadDamage:[0,8],farmBlight:[0,8],defense:[0,25],food:[0,600],wood:[0,200],ore:[0,200],mana:[0,100],gold:[0,100000],dragonHunger:[0,12],dragonFavor:[-10,10],tension:[0,100],morale:[0,100]};
+const high=new Set(['defense','food','wood','ore','mana','dragonFavor','morale']);
+const low=new Set(['forestMonsters','roadRaiders','missingTravelers','riftPressure','roadDamage','farmBlight','dragonHunger','tension']);
+const enumFields={control:['villagers'],farmControl:['villagers'],mineControl:['villagers'],woodsControl:['shared'],relations:['peace','truce']};
+export function geography(input){
+ const s={roadDamage:0,farmBlight:0,goblinFront:'camp',...input};
+ if(!names[s.goblinFront])s.goblinFront='camp';
+ const front=s.goblinFront==='camp'?0:Math.ceil(n(s,'goblinFighters')/2);
+ s.map={nodes:Object.entries(names).map(([id,name])=>({id,name,x:coords[id][0],y:coords[id][1],control:controlKey[id]?s[controlKey[id]]:id==='camp'?'goblins':id==='peak'?'dragon':id==='road'&&s.relations==='war'?'contested':'shared'})),links,units:[{faction:'village guard',at:'village',count:n(s,'warriors')},{faction:'goblin fighters',at:'camp',count:n(s,'goblinFighters')-front},{faction:'goblin fighters',at:s.goblinFront,count:front},{faction:'monsters',at:'woods',count:n(s,'forestMonsters')},{faction:'raiders',at:'road',count:n(s,'roadRaiders')},{faction:'dragon',at:'peak',count:1}],roadBlocked:n(s,'roadDamage')>=4||n(s,'roadRaiders')>=6||s.relations==='war'||s.control==='goblins'};
+ return s;
+}
+export function signals(s){
+ const p=n(s,'population'),out=[];
+ const add=(condition,fields,causes,impact)=>{if(condition)out.push({fields,causes,impact})};
+ add(n(s,'forestMonsters')>=4||s.woodsControl==='goblins',['forestMonsters','woodsControl','wood','mana'],['monsters or hostile occupation in woods'],'Wood and crystal production and worker safety');
+ add(n(s,'roadRaiders')>=4||n(s,'roadDamage')>0||s.relations==='war',['roadRaiders','roadDamage','relations','food','ore','gold'],['road raiders, damage or war'],'Trade and relief access');
+ add(n(s,'defense')<18&&(s.relations==='war'||s.relations==='uneasy'||n(s,'forestMonsters')>=8||n(s,'dragonFavor')<0),['defense','wood','tension','relations'],['weak fortifications and external threat'],'Workers need cover; the guard needs protection');
+ add(n(s,'food')<p*3||s.farmControl==='goblins'||n(s,'farmBlight')>=3,['food','farmControl','farmBlight','relations'],['limited rations or disrupted farmland'],'Hunger and faction tension');
+ add(s.mineControl==='goblins'||n(s,'ore')<8,['mineControl','ore','relations'],['mining access or lack of ore'],'Equipment production');
+ add(n(s,'riftPressure')>=4,['riftPressure','forestMonsters','mana'],['unstable magical site'],'Creatures can enter woods');
+ add(['war','uneasy','occupation'].includes(s.relations),['relations','tension','control','farmControl','mineControl','woodsControl'],['goblin needs and village conflict'],'Peace, autonomy and territory');
+ add(n(s,'missingTravelers')>0&&n(s,'roadRaiders')>0,['missingTravelers','roadRaiders','roadDamage'],['travelers captive at raider camp'],'Human safety and travel');
+ add(n(s,'dragonHunger')>=5||n(s,'dragonFavor')<0,['dragonHunger','dragonFavor','forestMonsters','defense'],['hungry or hostile dragon'],'Raids and defense');
+ return out;
+}
+function distance(from,to){if(from===to)return 0;let seen=new Set([from]),q=[[from,0]];while(q.length){const [a,d]=q.shift();for(const edge of links){const b=edge[0]===a?edge[1]:edge[1]===a?edge[0]:null;if(b&&!seen.has(b)){if(b===to)return d+1;seen.add(b);q.push([b,d+1])}}}return 99}
+const set=(s,k,v)=>{s[k]=v};
+const delta=(s,k,v)=>{const [lo,hi]=bounds[k]||[0,1e6];s[k]=cap(n(s,k)+v,lo,hi)};
+const hostile=s=>s.relations==='war'||s.control==='goblins';
+function localGoblins(s,at){return (s.map?.units||[]).filter(u=>u.at===at&&u.faction==='goblin fighters').reduce((a,u)=>a+u.count,0)}
+function localDanger(s,at){return (at==='woods'?Math.ceil(n(s,'forestMonsters')/4):at==='road'?Math.ceil(n(s,'roadRaiders')/3):at==='rift'?Math.ceil(n(s,'riftPressure')/4):at==='peak'?Math.ceil(n(s,'dragonHunger')/4):0)+(hostile(s)?Math.ceil(localGoblins(s,at)/3):0)}
+function transfer(s,from,to,amount){delta(s,from,-amount);delta(s,to,amount)}
+function treaty(s){set(s,'relations','peace');set(s,'control','villagers');set(s,'farmControl','villagers');set(s,'mineControl','villagers');set(s,'woodsControl','shared');set(s,'goblinFront','camp');set(s,'phase','aftermath');set(s,'readiness',0);delta(s,'tension',-25);s.outcome??='peaceful_treaty'}
+function updateAfter(s){if(n(s,'roadRaiders')===0&&n(s,'missingTravelers')>0)set(s,'missingTravelers',0);return geography(s)}
+function changes(before,after){return Object.fromEntries(Object.keys(after).filter(k=>typeof after[k]!=='object'&&before[k]!==after[k]).map(k=>[k,{before:before[k],after:after[k]}]))}
+// Parameterized action instances; their effects are derived from the state. Action labels are mechanical descriptions, not quests.
+export function legalActions(input,player,location='village'){
+ const s=geography(input),a=[],weather=s.weather==='storm'?2:0;
+ const add=(verb,at,target,skill,dc,risk,meaning,fn)=>{
+  if(distance(location,at)>3)return;const next={...s};fn(next);const after=updateAfter(next);const effect=changes(s,after);if(!Object.keys(effect).length)return;
+  a.push({id:[verb,at,target].join(':'),verb,at,target,skill,dc:cap(Math.round(dc+Math.max(0,distance(location,at)-1)),4,20),risk,meaning,effect});
+ };
+ // Reusable combat/stealth against actual groups. Effect sizes are bounded by their population.
+ for(const [at,field,group] of [['woods','forestMonsters','forest monsters'],['road','roadRaiders','raiders']]){
+  const count=n(s,field);if(count<1)continue;
+  for(const [verb,skill,k,risk] of [['fight','might',3,4],['ambush','wits',2,2],['intimidate','presence',2,2]]){
+   if(verb==='intimidate'&&field==='forestMonsters')continue;
+   add(verb,at,field,skill,8+Math.ceil(count/3)+weather+(verb==='intimidate'?2:0),risk,verb+' '+group,x=>delta(x,field,-k));
+  }
+  if(s.mage>0&&n(s,'mana')>=2&&at==='woods')add('ward',at,field,'wits',8+Math.ceil(count/4),2,'Drive creatures off with a magical ward',x=>{delta(x,'mana',-2);delta(x,field,-4)});
+ }
+ for(const [at,key] of Object.entries(controlKey)){
+  if(at==='village'||s[key]!=='goblins'||s.control!=='villagers')continue;
+  for(const [verb,skill,risk] of [['attack','might',4],['infiltrate','wits',3]]){
+   if(verb==='attack'&&n(s,'warriors')<1)continue;
+   add(verb,at,key,skill,11+Math.ceil(localGoblins(s,at)/2),risk,verb+' occupying forces at '+names[at],x=>{set(x,key,at==='woods'?'shared':'villagers');if(n(x,'goblinFighters')>0){delta(x,'goblinFighters',-1);delta(x,'goblinInjured',1)}});
+  }
+ }
+ // Protect NPC work. Ordinary labor isn't a player action; concrete danger and available workers/materials are prerequisites.
+ const guard=(at,target,need,cost,action,fn)=>{const danger=localDanger(s,at);if(need&&danger>0&&n(s,'workers')>0)add('protect',at,target,'might',8+danger+weather,3,action,fn)};
+ guard('village','defense',n(s,'defense')<25&&n(s,'wood')>=2&&n(s,'craftsmen')>0,2,'Guard builders while they repair barricades',x=>{delta(x,'wood',-2);delta(x,'defense',2)});
+ // Village can be threatened by nearby forest or unsettled war parties even when none are inside its walls.
+ if(n(s,'defense')<25&&n(s,'wood')>=2&&n(s,'craftsmen')>0&&localDanger(s,'village')===0&&(hostile(s)||s.relations==='uneasy'&&n(s,'tension')>=35||n(s,'forestMonsters')>=8||n(s,'dragonFavor')<0))
+  add('protect','village','defense','might',10+weather,3,'Guard builders while they repair barricades',x=>{delta(x,'wood',-2);delta(x,'defense',2)});
+ guard('woods','wood',s.woodsControl!=='goblins'&&n(s,'wood')<200,0,'Escort timber workers through dangerous woods',x=>delta(x,'wood',6));
+ guard('woods','mana',s.woodsControl!=='goblins'&&n(s,'mana')<100,0,'Protect crystal gatherers in dangerous woods',x=>delta(x,'mana',2));
+ guard('farm','food',s.farmControl==='villagers'&&n(s,'food')<600,0,'Defend farmers while they bring in the harvest',x=>delta(x,'food',Math.max(2,10-n(s,'farmBlight'))));
+ guard('mine','ore',s.mineControl==='villagers'&&n(s,'ore')<200,0,'Escort miners past the hostile patrols',x=>delta(x,'ore',4));
+ if(n(s,'roadDamage')>0&&n(s,'craftsmen')>0&&n(s,'wood')>=2&&s.control==='villagers'&&(localDanger(s,'road')>0||hostile(s)))add('protect','road','roadDamage','might',9+localDanger(s,'road')+weather,3,'Guard the bridge crew as they repair the road',x=>{delta(x,'wood',-2);delta(x,'roadDamage',-2)});
+ if(n(s,'merchants')>0&&n(s,'gold')>=4&&n(s,'food')<600&&!hostile(s)&&n(s,'roadDamage')<4&&n(s,'roadRaiders')>0)add('escort','road','food','wits',9+localDanger(s,'road'),3,'Escort a merchant convoy importing rations',x=>{const k=Math.min(6,Math.floor(n(x,'gold')/2),600-n(x,'food'));delta(x,'gold',-k*2);delta(x,'food',k)});
+ if(n(s,'missingTravelers')>0&&n(s,'roadRaiders')>0){
+  add('liberate','road','missingTravelers','wits',9+localDanger(s,'road'),3,'Free captives from the raider camp',x=>delta(x,'missingTravelers',-2));
+  if(n(s,'gold')>=4)add('bargain','road','missingTravelers','presence',9+localDanger(s,'road'),2,'Negotiate captive release',x=>{transfer(x,'gold','raiderLoot',4);delta(x,'missingTravelers',-2)});
+ }
+ if(n(s,'riftPressure')>0){
+  if(n(s,'mana')>=2&&s.mage>0)add('bind','rift','riftPressure','wits',9+Math.ceil(n(s,'riftPressure')/3),3,'Use the mage’s crystals to bind the rift',x=>{delta(x,'mana',-2);delta(x,'riftPressure',-4)});
+  add('disrupt','rift','riftPressure','might',10+Math.ceil(n(s,'riftPressure')/3),4,'Disrupt the magical anchors',x=>delta(x,'riftPressure',-3));
+ }
+ if(s.goblins>0&&['war','uneasy','occupation'].includes(s.relations)){
+  const dc=12+Math.floor(n(s,'tension')/20)-Math.max(0,Math.floor((n(s,'goblins')*2-n(s,'goblinFood'))/6));
+  add('negotiate','camp','relations','presence',dc+2,3,'Negotiate mutually safe borders',treaty);
+  if(n(s,'food')>=12)add('offer','camp','food','presence',dc,3,'Offer food in exchange for peace',x=>{transfer(x,'food','goblinFood',12);treaty(x)});
+ }
+ if(n(s,'dragonHunger')>0||n(s,'dragonFavor')<0){
+  if(n(s,'dragonHunger')>0&&n(s,'food')>=8)add('offer','peak','food','presence',9+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/3),3,'Negotiate food tribute with the dragon',x=>{delta(x,'food',-8);delta(x,'dragonHunger',-3);delta(x,'dragonFavor',1)});
+  if(n(s,'forestMonsters')>=3&&n(s,'dragonHunger')>0)add('persuade','peak','forestMonsters','presence',12+Math.floor(n(s,'dragonHunger')/3),4,'Persuade the dragon to hunt the monster pack',x=>{delta(x,'forestMonsters',-3);delta(x,'dragonHunger',-3);delta(x,'dragonFavor',1)});
+  if(n(s,'dragonFavor')<0&&n(s,'dragonHunger')<=4&&n(s,'gold')>=3)add('offer','peak','gold','presence',9-n(s,'dragonFavor'),2,'Offer treasure for safe passage',x=>{transfer(x,'gold','dragonHoard',3);delta(x,'dragonFavor',2)});
+ }
+ return a;
+}
+export function met(s,objective){return objective.op==='eq'?s[objective.field]===objective.value:objective.op==='gte'?n(s,objective.field)>=objective.value:n(s,objective.field)<=objective.value}
+export const achieved=(s,q)=>q.conditions.every(c=>met(s,c));
+function metric(s,c){if(met(s,c))return 0;if(c.op==='eq')return 1;return Math.abs(n(s,c.field)-c.value)/Math.max(1,Math.abs(c.baseline-c.value))}
+function simulate(s,action){const next={...s};for(const [k,v] of Object.entries(action.effect))next[k]=v.after;return geography(next)}
+// Search from the actual snapshot using the same rules. Prevent impossible or ungrounded AI objectives.
+function reachable(s,p,conditions,location='village',budget=6){
+ let beam=[{s,location}],seen=new Set();const score=x=>conditions.reduce((a,c)=>a+metric(x,c),0);
+ for(let step=0;step<=budget;step++){
+  if(beam.some(x=>conditions.every(c=>met(x.s,c))))return true;
+  if(step===budget)break;
+  const next=[];
+  for(const x of beam)for(const a of legalActions(x.s,p,x.location)){
+   const world=simulate(x.s,a),key=JSON.stringify(Object.keys(world).filter(k=>typeof world[k]!=='object').sort().map(k=>world[k]))+a.at;
+   if(seen.has(key))continue;seen.add(key);next.push({s:world,location:a.at,score:score(world)});
+  }
+  beam=next.sort((a,b)=>a.score-b.score).slice(0,8);if(!beam.length)break;
+ }
+ return false;
+}
+export function conditionHints(s,available){
+ const relevant=new Set(signals(s).flatMap(x=>x.fields)),hints=[];
+ for(const a of available)for(const [field,effect] of Object.entries(a.effect)){
+  if(!relevant.has(field))continue;
+  const op=enumFields[field]?.includes(effect.after)?'eq':high.has(field)&&effect.after>effect.before?'gte':low.has(field)&&effect.after<effect.before?'lte':null;
+  if(!op)continue;const item={field,op,value:effect.after};
+  if(!hints.some(h=>h.field===field&&h.op===op&&h.value===item.value))hints.push(item);
+ }
+ return hints;
+}
+export function validateQuest(s,p,proposal,location='village'){
+ if(!proposal||typeof proposal.title!=='string'||!proposal.title.trim()||typeof proposal.premise!=='string'||!proposal.premise.trim()||!Array.isArray(proposal.conditions)||proposal.conditions.length<1||proposal.conditions.length>3)throw Error('A quest needs a title, premise and 1–3 conditions.');
+ const relevant=new Set(signals(s).flatMap(x=>x.fields));
+ const conditions=proposal.conditions.map(c=>{
+  if(!c||typeof c.field!=='string'||!relevant.has(c.field))throw Error('Objective is not grounded in a current world problem.');
+  if(enumFields[c.field]){if(c.op!=='eq'||!enumFields[c.field].includes(c.value))throw Error('Invalid objective comparison.')}
+  else{if(!Number.isInteger(c.value)||!bounds[c.field]||c.value<bounds[c.field][0]||c.value>bounds[c.field][1]||(!high.has(c.field)&&!low.has(c.field))||c.op!==(high.has(c.field)?'gte':'lte'))throw Error('Invalid numeric objective.')}
+  if(met(s,c))throw Error('Objective is already achieved.');
+  return {field:c.field,op:c.op,value:c.value,baseline:s[c.field]};
+ });
+ if(new Set(conditions.map(c=>c.field)).size!==conditions.length)throw Error('Duplicate objectives.');
+ if(!reachable(s,p,conditions,location,6))throw Error('Objective cannot be reached using current rules in six successful actions.');
+ return {rulesVersion:3,title:proposal.title.trim().slice(0,100),premise:proposal.premise.trim().slice(0,240),conditions,status:'active',turn:0,limit:10,reward:Math.min(n(s,'gold'),8),xpReward:50,history:[]};
+}
+export function viableActions(s,p,q,location='village'){
+ if(q.status!=='active'||achieved(s,q))return [];
+ const score=x=>q.conditions.reduce((a,c)=>a+metric(x,c),0);
+ const fields=new Set(q.conditions.map(c=>c.field));
+ for(const signal of signals(s))if(signal.fields.some(f=>fields.has(f)))for(const f of signal.fields)fields.add(f);
+ return legalActions(s,p,location).map(a=>({...a,progress:score(s)-score(simulate(s,a))})).filter(a=>a.progress>0||Object.keys(a.effect).some(k=>fields.has(k))).sort((a,b)=>b.progress-a.progress);
+}
+export function resolveAction(input,player,quest,actionId,roll,location='village'){
+ const s=geography(input),p=clone(player),q=clone(quest);if(q.status!=='active')throw Error('This adventure has ended.');
+ if(actionId==='abandon'){q.status='abandoned';return {state:s,player:p,quest:q,location:'village',outcome:{message:'You return without completing the objective.',dice:null,changes:{}}}}
+ if(achieved(s,q)){q.status='resolved';return {state:s,player:p,quest:q,location:'village',outcome:{message:'The objective has already been achieved by the world.',dice:null,changes:{}}}}
+ const a=legalActions(s,p,location).find(a=>a.id===actionId);if(!a)throw Error('Action is no longer possible.');
+ if(!Number.isInteger(roll)||roll<1||roll>20)throw Error('Choose a valid D20 result.');
+ const mod=cap(n(p.skills,a.skill)+Math.floor((p.level-1)/2),0,5),success=roll!==1&&(roll===20||roll+mod>=a.dc);
+ let next=s,message;q.turn++;
+ if(success){next=simulate(s,a);message=a.meaning+' succeeded.'}else{p.hp=Math.max(0,p.hp-a.risk);message='The attempt failed.'+(a.risk?' You were injured.':'')}
+ if(p.hp===0)q.status='failed';else if(achieved(next,q)){q.status='completed';const pay=Math.min(q.reward,n(next,'gold'));delta(next,'gold',-pay);p.gold+=pay;p.xp+=q.xpReward;p.level=1+Math.floor(p.xp/100);message+=' The objective is complete. Mara pays the agreed reward from the treasury.'}else if(q.turn>=q.limit)q.status='failed';else if(!reachable(next,p,q.conditions,a.at,Math.min(5,q.limit-q.turn)))q.status='blocked';
+ q.history.push({action:a.id,success,changes:changes(s,next)});
+ return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,dice:{roll,modifier:mod,dc:a.dc,success},changes:changes(s,next)}};
+}
