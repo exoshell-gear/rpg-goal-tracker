@@ -117,13 +117,13 @@ function heroicActions(s,p,q){
 const change=(s,k,d)=>{s[k]=clamp(num(s,k)+d,k==='dragonFavor'?-10:0,stockCaps[k]??(k==='dragonFavor'?10:k==='tension'||k==='morale'?100:k==='dragonHunger'?12:Infinity))};
 function apply(s,id){
  switch(id){
- case 'hunt_pack':change(s,'forestMonsters',-3);return 'You defeat or drive away three of the forest monsters.';
- case 'trap_pack':change(s,'forestMonsters',-2);return 'Your ambush drives two monsters out of the woods.';
- case 'ward_pack':change(s,'mana',-2);change(s,'forestMonsters',-4);return 'The magical ward consumes two crystals and drives four creatures away.';
- case 'free_captives':change(s,'missingTravelers',-2);return 'You free captives from the raiders without alerting the camp.';
- case 'fight_raiders':change(s,'roadRaiders',-3);change(s,'missingTravelers',-1);return 'Three raiders are defeated or scatter; a captive escapes if present.';
- case 'scatter_raiders':change(s,'roadRaiders',-2);return 'Two raiders abandon their band and flee.';
- case 'ransom_captives':change(s,'gold',-4);change(s,'raiderLoot',4);change(s,'missingTravelers',-2);return 'The raiders accept four treasury gold and release captives.';
+ case 'hunt_pack':{const n=Math.min(3,s.forestMonsters);change(s,'forestMonsters',-n);return 'You defeat or drive away '+n+' of the forest monsters.';}
+ case 'trap_pack':{const n=Math.min(2,s.forestMonsters);change(s,'forestMonsters',-n);return 'Your ambush drives '+n+' monsters out of the woods.';}
+ case 'ward_pack':{const n=Math.min(4,s.forestMonsters);change(s,'mana',-2);change(s,'forestMonsters',-n);return 'The magical ward consumes two crystals and drives '+n+' creatures away.';}
+ case 'free_captives':{const n=Math.min(2,s.missingTravelers);change(s,'missingTravelers',-n);return 'You free '+n+' captive travelers from the raiders without alerting the camp.';}
+ case 'fight_raiders':{const n=Math.min(3,s.roadRaiders), freed=Math.min(1,s.missingTravelers);change(s,'roadRaiders',-n);change(s,'missingTravelers',-freed);return n+' raiders are defeated or scatter.'+(freed?' A captive escapes.':'');}
+ case 'scatter_raiders':{const n=Math.min(2,s.roadRaiders);change(s,'roadRaiders',-n);return n+' raiders abandon their band and flee.';}
+ case 'ransom_captives':{const n=Math.min(2,s.missingTravelers);change(s,'gold',-4);change(s,'raiderLoot',4);change(s,'missingTravelers',-n);return 'The raiders accept four treasury gold and release '+n+' captives.';}
  case 'bind_rift':change(s,'mana',-2);change(s,'riftPressure',-4);return 'The mage’s crystals bind part of the rift and reduce its instability.';
  case 'break_anchor':change(s,'riftPressure',-3);return 'You shatter a magical anchor and the rift contracts.';
  case 'contain_rift':change(s,'riftPressure',-3);return 'The ancient ward takes hold and the rift contracts.';
