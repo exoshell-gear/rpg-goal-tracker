@@ -148,6 +148,25 @@ export function viableActions(s,p,q,location='village'){
  for(const signal of signals(s))if(signal.fields.some(f=>fields.has(f)))for(const f of signal.fields)fields.add(f);
  return legalActions(s,p,location).map(a=>({...a,progress:score(s)-score(simulate(s,a))})).filter(a=>a.progress>0||Object.keys(a.effect).some(k=>fields.has(k))).sort((a,b)=>b.progress-a.progress);
 }
+const storyNumber=n=>({0:'none',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten'})[n]||String(n);
+function resultLine(before,after,a){
+ const f=a.target,k=a.verb,count=(key)=>Math.max(0,n(before,key)-n(after,key));
+ if(f==='roadRaiders'||f==='forestMonsters'){
+  const what=f==='roadRaiders'?'raiders':'creatures',left=n(after,f);
+  if(k==='persuade')return 'The dragon agrees to hunt and drives off '+storyNumber(count(f))+' creatures. '+(left?'More remain in the woods.':'The pack is gone.');
+  return 'The attempt drives off '+storyNumber(count(f))+' '+what+'. '+(left?'Others remain nearby.':'None remain here.');
+ }
+ if(f==='missingTravelers')return 'You secure the release of '+storyNumber(count(f))+' captive '+(count(f)===1?'traveler.':'travelers.')+(n(after,f)?' Others are still captive.':' No captives remain.');
+ if(f==='riftPressure')return n(after,f)>1?'The rift contracts, but the magic is still unstable.':'The rift settles. The site is quiet for now.';
+ if(f==='defense')return 'You keep the danger at bay while the builders strengthen the barricades.';
+ if(f==='roadDamage')return 'You hold off danger while the crew repairs part of the road.';
+ if(k==='protect')return 'The workers make it through safely and deliver their supplies.';
+ if(k==='escort')return 'The merchant convoy reaches safety and delivers purchased food.';
+ if(f==='relations'||(f==='food'&&a.at==='camp'))return 'The goblins accept the treaty. The village regains access to its territory.';
+ if(f.endsWith('Control'))return 'The hostile force withdraws from the location. The villagers regain access.';
+ if(a.at==='peak')return 'The dragon accepts your offer. Her attitude toward Briarwatch improves.';
+ return 'Your attempt succeeds.';
+}
 export function resolveAction(input,player,quest,actionId,roll,location='village'){
  const s=geography(input),p=clone(player),q=clone(quest);if(q.status!=='active')throw Error('This adventure has ended.');
  if(actionId==='abandon'){q.status='abandoned';return {state:s,player:p,quest:q,location:'village',outcome:{message:'You return without completing the objective.',dice:null,changes:{}}}}
@@ -156,8 +175,8 @@ export function resolveAction(input,player,quest,actionId,roll,location='village
  if(!Number.isInteger(roll)||roll<1||roll>20)throw Error('Choose a valid D20 result.');
  const mod=cap(n(p.skills,a.skill)+Math.floor((p.level-1)/2),0,5),success=roll!==1&&(roll===20||roll+mod>=a.dc);
  let next=s,message;q.turn++;
- if(success){next=simulate(s,a);message=a.meaning+' succeeded.'}else{p.hp=Math.max(0,p.hp-a.risk);message='The attempt failed.'+(a.risk?' You were injured.':'')}
- if(p.hp===0)q.status='failed';else if(achieved(next,q)){q.status='completed';const pay=Math.min(q.reward,n(next,'gold'));delta(next,'gold',-pay);p.gold+=pay;p.xp+=q.xpReward;p.level=1+Math.floor(p.xp/100);message+=' The objective is complete. Mara pays the agreed reward from the treasury.'}else if(q.turn>=q.limit)q.status='failed';else if(!reachable(next,p,q.conditions,a.at,Math.min(5,q.limit-q.turn)))q.status='blocked';
+ if(success){next=simulate(s,a);message=resultLine(s,next,a)}else{p.hp=Math.max(0,p.hp-a.risk);message='Your attempt fails.'+(a.risk?' You are injured in the process.':'')}
+ if(p.hp===0)q.status='failed';else if(achieved(next,q)){q.status='completed';const pay=Math.min(q.reward,n(next,'gold'));delta(next,'gold',-pay);p.gold+=pay;p.xp+=q.xpReward;p.level=1+Math.floor(p.xp/100);message+=' You return to Mara. The objective is complete, and she pays the agreed reward.'}else if(q.turn>=q.limit)q.status='failed';else if(!reachable(next,p,q.conditions,a.at,Math.min(5,q.limit-q.turn)))q.status='blocked';
  q.history.push({action:a.id,success,changes:changes(s,next)});
  return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,dice:{roll,modifier:mod,dc:a.dc,success},changes:changes(s,next)}};
 }
