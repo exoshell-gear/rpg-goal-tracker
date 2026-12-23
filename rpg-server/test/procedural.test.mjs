@@ -118,3 +118,46 @@ test('declined objective is excluded when another grounded objective exists',asy
  const scene=await proceduralScene(state,context,undefined,async messages=>{const d=JSON.parse(messages[1].content);assert(!d.validPredicateExamples.some(c=>c.field==='roadRaiders'));throw Error('offline')});
  assert.notEqual(open(scene.token).quest.conditions[0].field,'roadRaiders');
 });
+
+const quietWorld={...base,defense:25,food:190,ore:28,wood:22,mana:6,goblins:14,goblinWorkers:6,goblinInjured:6,goblinFighters:0,goblinFront:'camp',forestMonsters:0,roadRaiders:0,missingTravelers:0,riftPressure:0,dragonHunger:0,dragonFavor:4,roadDamage:0,farmBlight:0};
+const snap=state=>async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:100,state})});
+test('low-pressure rift is still actionable; crystal cost shown, only charged on success',async()=>{
+ const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap({...quietWorld,riftPressure:2}));
+ const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks you to finish calming the rift.'],...(d.event==='arrival'?{quest:{title:'Last traces of magic',premise:'Calm the rift',conditions:[{field:'riftPressure',op:'lte',value:0}]},choices:[{id:'bind:rift:riftPressure'},{id:'disrupt:rift:riftPressure'}]}:{})})};
+ let scene=await proceduralScene(state,context,undefined,provider);
+ let pick=scene.action.options.find(o=>o.label.includes('crystals'));assert(pick.details.includes('Uses 2 village crystals (6 available)'));
+ let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
+ const threshold=scene.action.target;
+ t=proceduralTransition(open(scene.token),{roll:1});assert.equal(t.state.world.mana,6);scene=await proceduralScene(t.state,t.context,undefined,provider);
+ pick=scene.action.options.find(o=>o.label.includes('crystals'));assert.equal(pick.target,threshold);
+ t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
+ t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.mana,4);scene=await proceduralScene(t.state,t.context,undefined,provider);
+ assert.equal(scene.action.type,'end');assert(scene.worldFeedback.some(x=>x.label==='−2 village crystals · 4 left'));
+});
+test('a genuinely quiet valley gets a peaceful ending with no AI call; new threat reopens adventure',async()=>{
+ const {state,context}=await beginProcedural({},snap(quietWorld));
+ let calls=0;const offline=async()=>{calls++;throw Error('offline')};
+ let scene=await proceduralScene(state,context,undefined,offline);assert.equal(calls,0);assert.equal(scene.action.quiet,true);assert.equal(scene.action.outcome,'A moment of peace');
+ const old=open(scene.token);old.world=geography({...quietWorld,roadRaiders:2});old.snapshotTick++;
+ const t=proceduralTransition(old,{id:'return'});scene=await proceduralScene(t.state,t.context,undefined,offline);assert.equal(scene.action.type,'choice');assert.equal(open(scene.token).quest.conditions[0].field,'roadRaiders');
+});
+test('failed ambush exposes fight and scare off, with no travel-based roll discount',async()=>{
+ const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap({...quietWorld,goblinFighters:4,goblinWorkers:2,goblins:12}));
+ const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['The goblin fighters block your path.'],...(d.event==='arrival'?{quest:{title:'Camp',premise:'Drive off goblins',conditions:[{field:'goblinFighters',op:'lte',value:0}]},choices:[{id:'ambush:camp:goblinFighters'},{id:'fight:camp:goblinFighters'}]}:{})})};
+ let scene=await proceduralScene(state,context,undefined,provider);
+ const fight=scene.action.options.find(o=>o.label.startsWith('Fight goblin'));assert(fight.details.includes('Drives off 3 goblins'));
+ let t=proceduralTransition(open(scene.token),{id:scene.action.options.find(o=>o.label.startsWith('Ambush')).id});scene=await proceduralScene(t.state,t.context,undefined,provider);
+ t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);
+ assert(!scene.action.options.some(o=>o.label.startsWith('Ambush')));assert.equal(scene.action.options.find(o=>o.label.startsWith('Fight goblin')).target,fight.target);
+ const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert(scare.details.includes('Drives off 2 goblins'));
+ t=proceduralTransition(open(scene.token),{id:scare.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
+ t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.goblinFighters,2);assert.equal(t.state.world.goblinWorkers,4);assert.equal(t.state.world.goblins,12);assert.equal(t.state.world.relations,'uneasy');
+ scene=await proceduralScene(t.state,t.context,undefined,provider);assert(scene.worldFeedback.some(x=>x.label==='Goblins: 2 left here'));assert(!scene.narration.join(' ').includes('remain across the valley'));
+});
+test('decline is an authoritative village scene without an AI call or movement',async()=>{
+ const {state,context}=await beginProcedural({},snap({...quietWorld,riftPressure:2}));
+ const x=await proceduralScene(state,context,undefined,async()=>{throw Error('offline')});
+ const t=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label==='Decline this quest').id});
+ const y=await proceduralScene(t.state,t.context,undefined,async()=>{assert.fail('decline must not call AI')});
+ assert.equal(y.action.outcome,'Quest abandoned');assert.equal(y.location,'Briarwatch');assert.match(y.narration[0],/decline/);assert.equal(open(y.token).world.mana,6);
+});
