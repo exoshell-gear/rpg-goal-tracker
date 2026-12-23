@@ -18,9 +18,9 @@ export function townAction(s,input){
  if(input.shop){
   const g=GOODS.find(g=>g.id===input.shop);
   if(!services.shop||!g||!s.world[g.stock]||p.gold<g.price||g.kind==='gear'&&p.equipment.includes(g.name))throw Error('This item is not available to purchase.');
-  s.world[g.stock]--;s.world.shopGold+=g.price;p.gold-=g.price;worldChanged=true;
+  const levy=Math.floor(g.price/5);s.world[g.stock]--;s.world.shopGold+=g.price-levy;s.world.gold+=levy;p.gold-=g.price;worldChanged=true;
   if(g.kind==='gear')p.equipment.push(g.name);else{p.consumables??={};p.consumables[g.id]=(p.consumables[g.id]||0)+1;}
-  message='The shopkeeper takes your gold and hands over '+g.name.toLowerCase()+'.';
+  message='The shopkeeper takes your gold and hands you '+(g.id==='armor'?'a suit of forged armor':'a '+g.name.toLowerCase())+'.'+(levy?' '+levy+' gold goes to the village treasury.':'');
  }else if(input.useItem){
   const g=services.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that item right now.');
   p.consumables[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?4:1));
@@ -28,8 +28,18 @@ export function townAction(s,input){
  }else if(input.tavern===true){
   if(!services.tavern)throw Error('The tavern is back in Briarwatch.');
   const w=s.world;
-  const rumor=w.apprenticeMissing?'Someone near the fire is worried about Torren’s missing apprentice.':w.elfAid?'A guard laughs about the High Elves showing up to help, still giggling as they fired their bows.':w.elfMushrooms<2?'A barmaid jokes that the High Elves are almost out of their precious mushrooms.':w.herbs<3?'The witch has been running short of herbs. The woods are too dangerous these days.':'By the fire, someone wonders how the wizard ever managed to befriend the dragon. Nobody has an answer.';
-  message='You step into the tavern. Ilya nods from behind the bar. '+rumor;
+  const rumors=[
+   ...(w.apprenticeMissing?['Someone near the fire is worried about Torren’s missing apprentice.']:[]),
+   ...(w.elfAid?['A guard laughs about the High Elves showing up to help, still giggling as they fired their bows.']:[]),
+   ...(w.elfMushrooms<2?['A barmaid jokes that the High Elves are almost out of their precious mushrooms.']:[]),
+   ...(w.herbs<3?['The witch has been running short of herbs. The woods are dangerous these days.']:[]),
+   ...(w.roadRaiders>0?['A merchant complains that bandits are keeping his wagons off the East Road.']:[]),
+   ...(w.riftPressure>0?['A traveler says the sky above Ashen Hollow glows strangely after dark.']:[]),
+   'By the fire, someone wonders how the wizard ever managed to befriend the dragon. Nobody has an answer.',
+   'Ilya laughs at a joke from the other side of the room. “Even with the roads like this, we’ve got to enjoy something.”'
+  ];
+  const idx=(s.tavernVisits||0)%rumors.length;s.tavernVisits=(s.tavernVisits||0)+1;
+  message='You step into the tavern. '+rumors[idx];
  }else throw Error('Unknown town service.');
  return {state:s,context:{event:'service',outcome:{message,changes:{}},worldChanged,playerChanges:{healthLost:startHp-p.hp,goldEarned:p.gold-startGold,xpEarned:0,levelsGained:0}}};
 }

@@ -151,10 +151,10 @@ test('failed ambush exposes fight and scare off, with no travel-based roll disco
  let t=proceduralTransition(open(scene.token),{id:scene.action.options.find(o=>o.label.startsWith('Ambush')).id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);
  assert(!scene.action.options.some(o=>o.label.startsWith('Ambush')));assert.equal(scene.action.options.find(o=>o.label.startsWith('Fight goblin')).target,fight.target);
- const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert(scare.details.some(x=>x.startsWith('Drives off 4 goblins')));
+ const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert(scare.details.some(x=>x.startsWith('Drives off 2 goblins')));
  t=proceduralTransition(open(scene.token),{id:scare.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
- t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.goblinFighters,0);assert.equal(t.state.world.goblinWorkers,6);assert.equal(t.state.world.goblins,12);assert.equal(t.state.world.relations,'uneasy');
- scene=await proceduralScene(t.state,t.context,undefined,provider);assert(scene.worldFeedback.some(x=>x.label==='Goblins: 0 left here'));assert(!scene.narration.join(' ').includes('remain across the valley'));
+ t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.goblinFighters,2);assert.equal(t.state.world.goblinWorkers,4);assert.equal(t.state.world.goblins,12);assert.equal(t.state.world.relations,'uneasy');
+ scene=await proceduralScene(t.state,t.context,undefined,provider);assert(scene.worldFeedback.some(x=>x.label==='Goblins: 2 left here'));assert(!scene.narration.join(' ').includes('remain across the valley'));
 });
 test('decline is an authoritative village scene without an AI call or movement',async()=>{
  const {state,context}=await beginProcedural({},snap({...quietWorld,riftPressure:2}));
@@ -186,18 +186,35 @@ test('failed sole approach stays available and failed alternatives rotate',async
  t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,offline);assert(scene.action.options.some(o=>o.label.includes('anchors')));
 });
 test('zero and partial treasury payout is authoritative',()=>{
- const q=validateQuest({...base,gold:8},p,{title:'Road',premise:'Scare bandits away',conditions:[{field:'roadRaiders',op:'lte',value:0}]});
- let r=resolveAction({...base,gold:0},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,0);assert.match(r.outcome.message,/no gold/);assert.equal(r.player.xp,50);
- r=resolveAction({...base,gold:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,3);assert.equal(r.outcome.payout.treasury,0);
+ const q=validateQuest({...base,gold:8,roadRaiders:3},p,{title:'Road',premise:'Scare bandits away',conditions:[{field:'roadRaiders',op:'lte',value:0}]});
+ let r=resolveAction({...base,gold:0,roadRaiders:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,0);assert.match(r.outcome.message,/no gold/);assert.equal(r.player.xp,50);
+ r=resolveAction({...base,gold:3,roadRaiders:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,3);assert.equal(r.outcome.payout.treasury,0);
 });
 test('combat tuning and protection difficulty use actual local threats',()=>{
  const world=geography({...base,goblinFront:'camp',forestMonsters:5,food:100});
  const actions=legalActions(world,p),fight=actions.find(a=>a.id==='fight:woods:forestMonsters'),shield=actions.find(a=>a.id==='ward:woods:forestMonsters');
- assert.equal(fight.dc,13);assert.equal(shield.risk,0);
+ assert.equal(fight.dc,12);assert.equal(shield.risk,0);
  const before=actions.find(a=>a.id==='protect:woods:mana');
  const after=legalActions({...world,forestMonsters:2},p).find(a=>a.id===before.id);
  assert.equal(before.dc-after.dc,3);
  assert(legalActions(world,p).some(a=>a.verb==='escort'));assert(!legalActions({...world,food:180},p).some(a=>a.verb==='escort'));
  const q=validateQuest(world,p,{title:'Woods',premise:'Clear creatures',conditions:[{field:'forestMonsters',op:'lte',value:0}]});
  const r=resolveAction(world,p,q,shield.id,1);assert.equal(r.player.hp,p.hp);assert.equal(r.state.mana,world.mana);
+});
+
+test('live road quest stays active after failed scare even beyond the original planning horizon',()=>{
+ const w=geography({...base,goblinFighters:0,goblinFront:'camp',roadRaiders:13,roadDamage:4,wood:32});
+ const q=validateQuest(w,p,{title:'Clear the road',premise:'Drive back the bandits and protect the road crew.',conditions:[{field:'roadRaiders',op:'lte',value:0},{field:'roadDamage',op:'lte',value:0}]});
+ q.turn=11;const r=resolveAction(w,p,q,'intimidate:road:roadRaiders',5);
+ assert.equal(r.quest.status,'active');assert.equal(r.state.roadRaiders,13);assert.equal(r.location,'road');
+ assert(legalActions(r.state,r.player,r.location).some(a=>a.id==='protect:road:roadDamage'));
+});
+test('clearing last bandits allows crew to finish actual repairs and pays reward',()=>{
+ const w=geography({...base,goblinFighters:0,goblinFront:'camp',roadRaiders:3,roadDamage:4,wood:32});
+ const q=validateQuest(w,p,{title:'Clear and repair',premise:'Make the road safe for the crew.',conditions:[{field:'roadRaiders',op:'lte',value:0},{field:'roadDamage',op:'lte',value:0}]});
+ const r=resolveAction(w,p,q,'intimidate:road:roadRaiders',20);
+ assert.equal(r.state.roadRaiders,0);assert.equal(r.state.roadDamage,0);assert.equal(r.state.wood,28);assert.equal(r.quest.status,'completed');assert.equal(r.player.gold,8);assert.match(r.outcome.message,/crew finishes/);
+});
+test('scare drives off half a large group, and fight is still useful against small groups',()=>{
+ const w=geography({...base,roadRaiders:16});const a=legalActions(w,p).find(a=>a.id==='intimidate:road:roadRaiders');assert.equal(a.effect.roadRaiders.after,8);
 });

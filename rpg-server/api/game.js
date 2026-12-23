@@ -11,7 +11,7 @@ export default async function handler(req,res){
   try{
     const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
     const speculative=b.prefetch===true||typeof b.prepareRoll==='string';
-    if(!rate(req,speculative?'prefetch':'game',speculative?14:12))return res.status(429).json({error:'Slow down for a moment and try again.'});
+    if(!rate(req,speculative?'prefetch':'game',speculative?14:12))return res.status(429).json({error:'Too many turns in a short time. Please wait up to one minute and try again.'});
     // Living-world saves are a separate server-sealed mode. No speculative actions or AI-owned mechanics.
     const existing=b.token?open(b.token):null;
     if((existing?.kind==='living-preview'&&existing.adventureId===LIVING_ID)||(!existing&&b.adventureId===LIVING_ID)){
