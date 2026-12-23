@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101710"><title>Veronium — World Engine</title>
-<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=1">
+<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=2">
 </head>
 <body><main class="shell">
 <header><a href="/rpg/" class="brand"><img src="../favicon.png" alt=""> VERONIUM</a><span class="pill">World engine</span></header>
@@ -11,11 +11,20 @@
 <div id="error" role="alert" hidden></div>
 <section id="dashboard" hidden>
 <div class="status"><div><span id="phaseBadge" class="indicator"></span><strong id="phase"></strong><p id="phaseDetail"></p></div><div class="clock"><small>Next world tick</small><strong id="countdown">—</strong><small id="lastSync"></small></div></div>
-<div class="stats" id="stats"></div>
+<h2>Village stockpile</h2><div class="stats" id="stats"></div>
 <div class="grid">
-<section class="panel"><h2>Settlements &amp; locations</h2><div id="locations"></div></section>
-<section class="panel"><h2>Residents</h2><div id="npcs"></div></section>
+<section class="panel"><h2>Briarwatch population</h2><div id="population"></div></section>
+<section class="panel"><h2>Goblin tribe</h2><div id="goblins"></div></section>
 </div>
+<div class="grid">
+<section class="panel"><h2>Village economy</h2><div id="economy"></div></section>
+<section class="panel"><h2>Military &amp; diplomacy</h2><div id="military"></div></section>
+</div>
+<div class="grid">
+<section class="panel"><h2>Locations</h2><div id="locations"></div></section>
+<section class="panel"><h2>Magic &amp; external forces</h2><div id="external"></div></section>
+</div>
+<section class="panel opportunities"><div class="panel-head"><h2>Emerging opportunities</h2><span class="muted">Simulation only</span></div><div id="opportunities"></div></section>
 <section class="panel log"><div class="panel-head"><h2>World history</h2><span id="tickCount" class="muted"></span></div><div id="events"></div></section>
-<p class="footer">One shared world. One tick every 15 minutes. No AI calls. The timeline advances on schedule and catches up missed ticks from server time.</p>
-</section></main><script type="module" src="world.js?v=1"></script></body></html>
+<p class="footer">One shared world. One tick every 15 minutes = one world hour. Production and consumption occur daily. No AI controls the simulation.</p>
+</section></main><script type="module" src="world.js?v=2"></script></body></html>
