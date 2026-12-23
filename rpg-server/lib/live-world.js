@@ -42,7 +42,7 @@ export async function liveTurn({existing,token,input={},identity},onNarration,{d
    const result=existing?rebaseLive(existing,input,snap):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap}));
    result.state.liveId=id;result.state.live=true;
    // World mutations and idempotency record are committed together. Choices alone cannot alter resources.
-   if(existing?.pending?.type==='roll'&&result.context.outcome?.dice){
+   if((existing?.pending?.type==='roll'&&result.context.outcome?.dice)||result.context.worldChanged){
     await client.query("UPDATE world.realms SET state=world.geography(world.adventure_locations($1::jsonb)) WHERE id='briarwatch'",[JSON.stringify(result.state.world)]);
    }
    await client.query('INSERT INTO world.live_turns(session_id,turn,transition) VALUES($1,$2,$3)',[id,turn,JSON.stringify(result)]);

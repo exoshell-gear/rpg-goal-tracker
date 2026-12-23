@@ -45,3 +45,12 @@ test('existing private saves preserve character but use current shared stocks, n
  const next=rebaseLive(previous,{id:a.action.options[0].id},snapshot(geography({...initial,gold:45})));
  assert.equal(next.state.player.gold,17);assert.equal(next.state.player.xp,50);assert.equal(next.state.world.gold,45);assert.equal(next.state.pending.type,'roll');
 });
+
+test('paid rest commits gold to the shared treasury once even if the request is repeated',async()=>{
+ const db=fakeDb(),opts={db,render};
+ const a=await liveTurn({identity:{}},undefined,opts);
+ const s=open(a.token);s.player.hp=4;s.player.gold=12;s.pending.options.push({id:'rest',label:'Rest at the inn',command:'rest'});
+ const b=await liveTurn({existing:s,token:a.token,input:{id:'rest'}},undefined,opts);
+ assert.equal(b.character.hp,12);assert.equal(b.character.gold,8);assert.equal(db.world.gold,84);assert.equal(db.writes,1);
+ const retry=await liveTurn({existing:s,token:a.token,input:{id:'rest'}},undefined,opts);assert.deepEqual(retry,b);assert.equal(db.writes,1);
+});

@@ -1,16 +1,28 @@
 import {randomInt} from 'node:crypto';
 import {character,seal,callDM,MODEL,FALLBACK_MODEL} from './engine.js';
 import {newPlayer} from './quest-engine.mjs'; // character initialization only; old quest registry is not used here
-import {geography,signals,legalActions,validateQuest,viableActions,resolveAction,conditionHints,met} from './adventure-rules.mjs';
+import {geography,signals,legalActions,validateQuest,viableActions,resolveAction,conditionHints,met,checkFor} from './adventure-rules.mjs';
 const ID='briarwatch-living',URL='https://veronium-world.vercel.app/api/world';
 const copy=x=>structuredClone(x);
 const title=x=>x?.title||'Briarwatch';
 const publicCharacter=s=>({...s.identity,hp:s.player.hp,maxHp:s.player.maxHp,gold:s.player.gold,xp:s.player.xp,level:s.player.level,potions:0,inventory:s.player.equipment});
 const place=(s,id)=>s.world.map.nodes.find(n=>n.id===id)?.name||'Briarwatch';
 const choice=(id,label,command,value)=>({id,label,command,value});
-const plainAction=a=>(a.target==='roadRaiders' ? ({fight:'Fight the road bandits',ambush:'Ambush the road bandits',intimidate:'Scare off the road bandits'}[a.verb]||a.meaning) : ({'bind:rift:riftPressure':'Use magic crystals to calm the crack','disrupt:rift:riftPressure':'Break the objects keeping the crack open','bargain:road:missingTravelers':'Talk the bandits into freeing the prisoners','liberate:road:missingTravelers':'Rescue the prisoners from the bandit camp','ward:woods:forestMonsters':'Drive off the creatures with a magic shield','offer:peak:food':'Offer food to the dragon','infiltrate:mine:mineControl':'Sneak past the goblins at the mine','infiltrate:farm:farmControl':'Sneak past the goblins at the farm','infiltrate:woods:woodsControl':'Sneak past the goblins in the woods'}[a.id]||a.meaning.charAt(0).toUpperCase()+a.meaning.slice(1)));
+const plainAction=a=>(a.target==='roadRaiders' ? ({fight:'Fight the road bandits',ambush:'Ambush the road bandits',intimidate:'Scare off the road bandits'}[a.verb]||a.meaning) : ({'bind:rift:riftPressure':'Use magic crystals to calm the crack','disrupt:rift:riftPressure':'Break the objects keeping the crack open','bargain:road:missingTravelers':'Offer village gold for the prisoners','liberate:road:missingTravelers':'Rescue the prisoners from the bandit camp','ward:woods:forestMonsters':'Use the mage’s magic shield','offer:peak:food':'Offer village food to the dragon','infiltrate:mine:mineControl':'Sneak past the goblins at the mine','infiltrate:farm:farmControl':'Sneak past the goblins at the farm','infiltrate:woods:woodsControl':'Sneak past the goblins in the woods'}[a.id]||a.meaning.charAt(0).toUpperCase()+a.meaning.slice(1)));
 const endings={completed:'Quest complete',failed:'Quest failed',blocked:'No viable path remains',abandoned:'Quest abandoned',resolved:'The world resolved the objective'};
-function finish(s,status){s.location='village';s.pending={type:'end',outcome:endings[status]||status,canReturn:true}}
+const INN_PRICE=4,EMERGENCY_HP=3;
+function playerGrowth(s){s.player.maxHp=Math.max(s.player.maxHp,12+2*Math.max(0,s.player.level-1));}
+function restOption(s){const p=s.player;if(p.hp>=p.maxHp)return null;if(p.gold>=INN_PRICE)return {id:'rest',label:'Rest at the inn · '+INN_PRICE+' gold (full health)',command:'rest',cost:INN_PRICE};if(p.hp<EMERGENCY_HP)return {id:'rest',label:'Get emergency treatment · free (up to '+EMERGENCY_HP+' HP)',command:'rest',cost:0};return null;}
+function finish(s,status){s.location='village';s.pending={type:'end',outcome:endings[status]||status,canReturn:true};}
+function rest(s){
+ const opt=restOption(s);if(!opt)throw Error('You need four gold or must be critically injured for emergency treatment.');
+ const p=s.player,old=p.hp;
+ p.gold-=opt.cost;s.world.gold+=opt.cost;p.hp=opt.cost?p.maxHp:Math.min(p.maxHp,EMERGENCY_HP);s.location='village';
+ const message=opt.cost?'Ilya, the innkeeper, gives you a bed and lets you rest. You pay four gold and recover your health.':'Ilya treats your wounds for free. You are still weak, but you can stand and travel again.';
+ const active=s.quest?.status==='active';
+ if(active)s.pending=null;else s.pending={type:'end',outcome:'Rested at the inn',canReturn:true};
+ return {state:s,context:{event:active?'rested':'recovery',outcome:{message,changes:{}},worldChanged:opt.cost>0,playerChanges:{healthLost:old-p.hp,goldEarned:-opt.cost,xpEarned:0,levelsGained:0}}};
+}
 function arrival(s){s.procedural=true;s.world=geography(s.world);s.location='village';s.quest=null;s.pending=null;s.storyStartTurn=s.turn;return {state:s,context:{event:'arrival'}}}
 export async function beginProcedural(input,fetcher=fetch){
  const r=await fetcher(URL,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Briarwatch is temporarily unavailable.');
@@ -18,20 +30,22 @@ export async function beginProcedural(input,fetcher=fetch){
  const identity=character(input||{}),p=newPlayer();p.skills={might:identity.attributes.might,wits:Math.max(identity.attributes.intellect,identity.attributes.agility),presence:identity.attributes.presence};p.equipment=identity.inventory.slice();
  return arrival({kind:'living-preview',adventureId:ID,turn:0,history:[],world:d.state,snapshotTick:d.tick,worldDay:d.worldDay,worldHour:d.worldHour,identity,player:p});
 }
-export function migrateProcedural(previous){const s=copy(previous);if(s.player.hp===0)s.player.hp=s.player.maxHp;return arrival(s)}
+export function migrateProcedural(previous){const s=copy(previous);playerGrowth(s);if(s.player.hp===0)s.player.hp=EMERGENCY_HP;return arrival(s)}
 export function proceduralTransition(previous,input={},random=()=>randomInt(1,21)){
  const s=copy(previous);if(!s.procedural||!s.pending)throw Error('Invalid adventure save.');
- s.world=geography(s.world);
+ s.world=geography(s.world);playerGrowth(s);
  const banned=id=>['negotiate:camp:relations','offer:camp:food'].includes(id);
  if(s.quest?.conditions?.some(c=>c.field==='relations'||c.field==='tension')||banned(s.pending?.attempt)||banned(s.pending?.options?.find(o=>o.id===input.id)?.value))return arrival(s);
  if(s.turn>=180)throw Error('This playtest has reached its session limit.');
  if(s.pending.type==='end'){
+  if(input.id==='rest')return rest(s);
   if(input.id!=='return'||!s.pending.canReturn)throw Error('This adventure has ended.');
-  if(s.player.hp===0)s.player.hp=s.player.maxHp;
+  if(s.player.hp===0)s.player.hp=EMERGENCY_HP;
   return arrival(s);
  }
  if(s.pending.type==='choice'){
   const pick=s.pending.options.find(o=>o.id===input.id);if(!pick)throw Error('Choose an available action.');
+  if(pick.command==='rest')return rest(s);
   if(pick.command==='abandon'){
    const result=resolveAction(s.world,s.player,s.quest,'abandon',null,s.location);Object.assign(s,{world:result.state,player:result.player,quest:result.quest,location:result.location});finish(s,'abandoned');return {state:s,context:{event:'end',outcome:result.outcome}};
   }
@@ -44,16 +58,16 @@ export function proceduralTransition(previous,input={},random=()=>randomInt(1,21
  }
  if(s.pending.type==='roll'){
   const a=s.pending,roll=input.auto===true?random():input.roll;
-  const previousHealth=s.player.hp,previousGold=s.player.gold;
-  const r=resolveAction(s.world,s.player,s.quest,a.attempt,roll,a.origin);Object.assign(s,{world:r.state,player:r.player,quest:r.quest,location:r.location});s.lastAction=a.attempt;
-  if(s.quest.status!=='active')finish(s,s.quest.status);else s.pending=null;
-  return {state:s,context:{event:s.quest.status==='active'?'result':'end',outcome:r.outcome,attempt:a.check,sceneLocation:place(s,a.check.at),playerChanges:{healthLost:previousHealth-s.player.hp,goldEarned:s.player.gold-previousGold},lastRoll:r.outcome.dice?{roll,die:20,success:r.outcome.dice.success}:null}};
+  const previousHealth=s.player.hp,previousGold=s.player.gold,previousXp=s.player.xp,previousLevel=s.player.level;
+  const r=resolveAction(s.world,s.player,s.quest,a.attempt,roll,a.origin,a.check);Object.assign(s,{world:r.state,player:r.player,quest:r.quest,location:r.location});s.lastAction=a.attempt;
+  if(s.quest.status!=='active')finish(s,r.outcome.knockedOut?'Knocked out':s.quest.status);else s.pending=null;
+  return {state:s,context:{event:s.quest.status==='active'?'result':'end',outcome:r.outcome,attempt:a.check,sceneLocation:place(s,a.check.at),playerChanges:{healthLost:previousHealth-s.player.hp,goldEarned:s.player.gold-previousGold,xpEarned:s.player.xp-previousXp,levelsGained:s.player.level-previousLevel,knockedOut:r.outcome.knockedOut},lastRoll:r.outcome.dice?{roll,die:20,success:r.outcome.dice.success,modifier:r.outcome.dice.modifier,target:r.outcome.dice.target}:null}};
  }
  throw Error('Invalid turn.');
 }
 const SYSTEM=`You're a friend running a fantasy tabletop game in Veronium. Briarwatch is a small frontier village in this world; Mara is its leader. Tell a connected story in ordinary spoken English. Use short, clear sentences, natural dialogue, and 25–60 words per turn (two short paragraphs, no more than 75 words). Don't assume the player already knows the world. Make the goal, danger and next decision obvious. No stats, menu, dice instructions, or fancy language.
 
-Most important: continue from the last scene, not from a fresh introduction. Treat the scene facts, actual equipment, current location, quest and locked result as truth. Story history is continuity, not permission to invent changes. Road bandits and goblins are different enemies. The BANDITS on East Road hold the travelers, never the goblins. A second enemy must be introduced as a separate group only when relevant to the current action or offered options; don't mention unrelated threats or claim the hero saw them earlier. Never move prisoners between groups. Don't reset an encounter or say enemies haven't noticed the hero after a fight. If a different group is targeted, explain what changed without rewriting the prior scene. Only narrate weapons actually carried; never run out of arrows or supplies unless the engine tracked that change. Do not invent major events, rewards, enemies, movement or effects. Invent dialogue, scenery and the details of an attempt, not world facts. Goblins raid for supplies and cannot be negotiated with. The player is a hero, not a worker. Outcomes and endings belong to the game engine.
+Most important: continue from the last scene, not from a fresh introduction. Treat the scene facts, actual equipment, current location, quest and locked result as truth. Story history is continuity, not permission to invent changes. Road bandits and goblins are different enemies. The BANDITS on East Road hold the travelers, never the goblins. A second enemy must be introduced as a separate group only when relevant to the current action or offered options; don't mention unrelated threats or claim the hero saw them earlier. Never move prisoners between groups. Don't reset an encounter or say enemies haven't noticed the hero after a fight. If a different group is targeted, explain what changed without rewriting the prior scene. Only narrate weapons actually carried; never run out of arrows or supplies unless the engine tracked that change. Do not invent major events, rewards, enemies, movement or effects. Invent dialogue, scenery and the details of an attempt, not world facts. Goblins raid for supplies and cannot be negotiated with. The player is a hero, not a worker. Outcomes and endings belong to the game engine. The village supplies gold, food, crystals and equipment used in quest actions; never say these came from the hero's pocket or backpack unless the player changes say so. A mage supplies any ward; the hero is not casting spells unless their equipment supports that. A dragon accepting food does not agree to hunt unless the locked result says she hunts. A lowered enemy count is NOT an all-clear. Mention remaining threats rather than claiming safety. If health is critically low, describe their weakness; if knocked out, they are carried back, not walking. Never describe healing unless it happened.
 
 ARRIVAL: On the first visit, introduce the world through a natural moment in Briarwatch and tell the player who Mara is. Then have her explain the immediate problem, who's responsible and why it matters. On return, acknowledge prior adventures briefly if relevant. Create an original quest with 1–3 reachable conditions from the supplied examples; combine related problems only. Choose 2–4 relevant action IDs. No fixed plot. Keep all objectives clear.
 ATTEMPT: Continue the previous scene. Say what the player is attempting, what stands in their way and what success or failure means. Stop before the result.
@@ -101,13 +115,16 @@ function makeOptions(s,offered,proposed=[]){
  const useful=offered.find(a=>a.progress>0);
  if(useful&&!options.some(o=>byId.get(o.value)?.progress>0)){if(options.length===4)options.pop();options.unshift(choice('a',plainAction(useful),'attempt',useful.id));options.forEach((o,i)=>o.id=String.fromCharCode(97+i))}
  if(!options.length){finish(s,'blocked');return}
- options.push(choice(String.fromCharCode(97+options.length),'Return to Mara and abandon the quest','abandon'));
+ const rest=restOption(s);if(rest)options.push(rest);
+ options.push(choice(String.fromCharCode(97+options.length),s.location==='village'?'Decline this quest':'Return to Mara and abandon the quest','abandon'));
  s.pending={type:'choice',options};
 }
 export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  let narration,source='ai',err='';
- const planning=ctx.event==='arrival'||ctx.event==='result';
- const all=ctx.event==='arrival'?legalActions(s.world,s.player,s.location):ctx.event==='result'?viableActions(s.world,s.player,s.quest,s.location):[];
+ if(ctx.event==='recovery'){narration=[ctx.outcome.message];source='rules';}
+ const planning=ctx.event==='arrival'||ctx.event==='result'||ctx.event==='rested';
+ const all=ctx.event==='arrival'?legalActions(s.world,s.player,s.location):(ctx.event==='result'||ctx.event==='rested')?viableActions(s.world,s.player,s.quest,s.location):[];
+ if(ctx.event==='rested'&&all.length){makeOptions(s,all,[]);narration=[ctx.outcome.message,'You still need to '+listGoals(s)+'.'];source='rules';}
  if(planning&&!all.length){finish(s,'No viable adventure right now');narration=['Mara has no safe, useful assignment for you right now. Come back later.'];source='rules'}
  if(!narration)for(const model of (ctx.event==='arrival'?[MODEL,MODEL,FALLBACK_MODEL]:[MODEL,FALLBACK_MODEL])){
   try{
@@ -147,6 +164,6 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  }
  if(!s.pending)throw Error('No valid action was prepared.');
  s.turn++;const location=place(s,s.location),objective=title(s.quest);s.history.push({turn:s.turn,location,objective,event:ctx.event,action:ctx.attempt?.id,outcome:ctx.outcome?.message,narration});narration.forEach((t,i)=>onNarration?.(t,i));
- const a=s.pending,action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label})=>({id,label}))}:a.type==='roll'?{type:'roll',die:20,reason:a.reason}:a;
- return {token:seal(s),adventureId:ID,title:'Briarwatch',location,objective,narration,character:publicCharacter(s),action,lastRoll:ctx.lastRoll||null,turn:s.turn,narrationSource:source,worldPreview:!s.live,snapshotTick:s.snapshotTick};
+ const a=s.pending,action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label})=>({id,label}))}:a.type==='roll'?{type:'roll',die:20,reason:a.reason,...checkFor(s.player,a.check)}:{...a,rest:restOption(s)};
+ return {token:seal(s),adventureId:ID,title:'Briarwatch',location,objective,narration,character:publicCharacter(s),action,lastRoll:ctx.lastRoll||null,playerChanges:ctx.playerChanges||null,turn:s.turn,narrationSource:source,worldPreview:!s.live,snapshotTick:s.snapshotTick};
 }

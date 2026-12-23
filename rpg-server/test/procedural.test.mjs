@@ -67,3 +67,31 @@ test('road bandits remain distinct from goblins across consecutive fights, and a
  z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label.includes('Fight goblin')).id});x=await proceduralScene(z.state,z.context,undefined,provider);
  assert(rejected);assert.equal(x.narrationSource,'ai');assert(!x.narration.join(' ').includes('spent'));assert.equal(x.action.type,'roll');
 });
+
+test('knockout costs half gold, not XP; recovering never restores full health for free',async()=>{
+ const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));
+ state.player.hp=2;state.player.gold=15;state.player.xp=50;
+ const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks for help.'],...(d.event==='arrival'?{quest:proposed,choices:[{id:'protect:village:defense'}]}:{})})};
+ const a=await proceduralScene(state,context,undefined,provider);
+ let z=proceduralTransition(open(a.token),{id:a.action.options[0].id});
+ const b=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(b.action.type,'roll');assert(Number.isInteger(b.action.target));assert.equal(b.action.risk,3);
+ z=proceduralTransition(open(b.token),{roll:1});
+ const c=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(c.character.hp,0);assert.equal(c.character.gold,7);assert.equal(c.character.xp,50);assert.equal(c.playerChanges.knockedOut,true);assert.equal(c.action.outcome,'Knocked out');
+ const recovered=proceduralTransition(open(c.token),{id:'return'});assert.equal(recovered.state.player.hp,3);
+ const rested=proceduralTransition(open(c.token),{id:'rest'});assert.equal(rested.state.player.hp,12);assert.equal(rested.state.player.gold,3);assert.equal(rested.state.world.gold,base.gold+4);
+});
+test('level up increases max HP, and a precommitted roll target remains fixed',()=>{
+ const q=validateQuest(base,p,{title:'Clear woods',premise:'Fight monsters',conditions:[{field:'forestMonsters',op:'lte',value:6}]});
+ const player={...p,hp:8,xp:50};
+ const a=legalActions(base,player).find(a=>a.id==='fight:woods:forestMonsters');
+ let r=resolveAction(base,player,q,a.id,20,'village',a);assert.equal(r.player.level,2);assert.equal(r.player.maxHp,14);assert.equal(r.player.hp,10);
+ const harder={...base,forestMonsters:13};r=resolveAction(harder,player,q,a.id,9,'village',a);assert.equal(r.outcome.dice.dc,a.dc);
+});
+test('broke hero at critical health has emergency treatment without unlimited full healing',async()=>{
+ const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));
+ state.player.hp=1;state.player.gold=0;
+ const x=await proceduralScene(state,context,undefined,async()=>JSON.stringify({narration:['Mara asks for help.'],quest:proposed,choices:[{id:'protect:village:defense'}]}));
+ assert(x.action.options.some(o=>o.id==='rest'));
+ const z=proceduralTransition(open(x.token),{id:'rest'});assert.equal(z.state.player.hp,3);assert.equal(z.state.player.gold,0);assert.equal(z.state.world.gold,base.gold);
+ const y=await proceduralScene(z.state,z.context,undefined,async()=>{throw Error('Rest should not require AI')});assert.equal(y.action.type,'choice');assert(!y.action.options.some(o=>o.id==='rest'));
+});

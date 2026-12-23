@@ -166,19 +166,26 @@ function resultLine(before,after,a){
  if(k==='escort')return 'The merchant convoy reaches safety and delivers purchased food.';
 
  if(f==='control'||f.endsWith('Control'))return 'The hostile force withdraws from the location. The villagers regain access.';
- if(a.at==='peak')return 'The dragon accepts your offer. Her attitude toward Briarwatch improves.';
+ if(a.at==='peak')return 'The dragon accepts your offer. Her attitude toward Briarwatch improves. She has not agreed to hunt.';
  return 'Your attempt succeeds.';
 }
-export function resolveAction(input,player,quest,actionId,roll,location='village'){
+export function checkFor(player,action){
+ const modifier=cap(n(player.skills,action.skill)+Math.floor((player.level-1)/2),0,5),dc=action.dc;
+ return {modifier,dc,target:cap(dc-modifier,2,20),skill:action.skill,risk:action.risk};
+}
+export function resolveAction(input,player,quest,actionId,roll,location='village',lockedCheck){
+
  const s=geography(input),p=clone(player),q=clone(quest);if(q.status!=='active')throw Error('This adventure has ended.');
  if(actionId==='abandon'){q.status='abandoned';return {state:s,player:p,quest:q,location:'village',outcome:{message:'You return without completing the objective.',dice:null,changes:{}}}}
  if(achieved(s,q)){q.status='resolved';return {state:s,player:p,quest:q,location:'village',outcome:{message:'The objective has already been achieved by the world.',dice:null,changes:{}}}}
  const a=legalActions(s,p,location).find(a=>a.id===actionId);if(!a)throw Error('Action is no longer possible.');
  if(!Number.isInteger(roll)||roll<1||roll>20)throw Error('Choose a valid D20 result.');
- const mod=cap(n(p.skills,a.skill)+Math.floor((p.level-1)/2),0,5),success=roll!==1&&(roll===20||roll+mod>=a.dc);
+ const check=checkFor(p,lockedCheck?.id===a.id?lockedCheck:a),mod=check.modifier,success=roll!==1&&(roll===20||roll+mod>=check.dc);
  let next=s,message;q.turn++;
  if(success){next=simulate(s,a);message=resultLine(s,next,a)}else{p.hp=Math.max(0,p.hp-a.risk);message='Your attempt fails.'+(a.risk?' You are injured in the process.':'')}
- if(p.hp===0)q.status='failed';else if(achieved(next,q)){q.status='completed';const pay=Math.min(q.reward,n(next,'gold'));delta(next,'gold',-pay);p.gold+=pay;p.xp+=q.xpReward;p.level=1+Math.floor(p.xp/100);message+=' You return to Mara. The objective is complete, and she pays the agreed reward.'}else if(q.turn>=q.limit)q.status='failed';else if(!reachable(next,p,q.conditions,a.at,Math.min(5,q.limit-q.turn)))q.status='blocked';
+ let knockedOut=false,goldLost=0;
+ if(p.hp===0){q.status='failed';knockedOut=true;goldLost=Math.ceil(p.gold/2);p.gold-=goldLost;if(goldLost){if(a.target==='roadRaiders'||a.target==='missingTravelers')delta(next,'raiderLoot',goldLost);else if(a.target==='goblinFighters'||a.target.endsWith('Control')||a.target==='control')delta(next,'goblinGold',goldLost);else if(a.at==='peak')delta(next,'dragonHoard',goldLost);}message+=' You collapse and are brought back to Briarwatch. '+(goldLost?'You lose '+goldLost+' gold during the defeat.':'You have no gold to lose.');}
+ else if(achieved(next,q)){q.status='completed';const pay=Math.min(q.reward,n(next,'gold'));delta(next,'gold',-pay);p.gold+=pay;p.xp+=q.xpReward;const oldLevel=p.level;p.level=1+Math.floor(p.xp/100);if(p.level>oldLevel){const gain=2*(p.level-oldLevel);p.maxHp+=gain;p.hp=Math.min(p.maxHp,p.hp+gain);}message+=' You return to Mara. The objective is complete, and she pays the agreed reward.'}else if(q.turn>=q.limit)q.status='failed';else if(!reachable(next,p,q.conditions,a.at,Math.min(5,q.limit-q.turn)))q.status='blocked';
  q.history.push({action:a.id,success,changes:changes(s,next)});
- return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,dice:{roll,modifier:mod,dc:a.dc,success},changes:changes(s,next)}};
+ return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,dice:{roll,modifier:mod,dc:check.dc,target:check.target,success},knockedOut,goldLost,changes:changes(s,next)}};
 }
