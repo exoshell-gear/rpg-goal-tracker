@@ -38,8 +38,8 @@ export function townAction(s,input){
    'By the fire, someone wonders how the wizard ever managed to befriend the dragon. Nobody has an answer.',
    'Ilya laughs at a joke from the other side of the room. “Even with the roads like this, we’ve got to enjoy something.”'
   ];
-  const idx=(s.tavernVisits||0)%rumors.length;s.tavernVisits=(s.tavernVisits||0)+1;
-  message='You step into the tavern. '+rumors[idx];
+  const pool=rumors.filter(r=>r!==s.lastTavernRumor);const idx=(s.tavernVisits||0)%pool.length;s.tavernVisits=(s.tavernVisits||0)+1;s.lastTavernRumor=pool[idx];
+  message='You step into the tavern. '+pool[idx];
  }else throw Error('Unknown town service.');
  return {state:s,context:{event:'service',outcome:{message,changes:{}},worldChanged,playerChanges:{healthLost:startHp-p.hp,goldEarned:p.gold-startGold,xpEarned:0,levelsGained:0}}};
 }
