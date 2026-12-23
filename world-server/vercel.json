@@ -1,0 +1,1 @@
+{"functions":{"api/world.js":{"maxDuration":60}},"crons":[{"path":"/api/world","schedule":"17 10 * * *"}]}

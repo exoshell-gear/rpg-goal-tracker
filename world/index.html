@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101710"><title>Veronium — World Engine</title>
+<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=1">
+</head>
+<body><main class="shell">
+<header><a href="/rpg/" class="brand"><img src="../favicon.png" alt=""> VERONIUM</a><span class="pill">World engine</span></header>
+<div class="intro"><div><h1 id="realm">Briarwatch</h1><p id="worldTime">Connecting to the world…</p></div><button id="refresh" type="button">Refresh <span aria-hidden="true">↻</span></button></div>
+<div id="error" role="alert" hidden></div>
+<section id="dashboard" hidden>
+<div class="status"><div><span id="phaseBadge" class="indicator"></span><strong id="phase"></strong><p id="phaseDetail"></p></div><div class="clock"><small>Next world tick</small><strong id="countdown">—</strong><small id="lastSync"></small></div></div>
+<div class="stats" id="stats"></div>
+<div class="grid">
+<section class="panel"><h2>Settlements &amp; locations</h2><div id="locations"></div></section>
+<section class="panel"><h2>Residents</h2><div id="npcs"></div></section>
+</div>
+<section class="panel log"><div class="panel-head"><h2>World history</h2><span id="tickCount" class="muted"></span></div><div id="events"></div></section>
+<p class="footer">One shared world. One tick every 15 minutes. No AI calls. The timeline advances on schedule and catches up missed ticks from server time.</p>
+</section></main><script type="module" src="world.js?v=1"></script></body></html>
