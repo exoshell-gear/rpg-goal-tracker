@@ -16,7 +16,7 @@ export default async function handler(req,res){
     const existing=b.token?open(b.token):null;
     if(existing?.kind==='living-preview'||(!existing&&b.adventureId===LIVING_ID)){
       if(speculative||b.preparedRoll)throw Error('Living-world turns cannot be prepared speculatively.');
-      const modern=!existing||existing.procedural||existing.pending?.type==='end'&&b.input?.id==='return'||existing.pending?.type==='choice'&&!existing.quest;
+      const modern=!existing||existing.procedural||existing.quest?.id==='peace'||['negotiate','negotiate_terms','barter'].includes(existing.pending?.attempt)||['negotiate','negotiate_terms','barter'].includes(existing.pending?.options?.find(o=>o.id===b.input?.id)?.value)||existing.pending?.type==='end'&&b.input?.id==='return'||existing.pending?.type==='choice'&&!existing.quest;
       const {state,context}=modern?(existing?(existing.procedural?proceduralTransition(existing,b.input||{}):migrateProcedural(existing)):await beginProcedural(b.character)):livingTransition(existing,b.input||{});
       const render=modern?proceduralScene:livingScene;
       streaming=b.stream===true;

@@ -3,7 +3,7 @@ const API='https://veronium-world.vercel.app/api/world';
 const $=id=>document.getElementById(id);
 let current=null, offset=0,busy=false,refreshAt=0;
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
-const relationLabels={uneasy:'Uneasy relations',war:'Briarwatch under siege',peace:'Peace treaty',truce:'Truce',occupation:'Goblin occupation'};
+const relationLabels={uneasy:'Goblin raiding threat',war:'Briarwatch under siege',peace:'Peace treaty',truce:'Truce',occupation:'Goblin occupation'};
 const time=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const val=v=>v==null?'—':String(v);
 const pairs=(id,items)=>$(id).replaceChildren(...items.map(([label,value,sub])=>{const e=node('div',undefined,'item'),left=node('div');left.append(node('strong',label));if(sub)left.append(node('small',sub));e.append(left,node('span',val(value),'tag'));return e}));
@@ -11,7 +11,7 @@ function render(data){
  const s=data.state; current=data;offset=Date.parse(data.serverTime)-Date.now();refreshAt=Date.now()+Math.max(15000,Date.parse(data.nextAt)-Date.parse(data.serverTime)+3500);
  $('realm').textContent=data.name;$('worldTime').textContent='World day '+data.worldDay+' · '+String(data.worldHour).padStart(2,'0')+':00 · Tick '+data.tick;
  $('phase').textContent=relationLabels[s.relations]||'Updating world systems';$('phaseBadge').className='indicator '+(s.relations==='war'?'siege':'');
- const detail={uneasy:'The goblin tribe is seeking food and secure territory. The village is preparing.',war:'Both sides fight for control. Gear, numbers, morale and dice determine each clash.',peace:'A treaty is in effect. Trade and resource needs shape relations.',truce:'Fighting has stopped; both sides may recover.',occupation:'Goblins control Briarwatch; villagers pay tribute and may negotiate.'};
+ const detail={uneasy:'Goblins hunt, scavenge and raid for supplies. The guard defends the village.',war:'Both sides fight for control. Gear, numbers, morale and dice determine each clash.',peace:'A treaty is in effect. Trade and resource needs shape relations.',truce:'Fighting has stopped; both sides may recover.',occupation:'Goblins control Briarwatch and take supplies by force.'};
  $('phaseDetail').textContent=detail[s.relations]||'The simulation is updating.';
  $('lastSync').textContent='State at '+time(data.serverTime);$('tickCount').textContent=data.events.length+' recent events';
  const threats=[['Forest monsters',s.forestMonsters,'Danger to timber workers'],['Road raiders',s.roadRaiders,'Disrupt trade and aid'],['Missing travelers',s.missingTravelers,'Captives of the road raiders'],['Rift instability',s.riftPressure,'Magic can release creatures'],['Raider loot',s.raiderLoot,'Stolen gold'],['Dragon hunger',s.dragonHunger,'Influences raids and defense'],['Road damage',s.roadDamage,'Disrupts trade and relief'],['Farm blight',s.farmBlight,'Reduces food production']];
@@ -26,7 +26,7 @@ function render(data){
  pairs('locations',(s.locations||[]).map(i=>[i.name,i.status,i.type]));
  pairs('external',[['Dragon hunger',val(s.dragonHunger)+' / 12','Needs food; tribute or raids feed it'],['Dragon favor toward village',val(s.dragonFavor)+' / 10','Negative favors goblins'],['Dragon hoard',s.dragonHoard,'Gold from tribute'],['Last dragon target',s.dragonTarget],['Protective ward',val(s.ward)+' hours','Mage spends crystals to protect the village'],['Kingdom standing',val(s.kingdomStanding)+' / 100'],['Relief convoy',s.kingdomAidDue!=null?'Due at tick '+s.kingdomAidDue:'None requested']]);
  $('opportunities').replaceChildren(...((data.opportunities||[]).length?data.opportunities.map(q=>{const e=node('div',undefined,'opportunity');e.append(node('strong',q.title),node('p',q.reason),node('small',q.effect));return e}):[node('p','No urgent requests. The world continues to evolve.')]));
- $('events').replaceChildren(...data.events.map(i=>{const e=node('div',undefined,'event'+(['war_ended','siege_started','treaty','dragon'].includes(i.kind)?' important':'')),at=node('time',time(i.at)),right=node('div');right.append(node('p',i.summary));right.append(node('small','Tick '+i.tick+(i.rolls?.village?' · Village D6: '+i.rolls.village+' · Goblins D6: '+i.rolls.goblins:'')));e.append(at,right);return e}));
+ $('events').replaceChildren(...data.events.map(i=>{const e=node('div',undefined,'event'+(['war_ended','siege_started','treaty','goblin_raid','dragon'].includes(i.kind)?' important':'')),at=node('time',time(i.at)),right=node('div');right.append(node('p',i.summary));right.append(node('small','Tick '+i.tick+(i.rolls?.village?' · Village D6: '+i.rolls.village+' · Goblins D6: '+i.rolls.goblins:'')));e.append(at,right);return e}));
  renderGeography(data); $('dashboard').hidden=false;$('error').hidden=true;
 }
 async function load(){if(busy)return;busy=true;$('refresh').disabled=true;try{const res=await fetch(API,{cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not load the world');render(data);if(!data.caughtUp)refreshAt=Date.now()+5000;}catch(e){$('error').textContent=e.message+' You can retry; the clock never resets.';$('error').hidden=false;refreshAt=Date.now()+60000}finally{busy=false;$('refresh').disabled=false}}
