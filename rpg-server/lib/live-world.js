@@ -1,6 +1,7 @@
+import {open} from './engine.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {beginProcedural,migrateProcedural,proceduralTransition,proceduralScene} from './procedural-living.js';
-import {achieved,geography,legalActions} from './adventure-rules.mjs';
+import {achieved,geography,legalActions,conditionHints} from './adventure-rules.mjs';
 
 let pool;
 async function database(){
@@ -29,7 +30,7 @@ export function rebaseLive(existing,input,snapshot){
  }
  return proceduralTransition(s,input);
 }
-export async function liveTurn({existing,token,input={},identity},onNarration,{db,render=proceduralScene}={}){
+export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,render=proceduralScene}={}){
  const p=db||await database(),id=sessionId(existing,token),turn=existing?.turn??0;
  const client=await p.connect();let record;
  try{
@@ -39,10 +40,36 @@ export async function liveTurn({existing,token,input={},identity},onNarration,{d
   if(!snap.caughtUp){await client.query('COMMIT');throw Error('Briarwatch is catching up. Try again shortly.');}
   record=(await client.query('SELECT transition,scene FROM world.live_turns WHERE session_id=$1 AND turn=$2',[id,turn])).rows[0];
   if(!record){
+   let changed=false;
+   const getEscrow=async key=>(await client.query('SELECT amount FROM world.quest_escrows WHERE session_id=$1',[key])).rows[0]?.amount;
+   const release=async(key,amount,world)=>{if(amount===undefined)return;await client.query('DELETE FROM world.quest_escrows WHERE session_id=$1',[key]);world.gold+=amount;changed=true;};
+   if(!existing&&replaceToken){const old=open(replaceToken);if(old.liveId&&old.kind==='living-preview')await release(old.liveId,await getEscrow(old.liveId),snap.state);}
+   let held=await getEscrow(id);
+   if(existing?.quest?.status==='active'&&existing.pending?.type!=='end'){
+    existing=structuredClone(existing);
+    if(held===undefined&&!existing.quest.rewardReserved){
+     held=Math.min(existing.quest.reward,snap.state.gold);snap.state.gold-=held;changed=true;
+     await client.query('INSERT INTO world.quest_escrows(session_id,amount) VALUES($1,$2)',[id,held]);
+    }
+    // A replaced save cannot collect a second payment.
+    existing.quest.reward=held??0;existing.quest.rewardReserved=true;
+   }
    const result=existing?rebaseLive(existing,input,snap):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap}));
    result.state.liveId=id;result.state.live=true;
-   // World mutations and idempotency record are committed together. Choices alone cannot alter resources.
-   if((existing?.pending?.type==='roll'&&result.context.outcome?.dice)||result.context.worldChanged){
+   if(result.context.event==='arrival'){
+    await release(id,held,result.state.world);
+    const w=result.state.world,amount=Math.min(8,w.gold);
+    w.gold-=amount;
+    if(conditionHints(w,legalActions(w,result.state.player)).length){
+     held=amount;await client.query('INSERT INTO world.quest_escrows(session_id,amount) VALUES($1,$2)',[id,held]);changed=true;
+    }else{w.gold+=amount;held=0;}
+    result.state.rewardEscrow=held;
+   }else if(result.state.quest?.status!=='active'){
+    if(result.state.quest?.status==='completed'&&held!==undefined)await client.query('DELETE FROM world.quest_escrows WHERE session_id=$1',[id]);
+    else await release(id,held,result.state.world);
+   }
+   // World mutations and idempotency record are committed together.
+   if(changed||(existing?.pending?.type==='roll'&&result.context.outcome?.dice)||result.context.worldChanged){
     await client.query("UPDATE world.realms SET state=world.geography(world.adventure_locations($1::jsonb)) WHERE id='briarwatch'",[JSON.stringify(result.state.world)]);
    }
    await client.query('INSERT INTO world.live_turns(session_id,turn,transition) VALUES($1,$2,$3)',[id,turn,JSON.stringify(result)]);

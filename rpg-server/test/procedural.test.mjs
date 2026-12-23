@@ -190,3 +190,14 @@ test('zero and partial treasury payout is authoritative',()=>{
  let r=resolveAction({...base,gold:0},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,0);assert.match(r.outcome.message,/no gold/);assert.equal(r.player.xp,50);
  r=resolveAction({...base,gold:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,3);assert.equal(r.outcome.payout.treasury,0);
 });
+test('combat tuning and protection difficulty use actual local threats',()=>{
+ const world=geography({...base,goblinFront:'camp',forestMonsters:5,food:100});
+ const actions=legalActions(world,p),fight=actions.find(a=>a.id==='fight:woods:forestMonsters'),shield=actions.find(a=>a.id==='ward:woods:forestMonsters');
+ assert.equal(fight.dc,13);assert.equal(shield.risk,0);
+ const before=actions.find(a=>a.id==='protect:woods:mana');
+ const after=legalActions({...world,forestMonsters:2},p).find(a=>a.id===before.id);
+ assert.equal(before.dc-after.dc,3);
+ assert(legalActions(world,p).some(a=>a.verb==='escort'));assert(!legalActions({...world,food:180},p).some(a=>a.verb==='escort'));
+ const q=validateQuest(world,p,{title:'Woods',premise:'Clear creatures',conditions:[{field:'forestMonsters',op:'lte',value:0}]});
+ const r=resolveAction(world,p,q,shield.id,1);assert.equal(r.player.hp,p.hp);assert.equal(r.state.mana,world.mana);
+});

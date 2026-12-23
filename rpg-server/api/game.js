@@ -20,7 +20,7 @@ export default async function handler(req,res){
       // Live is the normal game. A server-only test flag can isolate fresh sessions.
       if(existing?.live||process.env.RPG_TEST_MODE!=='true'){
         streaming=b.stream===true;
-        const args={existing,token:b.token,input:b.input||{},identity:b.character};
+        const args={existing,token:b.token,input:b.input||{},identity:b.character,replaceToken:b.replaceToken};
         if(streaming){
           res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
           const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
