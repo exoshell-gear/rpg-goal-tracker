@@ -1,21 +1,20 @@
 import {liveTurn} from '../lib/live-world.js';
 import {beginProcedural,proceduralTransition,proceduralScene,migrateProcedural} from '../lib/procedural-living.js';
-import {LIVING_ID,beginLiving,livingTransition,livingScene} from '../lib/living.js';
-import {adventureFor,adventureIds} from '../lib/adventures/index.js';
-import {acceptedOrigin,cors,rate,tokenKey,character,open,seal,nextTurn,prepareRoll,finalizePreparedRoll,MODEL} from '../lib/engine.js';
+import {LIVING_ID,livingTransition,livingScene} from '../lib/living.js';
+import {acceptedOrigin,cors,rate,tokenKey,open,seal,MODEL} from '../lib/engine.js';
 export default async function handler(req,res){
   cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:true,adventures:[LIVING_ID,...adventureIds]});
-  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet. You can play the sample quest in the meantime.'});
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:false,adventures:[LIVING_ID]});
+  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet.'});
   
-  let streaming=false;const started=Date.now();
+  let streaming=false;
   try{
     const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
     const speculative=b.prefetch===true||typeof b.prepareRoll==='string';
     if(!rate(req,speculative?'prefetch':'game',speculative?14:12))return res.status(429).json({error:'Slow down for a moment and try again.'});
     // Living-world saves are a separate server-sealed mode. No speculative actions or AI-owned mechanics.
     const existing=b.token?open(b.token):null;
-    if(existing?.kind==='living-preview'||(!existing&&b.adventureId===LIVING_ID)){
+    if((existing?.kind==='living-preview'&&existing.adventureId===LIVING_ID)||(!existing&&b.adventureId===LIVING_ID)){
       if(speculative||b.preparedRoll)throw Error('Living-world turns cannot be prepared speculatively.');
       // Live is the normal game. A server-only test flag can isolate fresh sessions.
       if(existing?.live||process.env.RPG_TEST_MODE!=='true'){
@@ -43,26 +42,6 @@ export default async function handler(req,res){
       }
       return res.status(200).json(await render(state,context));
     }
-    if(b.prepareRoll==='success'||b.prepareRoll==='failure'){
-      const prepared=await prepareRoll(b.token,b.prepareRoll==='success');return res.status(200).json(prepared);
-    }
-    let input=b.input||{};
-    if(Array.isArray(b.preparedRoll)&&b.token){
-      const finalized=finalizePreparedRoll(b.token,b.preparedRoll.slice(0,2),input);
-      if(finalized.scene){console.log('RPG timing prepared roll hit',Date.now()-started);return res.status(200).json(finalized.scene)}
-      input=finalized.resolvedInput;
-    }
-    const state=existing||{character:character(b.character||{}),turn:0,title:'',world:'',history:[],pending:null,adventureId:adventureFor(b.adventureId)?.id||null};
-    if(state.kind)throw Error('Invalid game save.');
-    const turn=state.turn+1;streaming=b.stream===true;
-    if(streaming){
-      res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
-      // First completed narrative paragraphs authorize only exact, short AI-generated audio.
-      const send=(event)=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
-      send({type:'start'});
-      const result=await nextTurn(state,input,(text,index)=>{send({type:'narration',turn,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})})});
-      send({type:'turn',scene:result});console.log('RPG timing turn',JSON.stringify({turn,totalMs:Date.now()-started}));return res.end();
-    }
-    const result=await nextTurn(state,input);console.log('RPG timing turn',JSON.stringify({turn,totalMs:Date.now()-started}));return res.status(200).json(result);
+    return res.status(410).json({error:'This adventure has been retired. Start a Briarwatch journey instead.'});
   }catch(e){console.error('RPG turn error',e.message);if(streaming){if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',error:e.message||'Could not continue the adventure.'})+'\n');return res.end()}return}return res.status(400).json({error:e.message||'Could not continue the adventure.'})}
 }

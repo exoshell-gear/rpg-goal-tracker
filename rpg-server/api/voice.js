@@ -1,5 +1,4 @@
 import {acceptedOrigin,cors,rate,tokenKey,open} from '../lib/engine.js';
-import {SAMPLE_NARRATION} from '../lib/sample-narration.js';
 
 // Only known model/voice pairs can be requested. User input never controls the model ID or instruction.
 const voices={
@@ -28,7 +27,6 @@ export default async function handler(req,res){
   if(publicPreview){
     const q=new URL(req.url,'https://veronium-rpg-api.vercel.app').searchParams,keys=[...q.keys()];
     if(keys.length===1&&q.has('preview')&&Object.hasOwn(voices,q.get('preview')))publicBody={preview:true,voice:q.get('preview')};
-    else if(keys.length===2&&q.has('sample')&&q.has('voice')&&Object.hasOwn(voices,q.get('voice'))&&SAMPLE_NARRATION.has(q.get('sample')))publicBody={sample:q.get('sample'),voice:q.get('voice')};
     else return res.status(400).json({error:'Unknown narrator sample.'});
   }
   else if(req.method!=='POST')return res.status(405).json({error:'Use POST for narration or GET for a sample.'});
@@ -40,13 +38,13 @@ export default async function handler(req,res){
     if(!selected)return res.status(400).json({error:'Unknown narrator.'});
     let text;
     if(b.preview===true)text=previewText;
-    else if(publicPreview&&SAMPLE_NARRATION.has(b.sample))text=b.sample;
     else if(b.ticket){
       const ticket=open(b.ticket);
       if(ticket.kind!=='voice'||!Number.isFinite(ticket.expires)||ticket.expires<Date.now()||typeof ticket.text!=='string'||ticket.text.length>900)throw Error('Invalid narration ticket.');
       text=ticket.text;
     }else{
-      const state=open(b.token),turn=Number(b.turn),idx=Number(b.index),record=state.history[turn-1];
+      const state=open(b.token);if(state.kind!=='living-preview'||state.adventureId!=='briarwatch-living')throw Error('This adventure has been retired.');
+      const turn=Number(b.turn),idx=Number(b.index),record=state.history.find(h=>h.turn===turn)||state.history[turn-1];
       if(!record||!Number.isInteger(idx)||idx<0||idx>=record.narration.length)throw Error('Invalid narration.');
       text=record.narration[idx];
     }
@@ -58,7 +56,7 @@ export default async function handler(req,res){
     const endpoint=native?'https://api.deepinfra.com/v1/inference/'+selected.model:'https://api.deepinfra.com/v1/openai/audio/speech';
     const payload=native?{text,response_format:'mp3',...(selected.voice?{voice:selected.voice}:{})}:{model:selected.model,input:text,response_format:'mp3',voice:selected.voice,...(selected.instruct?{instructions:selected.instruct}:{})};
     const r=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(22000)});
-    console.log('RPG timing voice',JSON.stringify({model:selected.model,voice:b.voice,source:publicBody?.sample?'sample':b.preview?'preview':'quest',status:r.status,headersMs:Date.now()-started}));
+    console.log('RPG timing voice',JSON.stringify({model:selected.model,voice:b.voice,source:b.preview?'preview':'quest',status:r.status,headersMs:Date.now()-started}));
     if(!r.ok)throw Error('Voice provider returned '+r.status);
     const type=r.headers.get('content-type')||'';
     if(type.includes('json')){
