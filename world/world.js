@@ -1,3 +1,4 @@
+import { syncQuestLab } from './quest-lab.mjs';
 const API='https://veronium-world.vercel.app/api/world';
 const $=id=>document.getElementById(id);
 let current=null, offset=0,busy=false,refreshAt=0;
@@ -24,7 +25,7 @@ function render(data){
  pairs('external',[['Dragon hunger',val(s.dragonHunger)+' / 12','Needs food; tribute or raids feed it'],['Dragon favor toward village',val(s.dragonFavor)+' / 10','Negative favors goblins'],['Dragon hoard',s.dragonHoard,'Gold from tribute'],['Last dragon target',s.dragonTarget],['Protective ward',val(s.ward)+' hours','Mage spends crystals to protect the village'],['Kingdom standing',val(s.kingdomStanding)+' / 100'],['Relief convoy',s.kingdomAidDue!=null?'Due at tick '+s.kingdomAidDue:'None requested']]);
  $('opportunities').replaceChildren(...((data.opportunities||[]).length?data.opportunities.map(q=>{const e=node('div',undefined,'opportunity');e.append(node('strong',q.title),node('p',q.reason),node('small',q.effect));return e}):[node('p','No urgent requests. The world continues to evolve.')]));
  $('events').replaceChildren(...data.events.map(i=>{const e=node('div',undefined,'event'+(['war_ended','siege_started','treaty','dragon'].includes(i.kind)?' important':'')),at=node('time',time(i.at)),right=node('div');right.append(node('p',i.summary));right.append(node('small','Tick '+i.tick+(i.rolls?.village?' · Village D6: '+i.rolls.village+' · Goblins D6: '+i.rolls.goblins:'')));e.append(at,right);return e}));
- $('dashboard').hidden=false;$('error').hidden=true;
+ syncQuestLab(data); $('dashboard').hidden=false;$('error').hidden=true;
 }
 async function load(){if(busy)return;busy=true;$('refresh').disabled=true;try{const res=await fetch(API,{cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not load the world');render(data);if(!data.caughtUp)refreshAt=Date.now()+5000;}catch(e){$('error').textContent=e.message+' You can retry; the clock never resets.';$('error').hidden=false;refreshAt=Date.now()+60000}finally{busy=false;$('refresh').disabled=false}}
 function clock(){if(current){const remaining=Math.max(0,Math.ceil((Date.parse(current.nextAt)-Date.now()-offset)/1000));$('countdown').textContent=remaining?Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'Updating…';if(!document.hidden&&Date.now()>=refreshAt)load()}}
