@@ -1,4 +1,4 @@
-import { renderGeography } from './geography-ui.mjs?v=5';
+import { renderGeography } from './geography-ui.mjs?v=6';
 const API='https://veronium-world.vercel.app/api/world';
 const $=id=>document.getElementById(id);
 let current=null, offset=0,busy=false,refreshAt=0;
@@ -25,6 +25,7 @@ function render(data){
  pairs('military',[['Village defenses',s.defense],['Village morale',val(s.morale)+'%'],['Goblin readiness',val(s.readiness)+' / 100'],['Faction tension',val(s.tension)+' / 100'],['Village control',s.control],['First conflict outcome',s.outcome?.replaceAll('_',' ')||'Unresolved']]);
  pairs('locations',(s.locations||[]).map(i=>[i.name,i.status,i.type]));
  pairs('external',[['Dragon hunger',val(s.dragonHunger)+' / 12','Needs food; tribute or raids feed it'],['Dragon favor toward village',val(s.dragonFavor)+' / 10','Negative favors goblins'],['Dragon hoard',s.dragonHoard,'Gold from tribute'],['Last dragon target',s.dragonTarget],['Protective ward',val(s.ward)+' hours','Mage spends crystals to protect the village'],['Kingdom standing',val(s.kingdomStanding)+' / 100'],['Relief convoy',s.kingdomAidDue!=null?'Due at tick '+s.kingdomAidDue:'None requested']]);
+ pairs('characters',[['Wild glowing mushrooms',s.mooncaps,'Moonbarrow Woods'],['High Elves mushroom supply',s.elfMushrooms],['Elven assistance',val(s.elfAid)+' hours'],['High Elves gold',s.elfGold],['Witch herbs / gold',val(s.herbs)+' / '+val(s.witchGold)],['Wizard reagents / gold',val(s.wizardReagents)+' / '+val(s.wizardGold)],['Battlefield salvage',s.salvage],['Smith gold',s.smithGold],['Apprentice',s.apprenticeMissing?'Missing':'Safe'],['Shop gold',s.shopGold],['Healing / superior potions',val(s.minorPotions)+' / '+val(s.greaterPotions)],['Weapons / armor / rations',val(s.shopWeapons)+' / '+val(s.shopArmor)+' / '+val(s.shopFood)]]);
  $('opportunities').replaceChildren(...((data.opportunities||[]).length?data.opportunities.map(q=>{const e=node('div',undefined,'opportunity');e.append(node('strong',q.title),node('p',q.reason),node('small',q.effect));return e}):[node('p','No urgent requests. The world continues to evolve.')]));
  $('events').replaceChildren(...data.events.map(i=>{const e=node('div',undefined,'event'+(['war_ended','siege_started','treaty','goblin_raid','dragon'].includes(i.kind)?' important':'')),at=node('time',time(i.at)),right=node('div');right.append(node('p',i.summary));right.append(node('small','Tick '+i.tick+(i.rolls?.village?' · Village D6: '+i.rolls.village+' · Goblins D6: '+i.rolls.goblins:'')));e.append(at,right);return e}));
  renderGeography(data); $('dashboard').hidden=false;$('error').hidden=true;

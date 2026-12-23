@@ -18,3 +18,5 @@
 @media(max-width:600px){.game-head{margin-bottom:12px}.story-text{font-size:25px}.story-text p{margin-bottom:14px}.game{padding-bottom:40px}.music-control{margin:0 0 14px auto}.actions{margin-top:18px}}
 
 .choice-label{display:flex;flex-direction:column;gap:4px;text-align:left}.choice-detail{display:block;font-size:.78em;line-height:1.35;font-weight:400;opacity:.82}
+
+.town-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.town-actions button{flex:1;font-size:14px}.shop-item{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}.shop-item small{display:block;color:var(--muted);margin-top:4px}.shop-item button{flex:none;padding:10px 14px}

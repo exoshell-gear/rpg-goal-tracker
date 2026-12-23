@@ -1,4 +1,4 @@
-import {geography,signals,legalActions} from './adventure-rules.mjs?v=5';
+import {geography,signals,legalActions} from './adventure-rules.mjs?v=6';
 const el=(tag,t,cls)=>{const node=document.createElement(tag);if(t!==undefined)node.textContent=t;if(cls)node.className=cls;return node};
 const NS='http://www.w3.org/2000/svg';
 export function renderGeography(snapshot){
