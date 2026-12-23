@@ -148,5 +148,5 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  if(!s.pending)throw Error('No valid action was prepared.');
  s.turn++;const location=place(s,s.location),objective=title(s.quest);s.history.push({turn:s.turn,location,objective,event:ctx.event,action:ctx.attempt?.id,outcome:ctx.outcome?.message,narration});narration.forEach((t,i)=>onNarration?.(t,i));
  const a=s.pending,action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label})=>({id,label}))}:a.type==='roll'?{type:'roll',die:20,reason:a.reason}:a;
- return {token:seal(s),adventureId:ID,title:'Briarwatch',location,objective,narration,character:publicCharacter(s),action,lastRoll:ctx.lastRoll||null,turn:s.turn,narrationSource:source,worldPreview:true,snapshotTick:s.snapshotTick};
+ return {token:seal(s),adventureId:ID,title:'Briarwatch',location,objective,narration,character:publicCharacter(s),action,lastRoll:ctx.lastRoll||null,turn:s.turn,narrationSource:source,worldPreview:!s.live,snapshotTick:s.snapshotTick};
 }

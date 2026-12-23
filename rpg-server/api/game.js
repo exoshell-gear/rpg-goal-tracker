@@ -1,3 +1,4 @@
+import {liveTurn} from '../lib/live-world.js';
 import {beginProcedural,proceduralTransition,proceduralScene,migrateProcedural} from '../lib/procedural-living.js';
 import {LIVING_ID,beginLiving,livingTransition,livingScene} from '../lib/living.js';
 import {adventureFor,adventureIds} from '../lib/adventures/index.js';
@@ -16,6 +17,19 @@ export default async function handler(req,res){
     const existing=b.token?open(b.token):null;
     if(existing?.kind==='living-preview'||(!existing&&b.adventureId===LIVING_ID)){
       if(speculative||b.preparedRoll)throw Error('Living-world turns cannot be prepared speculatively.');
+      // Live is the normal game. A server-only test flag can isolate fresh sessions.
+      if(existing?.live||process.env.RPG_TEST_MODE!=='true'){
+        streaming=b.stream===true;
+        const args={existing,token:b.token,input:b.input||{},identity:b.character};
+        if(streaming){
+          res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
+          const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
+          send({type:'start'});
+          const scene=await liveTurn(args,(text,index)=>send({type:'narration',turn:(existing?.turn??0)+1,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})}));
+          send({type:'turn',scene});return res.end();
+        }
+        return res.status(200).json(await liveTurn(args));
+      }
       const modern=!existing||existing.procedural||existing.quest?.id==='peace'||['negotiate','negotiate_terms','barter'].includes(existing.pending?.attempt)||['negotiate','negotiate_terms','barter'].includes(existing.pending?.options?.find(o=>o.id===b.input?.id)?.value)||existing.pending?.type==='end'&&b.input?.id==='return'||existing.pending?.type==='choice'&&!existing.quest;
       const {state,context}=modern?(existing?(existing.procedural?proceduralTransition(existing,b.input||{}):migrateProcedural(existing)):await beginProcedural(b.character)):livingTransition(existing,b.input||{});
       const render=modern?proceduralScene:livingScene;

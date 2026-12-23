@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {liveTurn,rebaseLive} from '../lib/live-world.js';
+import {beginProcedural,proceduralScene,proceduralTransition} from '../lib/procedural-living.js';
+import {open} from '../lib/engine.js';
+import {geography} from '../lib/adventure-rules.mjs';
+process.env.DEEPINFRA_API_KEY='local-only-test';
+const initial=geography({version:2,control:'villagers',farmControl:'villagers',mineControl:'villagers',woodsControl:'shared',relations:'uneasy',tension:45,weather:'clear',goblins:18,goblinFighters:10,goblinFood:7,goblinFront:'road',population:48,workers:18,craftsmen:6,warriors:8,merchants:3,mage:1,food:100,wood:36,ore:12,mana:8,gold:80,defense:12,morale:65,forestMonsters:9,roadRaiders:5,missingTravelers:2,riftPressure:5,dragonHunger:6,dragonFavor:0,roadDamage:3,farmBlight:0});
+const snapshot=state=>({id:'briarwatch',caughtUp:true,tick:100,worldDay:5,worldHour:12,state});
+const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks for your help.'],...(d.event==='arrival'?{quest:{title:'Free the travelers',premise:'Rescue the travelers held by bandits.',conditions:[{field:'missingTravelers',op:'lte',value:0}]},choices:[{id:'liberate:road:missingTravelers'},{id:'fight:road:roadRaiders'}]}:d.event==='result'?{choices:[{id:'liberate:road:missingTravelers'}]}:{})})};
+const render=(s,c)=>proceduralScene(s,c,undefined,provider);
+function fakeDb(){
+ let world=structuredClone(initial),writes=0;const rows=new Map();
+ const query=async(sql,args=[])=>{
+  const key=args[0]+':'+args[1];
+  if(sql.startsWith('SELECT world.advance'))return {rows:[{snapshot:snapshot(structuredClone(world))}]};
+  if(sql.startsWith('SELECT transition'))return {rows:rows.has(key)?[structuredClone(rows.get(key))]:[]};
+  if(sql.startsWith('INSERT INTO world.live_turns')){assert(!rows.has(key));rows.set(key,{transition:JSON.parse(args[2]),scene:null});return {rows:[]}}
+  if(sql.startsWith('UPDATE world.realms')){world=JSON.parse(args[0]);writes++;return {rows:[]}}
+  if(sql.startsWith('UPDATE world.live_turns')){const r=rows.get(key);r.scene??=JSON.parse(args[2]);return {rows:[{scene:structuredClone(r.scene)}]}}
+  assert(['BEGIN','COMMIT','ROLLBACK'].includes(sql),sql);return {rows:[]};
+ };
+ return {connect:async()=>({query,release(){}}),query,get world(){return world},get writes(){return writes},changeWorld(x){world=geography({...world,...x})}};
+}
+test('live rescue mutates the shared world exactly once, even with different repeated dice input',async()=>{
+ const db=fakeDb(),opts={db,render};let a=await liveTurn({identity:{mode:'custom',className:'Ranger'}},undefined,opts);
+ assert.equal(a.worldPreview,false);assert.equal(db.world.missingTravelers,2);
+ let b=await liveTurn({existing:open(a.token),token:a.token,input:{id:a.action.options[0].id}},undefined,opts);
+ assert.equal(b.action.type,'roll');assert.equal(db.writes,0);
+ let c=await liveTurn({existing:open(b.token),token:b.token,input:{roll:20}},undefined,opts);
+ assert.equal(c.action.type,'end');assert.equal(c.character.xp,50);assert.equal(db.world.missingTravelers,0);assert.equal(db.world.gold,72);assert.equal(db.writes,1);
+ const retry=await liveTurn({existing:open(b.token),token:b.token,input:{roll:1}},undefined,opts);
+ assert.deepEqual(retry,c);assert.equal(db.writes,1);
+});
+test('a separate adventurer cannot rescue people already freed by another player',async()=>{
+ const db=fakeDb(),opts={db,render};const a=await liveTurn({identity:{}},undefined,opts);
+ const b=await liveTurn({existing:open(a.token),token:a.token,input:{id:a.action.options[0].id}},undefined,opts);
+ db.changeWorld({missingTravelers:0});const c=await liveTurn({existing:open(b.token),token:b.token,input:{roll:20}},undefined,opts);
+ assert.equal(c.action.type,'end');assert.equal(c.character.xp,0);assert.equal(db.writes,0);
+});
+test('existing private saves preserve character but use current shared stocks, not retroactive changes',async()=>{
+ const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>snapshot(initial)}));
+ state.player.gold=17;state.player.xp=50;const a=await render(state,context),previous=open(a.token);
+ previous.world.gold=999;previous.world.missingTravelers=2;
+ const next=rebaseLive(previous,{id:a.action.options[0].id},snapshot(geography({...initial,gold:45})));
+ assert.equal(next.state.player.gold,17);assert.equal(next.state.player.xp,50);assert.equal(next.state.world.gold,45);assert.equal(next.state.pending.type,'roll');
+});
