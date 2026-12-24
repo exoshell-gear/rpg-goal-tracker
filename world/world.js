@@ -31,5 +31,11 @@ function render(data){
  renderGeography(data); $('dashboard').hidden=false;$('error').hidden=true;
 }
 async function load(){if(busy)return;busy=true;$('refresh').disabled=true;try{const res=await fetch(API,{cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not load the world');render(data);if(!data.caughtUp)refreshAt=Date.now()+5000;}catch(e){$('error').textContent=e.message+' You can retry; the clock never resets.';$('error').hidden=false;refreshAt=Date.now()+60000}finally{busy=false;$('refresh').disabled=false}}
+async function skip(hours){
+ if(busy)return;busy=true;const buttons=[...document.querySelectorAll('[data-skip]')];buttons.forEach(b=>b.disabled=true);$('skipped').textContent='Time is passing…';
+ try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hours})});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not skip time');render(data);$('skipped').textContent=(hours===1?'1 hour':hours===24?'1 day':hours===168?'1 week':hours+' hours')+' passed.'}
+ catch(e){$('skipped').textContent=e.message}finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+}
+document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skip(Number(b.dataset.skip)));
 function clock(){if(current){const remaining=Math.max(0,Math.ceil((Date.parse(current.nextAt)-Date.now()-offset)/1000));$('countdown').textContent=remaining?Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'Updating…';if(!document.hidden&&Date.now()>=refreshAt)load()}}
 $('refresh').onclick=load;document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(clock,1000);load();
