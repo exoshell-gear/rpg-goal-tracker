@@ -7,9 +7,14 @@ import {playerScene} from './player-view.js';
 import {achieved,geography,legalActions,conditionHints} from './adventure-rules.mjs';
 
 let pool;
+// One-time move of the character canon into the world database, where the simulation can use it.
+async function shareCanon(p){
+ try{const lore=process.env.VERONIUM_PRIVATE_LORE;if(lore)await p.query('INSERT INTO world.canon(id,body) SELECT key,value FROM jsonb_each($1::jsonb) ON CONFLICT(id) DO NOTHING',[lore]);}
+ catch(e){console.warn('Canon import',e.code||e.name);}
+}
 async function database(){
  if(!process.env.WORLD_DATABASE_URL)throw Error('The live world is not configured.');
- if(!pool){const {default:pg}=await import('pg');pool=new pg.Pool({connectionString:process.env.WORLD_DATABASE_URL,max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:5000});}
+ if(!pool){const {default:pg}=await import('pg');pool=new pg.Pool({connectionString:process.env.WORLD_DATABASE_URL,max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:5000});await shareCanon(pool);}
  return pool;
 }
 const sessionId=(existing,token)=>existing?.liveId|| (existing?createHash('sha256').update(token).digest('hex'):randomUUID());
