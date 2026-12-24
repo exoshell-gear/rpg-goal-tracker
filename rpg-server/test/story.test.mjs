@@ -62,3 +62,4 @@ test('a repeated click cannot roll twice; a lost connection returns the same sto
  const a=await liveTurn({identity:{}},undefined,opt),b=await liveTurn({existing:open(a.token),token:a.token,input:{id:'a'}},undefined,opt);assert.equal(b.action.type,'roll');assert.equal(writes,0);
  const go=()=>liveTurn({existing:open(b.token),token:b.token,input:{auto:true}},undefined,opt),c=await go(),d=await go();assert.deepEqual(c,d);assert.equal(writes,1);assert(world.roadRaiders<15);
 });
+test('shop and tavern are open between adventures, closed in the thick of it',async()=>{const r=begin({},snap({roadRaiders:12}));const a=playerScene(await tell(r.state,r.context,undefined,good));assert(a.town.shop&&a.town.tavern);let c=a;for(let i=0;i<2;i++){const x=await step(open(c.token),c.action.type==='roll'?{auto:true}:{id:'a'},see(open(c.token)));c=x.scene;}if(c.action.type==='choice')assert(!c.town?.shop);});
