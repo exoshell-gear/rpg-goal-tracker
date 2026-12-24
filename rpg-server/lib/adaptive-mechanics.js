@@ -236,7 +236,7 @@ function successful(s,a,random){
   const power=a.damageDie?random(a.damageDie):null;
   const hit=removeHostile(w,o,method==='intimidate'?Math.max(1,Math.ceil(o.amount/3)):method==='trap'?Math.min(2,o.amount):method==='distract'?Math.max(1,Math.ceil(o.amount/2)):Math.max(1,1+Math.ceil((power||3)/3)+(p.party?.length||0)),method);
   const action=method==='distract'?'Your diversion draws '+hit+' '+o.name+' away from the area.':method==='trap'?'Your rope snare catches '+hit+' '+o.name+' and takes them out of the fight.':method==='intimidate'?'The threat is enough: '+hit+' raiders abandon the fight and leave alive.':method==='ambush'?'Your ambush drives back '+hit+' '+o.name+'.':method==='magic'?'Your spell drives back '+hit+' '+o.name+'.':'You strike and drive back '+hit+' '+o.name+'.';
-  return {message:action+' '+(o.amount-hit?'Others remain.':'The immediate group is gone.'),encounter:{before:o.amount,removed:hit,remaining:o.amount-hit},damageDice:power?{die:a.damageDie,roll:power}:null};
+  return {message:action+' '+(o.amount-hit===1?'One remains.':o.amount-hit?'Others remain.':'The immediate group is gone.'),encounter:{before:o.amount,removed:hit,remaining:o.amount-hit},damageDice:power?{die:a.damageDie,roll:power}:null};
  }
  if(o.kind==='captives'){
   if(method==='ransom'){p.gold-=4;add(w,'raiderLoot',4);}
@@ -328,7 +328,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
    add(w,'gold',-Math.min(8,count(w,'gold')));p.gold+=pay;
    const xp=50+Math.min(50,s.quest.history.filter(x=>x.success&&['act','dragon'].includes(x.verb)).length*10);p.xp+=xp;const old=p.level;p.level=1+Math.floor(p.xp/100);
    if(p.level>old){const k=2*(p.level-old);p.maxHp+=k;p.hp=Math.min(p.maxHp,p.hp+k);}
-   outcome.message+=' Your assignment is complete.';
+   outcome.message+=' Your adventure is complete.';
   }
  }
  return {state:s,context:{event:s.quest?.status==='active'?'result':'end',attempt:a,outcome:{...outcome,dice:die===null?null:{roll:die,success},changes:diff(before,s.world)},from,worldChanged:true,playerChanges:{healthLost:start.hp-p.hp,goldEarned:p.gold-start.gold,xpEarned:p.xp-start.xp,levelsGained:p.level-start.level},lastRoll:die===null?null:{die:20,roll:die,success,...check,injury,damage}}};
