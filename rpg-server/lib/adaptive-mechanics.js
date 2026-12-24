@@ -87,6 +87,7 @@ export function actionLabel(o,method){
  if(o.kind==='occupation')return ({force:'Fight to reclaim access',stealth:'Sneak in and restore access',magic:'Use magic to reclaim access'})[method]+' at '+o.at;
  return 'Approach '+n;
 }
+const scoutLabel=o=>o.kind==='hostile'?'Watch the '+o.name.toLowerCase()+' for an opening':o.kind==='magic'?'Look for a weakness in the rift':o.kind==='captives'?'Find out how the prisoners are guarded':'Scout the area for danger';
 export function actionKey(a){
  return [a.verb,a.target,a.verb==='act'?a.method:null,a.verb==='recruit'?a.term:null,a.verb==='recruit'&&a.term==='favor'?a.favor:null,a.verb==='dragon'?a.capability:null].join('|');
 }
@@ -150,7 +151,7 @@ export function compileAction(s,raw){
  }
  if(verb==='investigate'){
   if(!obj||!local||!relevant(s,obj)||!['hostile','captives','magic','work','occupation','resource','convoy'].includes(obj.kind)||s.intel?.includes(target))fail('Nothing new to investigate here');
-  return {...a,roll:false,label:'Scout '+obj.name.toLowerCase()+' for a better approach',name:obj.name};
+  return {...a,roll:false,label:scoutLabel(obj),name:obj.name};
  }
  if(verb==='dragon'){
   if(s.location!=='peak'||target!=='dragon'||!obj||!relevant(s,obj))fail('Dragon not part of this encounter');
@@ -316,7 +317,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
  }else if(a.verb==='travel'){for(const o of worldObjects(w).filter(o=>o.at===from&&staged(o))){if(s.encounters?.[o.id])delete s.encounters[o.id].secured;}s.location=a.target;s.contact=null;const crew=activeGoals(s).find(g=>g.at===a.target&&!g.actor&&['work','resource'].includes(g.kind)),who=crew&&(crew.kind==='work'?'The repair crew':crew.worker==='witch'?'The witch':crew.worker==='wizard'?'Auren':'The gatherers');outcome.message='You travel from '+nameAt(s,from)+' to '+nameAt(s,a.target)+'.'+(who?' '+who+(['The witch','Auren','The repair crew'].includes(who)?' follows':' follow')+' at a safe distance.':'');}
  else if(a.verb==='talk'){s.contact=a.target;outcome.message='You approach '+targetById(s,a.target).name+'.';}
  else if(a.verb==='investigate'){s.intel??=[];s.intel.push(a.target);const o=targetById(s,a.target),threats=localThreats(s,o);
- outcome.message=threats.length?'You watch the area and count '+threats.map(t=>t.amount+' '+t.name).join(' and ')+'. Your next attempt will benefit from knowing their positions.':'You check the approaches to '+o.name.toLowerCase()+' and identify a less exposed route.';}
+ outcome.message=threats.length?'You watch the area and count '+threats.map(t=>t.amount+' '+t.name).join(' and ')+'. Your next attempt will be easier.':o.kind==='magic'?'You circle the rift and learn the rhythm of its pulses. Your next attempt will be easier.':'You look over the area and find a safer way in. Your next attempt will be easier.';}
  else if(a.verb==='claim'){outcome.message=recruit(s,a.target,[]);s.agreement=null;}
  else if(a.verb==='deliver'){
   const c=s.cargo.find(x=>x.id===a.target);add(w,c.field,c.amount);s.cargo=s.cargo.filter(x=>x.id!==a.target);outcome.message='You deliver '+c.name+' to the people who need it.';

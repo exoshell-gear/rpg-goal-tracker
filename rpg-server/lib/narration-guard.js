@@ -14,15 +14,17 @@ function asserts(text,pattern){
  while((m=re.exec(text))){if(!NEGATED.test(text.slice(0,m.index)))return true;if(re.lastIndex===m.index)re.lastIndex++;}
  return false;
 }
+// The blow itself. Net health also includes healing from a level gained.
+const wound=ctx=>Math.max(0,ctx.lastRoll?.injury??ctx.playerChanges?.healthLost??0);
 const withoutSpeech=t=>t.replace(/["“][^"”]*["”]/g,' ').replace(/(^|[\s:—(])['‘](?=\S).*?[.!?,]['’](?=$|[\s.!?,;:])/g,'$1 ');
 const hasSpeech=t=>withoutSpeech(t).trim()!==t.trim();
 const JOINS=String.raw`\b(?:joins? you|joined you|falls? in (?:beside|behind|with|alongside)|agrees?|agreed|accepts? (?:your|the|these)|(?:have|got|you've got) backup|we're in\b|we’re in\b|count (?:us|me) in|you have a deal|you['’]ve got a deal|it['’]s a deal|will come with you|at your (?:side|back) now)`;
 const REFUSES=String.raw`\b(?:refuses?|refused|turns? you down|no deal|not interested|declines?|shakes? (?:his|her|their) heads?)\b`;
 const ROUTED=HOSTILE+String.raw`\b[^.!?]{0,24}\b(?:flee|flees|fled|scatter|scatters|scattered|retreat|retreats|run off|runs off|are (?:gone|defeated|beaten|driven)|is (?:gone|defeated|beaten))\b`;
 const CLEARED=String.raw`\b(?:all clear|no (?:more )?`+HOSTILE+String.raw` (?:remain|are left|left)|(?:road|camp|area|woods|farm|mine) is (?:clear|safe|yours|ours)|last of the `+HOSTILE+String.raw` (?:falls?|flees?|is gone))`;
-const WOUNDED=String.raw`\b(?:cuts?|slices?|stabs?|pierces?|bites?|gash(?:es)?|tears?|rips?|slams?|grazes?|catches|nicks?) (?:hard )?(?:into |through |across )?your (?:arm|leg|side|shoulder|thigh|hand|chest|ribs|back|flesh|skin|cheek|forearm)\b|\byou(?:['’]re| are) (?:wounded|bleeding|hurt)\b`;
+const WOUNDED=String.raw`\b(?:gash|wound|cut|bruise|burn)s? (?:on|in|across|along) your\b|\byour (?:wounds?|injur(?:y|ies))\b|\b(?:cuts?|slices?|stabs?|pierces?|bites?|gash(?:es)?|tears?|rips?|slams?|grazes?|catches|nicks?) (?:hard )?(?:into |through |across )?your (?:arm|leg|side|shoulder|thigh|hand|chest|ribs|back|flesh|skin|cheek|forearm)\b|\byou(?:['’]re| are) (?:wounded|bleeding|hurt)\b`;
 export function contradiction(s,ctx,prose){
- const o=ctx.outcome||{},a=ctx.attempt||{},dice=o.dice,lost=ctx.playerChanges?.healthLost||0;
+ const o=ctx.outcome||{},a=ctx.attempt||{},dice=o.dice,lost=wound(ctx);
  if(!dice)return null;
  const plain=withoutSpeech(prose);
  if(a.verb==='recruit'){
@@ -45,9 +47,11 @@ export function contradiction(s,ctx,prose){
  if(!lost&&asserts(plain,WOUNDED))return 'The hero was NOT hurt in this action.';
  return null;
 }
+// A resolved action should open with the hero acting, not with the aftermath.
+export const opensWithHero=prose=>/\byou(?:r|['’]\w+)?\b/i.test(withoutSpeech(prose).split(/(?<=[.!?])\s+/).slice(0,2).join(' '));
 // Plain facts handed to the narrator so it does not have to infer them.
 export function lockedFacts(s,ctx){
- const o=ctx.outcome||{},dice=o.dice,lost=ctx.playerChanges?.healthLost||0;if(!dice)return undefined;
+ const o=ctx.outcome||{},dice=o.dice,lost=wound(ctx);if(!dice)return undefined;
  const facts=[ctx.attempt?.verb==='recruit'?(dice.success?'The offer was ACCEPTED.':'The offer was REFUSED. Nobody joins.'):dice.success?'The action SUCCEEDED.':'The action FAILED.',o.message];
  if(dice.roll===20)facts.push('It went brilliantly: give the hero a standout moment.');
  if(dice.roll===1)facts.push('It went badly wrong in a memorable way.');
@@ -62,7 +66,7 @@ function repeated(sentence,prior){
  return prior.some(old=>{const b=tokens(old),same=[...a].filter(w=>b.has(w)).length;return same/Math.max(a.size,b.size)>=0.72;});
 }
 export function groundNarration(s,ctx,parts,source){
- const o=ctx.outcome||{},message=o.message,ending=ctx.event==='end',lost=ctx.playerChanges?.healthLost||0;
+ const o=ctx.outcome||{},message=o.message,ending=ctx.event==='end',lost=wound(ctx);
  let story=parts;
  if(source==='ai'){
   const prior=(s.history||[]).slice(-3).flatMap(x=>x.narration||[]).flatMap(p=>p.split(/(?<=[.!?])\s+/));

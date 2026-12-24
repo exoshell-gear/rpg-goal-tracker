@@ -194,7 +194,7 @@ test('playtest regression: a scout gathers intel; a covert rescue is explicitly 
   proposal('talk','wizard','Ask for help')
  ],['The travelers are being held on the East Road.']));
  assert.deepEqual(scene.objectives,[{label:'Rescue the missing travelers',done:false}]);
- const scout=scene.action.options.find(x=>x.label.startsWith('Scout'));
+ const scout=scene.action.options.find(x=>x.label==='Find out how the prisoners are guarded');
  const rescue=scene.action.options.filter(x=>x.label.startsWith('Sneak in and free'));
  assert.equal(rescue.length,1);
  const researched=adaptiveTransition(open(scene.token),{id:scout.id},snap(),max);
@@ -415,4 +415,21 @@ test('danger grows with the hero and never blocks finding a quest while wounded'
  assert.equal(await wound(12)*3,await wound(58));
  const s=await hero();s.player.maxHp=58;s.player.hp=1;assert.equal(opportunities(s).length>0,true);
  const scene=await adaptiveScene(s,{event:'arrival'},undefined,planner(['monsters'],[proposal('travel','woods','Go')]));assert.equal(scene.action.type,'choice');
+});
+
+test('leveling up on a victory never reads as a wound or a negative loss',async()=>{
+ const s=await hero();q(s,['rift']);s.location='rift';s.world.riftPressure=5;s.player.xp=90;
+ const r=executeAdaptive(s,proposal('act','rift','Force',{method:'force'}),max);
+ assert.equal(s.quest.status,'completed');assert(r.context.playerChanges.levelsGained>0);
+ let calls=0;const lines=['You wipe ash away, the gash on your arm stinging.','You plant your boots and drive the rune stones apart until the violet light dies.'];
+ const scene=await adaptiveScene(s,r.context,undefined,async m=>planner([],[],[lines[Math.min(calls++,1)]])(m));
+ const text=scene.narration.join(' ');assert.doesNotMatch(text,/lose|gash/);assert.match(text,/plant your boots/);assert.match(text,/You reach level/);
+});
+
+test('coming home is about what the hero just did, and keeps the healing visible',async()=>{
+ const s=await hero();s.quest={title:'The Rift',status:'completed',goals:[],conditions:[],history:[{outcome:'The tear closes.'}]};s.location='rift';s.player.hp=5;s.pending={type:'end',canReturn:true};
+ const r=adaptiveTransition(s,{id:'return'},snap(),()=>2);let seen;
+ const scene=await adaptiveScene(r.state,r.context,undefined,async m=>{seen=JSON.parse(m[1].content).homecoming;return JSON.stringify({narration:['Mara meets you at the gate. “The sky is dark again, Finn. You did that.”']});});
+ assert.equal(seen.title,'The Rift');assert.equal(seen.status,'completed');
+ const text=scene.narration.join(' ');assert.match(text,/You did that/);assert.match(text,/You recover 2 health/);
 });
