@@ -79,6 +79,9 @@ export function groundNarration(s,ctx,parts,source){
   const prior=(s.history||[]).slice(-3).flatMap(x=>x.narration||[]).flatMap(p=>p.split(/(?<=[.!?])\s+/));
   // Quotations stay whole: a cut quotation is worse than a repeated one.
   story=parts.map(p=>hasSpeech(p)?p:p.split(/(?<=[.!?])\s+/).filter(x=>!repeated(x,prior)).join(' ').trim()).filter(Boolean);
+  // The narrator sometimes copies the engine's report above its own scene.
+  const report=(message||'').split(/(?<=[.!?])\s+/),scene=story.filter(p=>p!==message&&!p.split(/(?<=[.!?])\s+/).every(x=>report.includes(x)));
+  if(scene.length)story=scene;
   // Scenery alone never answers "what happened when I did that?"
   if(!/\b(?:you|your)\b/i.test(withoutSpeech(story.join(' '))))story=[message,...story.filter(p=>ending||!hasSpeech(p))];
  }else story=[message];

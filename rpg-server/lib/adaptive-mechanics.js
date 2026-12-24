@@ -167,6 +167,7 @@ export function compileAction(s,raw){
  if(obj.kind==='occupation'){
   if(stage==='opposition'&&!['force','magic','stealth'].includes(method))fail('The occupying patrols must be driven back first');
   if(stage==='opposition'&&method==='stealth'&&encounterState(s,obj).scouted)fail('You already know their positions');
+  if(stage!=='opposition'&&localThreats(s,obj).length&&!gs.some(g=>g.id===obj.id))fail('Deal with the danger here first');
   if(stage!=='opposition'&&!['guard','scout'].includes(method))fail('No occupying patrols remain here; secure the site and restore access');
  }
  if(obj.kind==='work'&&w.map.nodes.find(n=>n.id===obj.at)?.control==='goblins')fail('The builders cannot work under hostile occupation');
@@ -300,7 +301,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
   if(!Number.isInteger(die)||die<1||die>20)fail('Enter a D20 result between 1 and 20.');
   success=die!==1&&(die===20||die+check.modifier>=check.dc);
   if(a.verb==='act'&&a.damageDie&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
-  if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;if(a.verb==='act'&&['force','ambush','magic'].includes(a.method)&&outcome.encounter?.remaining>0){injury=Math.min(p.hp,Math.max(1,Math.min(3,Math.ceil(outcome.encounter.remaining/3)))*toughness(p));p.hp-=injury;outcome.message+=outcome.encounter.remaining===1?' The last one strikes back.':' The rest strike back.';}}
+  if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;if(a.verb==='act'&&['force','ambush','magic'].includes(a.method)&&outcome.encounter?.remaining>0){injury=Math.min(p.hp,Math.max(1,Math.min(2,Math.ceil(outcome.encounter.remaining/6)))*toughness(p));p.hp-=injury;outcome.message+=outcome.encounter.remaining===1?' The last one strikes back.':' The rest strike back.';}}
   else{
    if(check.risk>0){injury=Math.min(p.hp,Math.min(check.risk,random(Math.max(4,check.risk)))*toughness(p));p.hp-=injury;}
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}

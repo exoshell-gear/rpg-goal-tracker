@@ -453,3 +453,10 @@ test('a huge pack breaks in waves instead of turning into a grind',async()=>{
  let wins=0;while(s.quest.status==='active'&&wins<9){executeAdaptive(s,proposal('act','monsters','Fight',{method:'force'}),sides=>sides===20?19:1);wins++;}
  assert.equal(s.quest.status,'completed');assert(wins>=3&&wins<=6,'wins '+wins);
 });
+
+test('a copied engine report is dropped when the narrator also wrote a scene, and winning hurts less than losing',async()=>{
+ const s=await fight(16),r=executeAdaptive(s,proposal('act','bandits','Fight',{method:'force'}),max),report=r.context.outcome.message;
+ const scene=await adaptiveScene(r.state,r.context,undefined,planner([],keep,[report,'You charge through the smoke, and a spear cuts your arm.']));
+ assert(!scene.narration.includes(report));assert.match(scene.narration[0],/You charge/);
+ assert(r.context.lastRoll.injury<=2);
+});
