@@ -12,7 +12,7 @@
 <section id="setup" class="view hidden setup"><button class="text-btn back" id="backHome">← Back</button><h2>Your character</h2><p class="muted" id="setupAdventure">Briarwatch · Living world</p><div class="mode-switch"><button class="mode active" data-mode="generate">Generate for me</button><button class="mode" data-mode="custom">Create my own</button></div>
 <form id="characterForm">
 <label>Gender</label><div class="pills" id="gender"><button type="button" data-gender="Male" class="pill selected">Male</button><button type="button" data-gender="Female" class="pill">Female</button><button type="button" data-gender="Nonbinary" class="pill">Nonbinary</button></div>
-<div id="customFields" class="hidden"><label for="name">Name</label><input id="name" maxlength="40" placeholder="Name your character"><label for="className">Background</label><select id="className"><option>Warrior</option><option>Ranger</option><option>Artificer</option><option>Mage</option><option>Rogue</option><option>Merchant</option></select><label for="backstory">Backstory (optional)</label><textarea id="backstory" rows="3" maxlength="400" placeholder="Where are you from? What drives you?"></textarea></div>
+<div id="customFields" class="hidden"><label for="name">Name</label><input id="name" maxlength="40" placeholder="Name your character"><label for="className">Background</label><select id="className"><option>Warrior</option><option>Ranger</option><option>Artificer</option><option>Mage</option><option>Rogue</option><option>Merchant</option></select><p class="voice-selection-note" id="classInfo"></p><label for="backstory">Backstory (optional)</label><textarea id="backstory" rows="3" maxlength="400" placeholder="Where are you from? What drives you?"></textarea></div>
 <label>Narrator</label><button type="button" class="voice-select" id="voiceChooser"><span id="setupVoiceName">Hearth</span><span class="voice-select-hint">Listen & change →</span></button><p class="voice-selection-note" id="setupVoiceNote">Preview each voice before you begin.</p>
 <button class="primary large" type="submit" id="beginBtn">Begin adventure <span>→</span></button><p id="setupError" class="error" role="alert"></p>
 </form></section>
@@ -20,5 +20,5 @@
 </main>
 
 <dialog id="panel"><header><h2 id="panelTitle"></h2><button id="closePanel" class="ghost" aria-label="Close">✕</button></header><div id="panelBody"></div></dialog>
-<script type="module" src="./game.js?v=32"></script>
+<script type="module" src="./game.js?v=33"></script>
 </body></html>

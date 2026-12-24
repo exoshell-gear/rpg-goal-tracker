@@ -1,8 +1,6 @@
 // More quests from situations the simulation found. Every line is written by hand. A list means: one of these, chosen per quest.
 import {kill,log,mood,num,orcDays,foodDays,hurtWarriors} from './sim.js';
-const hash=t=>{let h=7;for(const x of t)h=(h*31+x.charCodeAt(0))>>>0;return h;};
-const T=(t,k)=>(w,s,c)=>{const v=typeof t==='function'?t(w,s,c):t;return Array.isArray(v)?v[((c.seed||0)+hash(k))%v.length]:v;};
-const A=(id,label,how,tier,at,go,win,lose,o={})=>({id,label,how,tier,at,go:T(go,id+'g'),win:(w,s,c)=>{o.fx?.(w,s,c);return T(win,id+'w')(w,s,c);},lose:T(lose,id+'l'),...o});
+import {T,A} from './pieces.js';
 const n=x=>num(x).toLowerCase(),wolfHere=w=>w.boy.at==='forge';
 const ago=(x,w,h)=>!!x&&w.tick-x.since<h;
 export const MORE={
@@ -12,7 +10,7 @@ export const MORE={
   before:'walking around at night',after:'resting in peace',
   stages:[[
    A('watch','Hide near the old battlefield and watch','wits',0,'The battlefield','You lie down behind a broken wagon and wait until it is dark.',['Nobody buried the people who died here. One after the other, they stand up and walk around in the moonlight. Now you know where they come from.','The ground moves. A hand comes out, and then a helmet. You count all of them, and you see that they always come back here before morning.'],'You fall asleep. When you wake up, one of the undead is standing over you, and it hits you before you can run.',{next:1}),
-   A('heal','Ask the healers what the undead want','presence',0,'The healing house','You go to the healing house and ask how somebody can be dead and still walk.',['“They want to rest, but nobody has buried them,” says the healer. “So they get up again. They sleep on the old battlefield during the day.”'],'“I look after the living,” says the healer. She is too busy to talk today.',{harm:0,next:1}),
+   A('heal','Ask the healers what the undead want','presence',0,'The healing house','You go to the healing house and ask how somebody can be dead and still walk.',['“They sleep on the old battlefield during the day,” says the healer. “If you bury them deep, they rest. But then new ones come. My patients say that somebody wakes them up. I do not know what I believe.”','“The witch and the wizard both say the same thing,” says the healer. “Somebody is doing this. A necromancer. But nobody has ever seen one.” She looks at the window. “All I know is that they sleep on the old battlefield.”'],'“I look after the living,” says the healer. She is too busy to talk today.',{harm:0,next:1}),
    A('steps','Follow their footprints in the morning','wits',1,'The woods','Last night they walked around the village. You follow the footprints before the rain can wash them away.',['The footprints lead back to the old battlefield. There you find rows of open graves, and something is moving in them.'],'One of them did not go home this morning. It is slow, but you do not see it in time, and it hits you.',{next:1})
   ],[
    A('bury','Bury them again while they sleep','might',0,'The battlefield','During the day they do not move. You take a shovel and start to dig.',['It takes the whole day. You bury the orcs next to the warriors, because nobody is left to argue about it. That night, the field is quiet.'],'You are too slow. The sun goes down, and the ones you have not buried yet stand up. One of them hits you.',{fx:w=>{w.graves=0;}}),
@@ -134,7 +132,7 @@ export const MORE={
   open:T(w=>[`“Last month I could count their fires,” she says. “Now I have stopped. There must be ${Math.round(w.orcs.n/5)*5} of them, and more come every day. We cannot fight that many. Think of something. I will pay you 55 gold.”`],'o'),
   before:'a camp too big to fight',after:'a smaller camp, and an angry one',
   stages:[[
-   A('ask','Find out why more orcs keep coming','presence',1,'The woods','You wait at the edge of the woods until an old orc sits down alone. You sit down too, not too close.',['He could kill you. He is too tired. “Home is gone,” he says. “It came at night. It ate the big ones first.” You ask him what came. He gets up and walks away faster than an old orc should. But now you know that they are afraid.'],'The old orc is stronger than he looks. He hits you before you can say a word.',{next:1}),
+   A('ask','Find out why more orcs keep coming','presence',1,'The woods','You wait at the edge of the woods until an old orc sits down alone. You sit down too, not too close.',['He could kill you, but he is too tired. “The king sends us,” he says. “We take food, or we do not eat. He never asks how many come back.” Then he gets up and walks away. Now you know that not all of them want to be here.'],'The old orc is stronger than he looks. He hits you before you can say a word.',{next:1}),
    A('spy','Count their tents and look for the leaders','wits',0,'The orc camp','You lie on a hill for a whole night and count.',['It is not one camp. It is two groups of orcs, right next to each other, and they do not like each other at all. Now you know how to get rid of some of them.'],'An orc finds you while you are counting. He hits you from behind.',{next:1})
   ],[
    A('fake','Make the orcs fight each other','wits',1,'The orc camp','There are two groups of orcs in the camp, and they do not like each other. At night you steal food from one group and hide it in the tents of the other group.',['In the morning they find it, and the two groups fight each other all day. A lot of the tents are empty after that.'],'They catch you with the food in your hands. An orc hits you.',{fx:w=>kill(w,12)}),
@@ -184,6 +182,14 @@ export const MORE={
 };
 // Small things that happen between quests. Only shown when they are true.
 export const MOMENTS=[
+ [w=>w.undead>=2,'“It is a necromancer,” an old man says to his friend. “Somebody has to wake them up.” His friend shakes his head. “My cousin says that too,” he says. “My cousin also says that the moon is a cheese.”'],
+ [w=>w.undead>=3,'Somebody has drawn a face on a wall, with a big black hood. Under it are the words: “Have you seen this man?” Nobody has. Nobody knows who drew it, either.'],
+ [w=>w.undead>=2&&w.wizard.home,'The wizard is standing on the road at night and looking at the woods. “Good evening,” he says to nobody. He waits. Nobody answers. He looks almost disappointed.'],
+ [w=>w.news?.bad&&w.tick-w.news.since<72,'People are standing around a messenger, and nobody is talking. A town has fallen to the orc king. Somebody asks which one. Then somebody sits down on the ground.'],
+ [w=>w.news&&!w.news.bad&&w.tick-w.news.since<72,'Bells are ringing. A town somewhere in Veronium has beaten the orc king’s army. People who do not even like each other are hugging in the street.'],
+ [w=>w.war<30,'A man has put a map of Veronium on the wall of the village hall, and he paints a town red when the orcs have taken it. He has bought a second pot of red paint.'],
+ [w=>w.war>70,'“They are losing!” a child shouts, and runs through the street with a wooden sword. For once, it might be true. The orc king has had a bad month.'],
+ [w=>w.wizard.home&&w.witch.at==='home','The witch and the wizard come around the same corner. They stop. “Hello,” she says. “Yes,” he says. Then both of them turn around and go back the way they came.'],
  [w=>w.undead>=2&&w.undead<5,'At night, somebody walks along the wall. The guard says good evening. Then he sees that it is somebody he buried last week.'],
  [w=>(w.griffins?.n||0)>=6,'A griffin flies over the village with something big in its claws. It is a cow, and she looks very surprised.'],
  [w=>w.dragon.full>=85,'Nobody can use the mountain road today. The dragon is lying across it, asleep, and nobody wants to be the one who wakes her up.'],

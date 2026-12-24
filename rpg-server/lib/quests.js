@@ -3,13 +3,14 @@
 import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
 import {WITCH} from './witch.js';
 import {MORE} from './more.js';
+import {LORE} from './lore.js';
 import {learn} from './know.js';
 import {BOY} from './boy.js';
 const PEOPLE={
  neighbor:['A woman with a sick baby on her arm stops you.','The woman with the baby stops you again.'],
  mara:['A woman named Mara comes to see you. She is in charge of this village.','Mara comes to see you.'],
  smith:['An old man stops you on the road. He is the village blacksmith.','The blacksmith stops you.'],
- witch:['A young woman with a basket of herbs walks up to you. She is the village witch, and she makes its healing potions.','The witch walks up to you with a friendly smile.'],
+ witch:['A young woman with a basket of herbs walks up to you. She is a witch. She lives in the enchanted forest next to the village, and she makes healing potions.','The witch walks up to you with a friendly smile.'],
  shop:['A man waves you over from his doorway. He runs the only shop in the village.','The shopkeeper waves you over.'],
  wizard:['A man in a burned robe walks up to you. He is a wizard. He is more than 300 years old, which is still young for a wizard.','The wizard walks up to you. He looks busy, as always.'],
  healer:['A tired woman in a white apron finds you. She is a healer, and she runs the healing house.','The healer from the healing house finds you.'],
@@ -174,14 +175,14 @@ export const QUESTS={
   before:'nobody knew their plans',after:'the village is ready',
   stages:[[
    {id:'watch',label:'Watch their camp from a tall tree',how:'wits',tier:0,at:'The orc camp',go:'You climb a tall tree near the orc camp and make yourself comfortable.',win:w=>`You count about ${w.orcs.n} orcs. ${orcDays(w)<1?'They have nothing left to eat.':orcDays(w)<3?'They have food for a day or two, and they keep looking toward the farms.':'They have enough to eat for now, so they are calm.'}`,lose:'The branch breaks. You land in the middle of their laundry, and you have to fight your way out.'},
-   {id:'prison',label:'Catch one of them and make him talk',how:'might',tier:1,at:'The woods',go:'You wait behind a tree until an orc walks by alone. Then you jump on his back.',win:w=>'“Hungry,” he says, over and over. “Home gone. Hungry.” Then he bites through the rope and runs. You wonder what happened to their home.',lose:'He is much stronger than he looked from behind. He throws you into a tree.'},
+   {id:'prison',label:'Catch one of them and make him talk',how:'might',tier:1,at:'The woods',go:'You wait behind a tree until an orc walks by alone. Then you jump on his back.',win:w=>'“King says take food,” he says. “No food, king angry.” Then he bites through the rope and runs. So there really is an orc king somewhere.',lose:'He is much stronger than he looked from behind. He throws you into a tree.'},
    {id:'follow',label:'Follow a group of them through the woods',how:'wits',tier:1,at:'The woods',go:'Five orcs leave their camp with empty bags. You follow them from tree to tree.',win:w=>{kill(w,1);return 'They walk all the way to the farms and count the cows. You throw stones from three sides until they think they are surrounded, and they run.';},lose:'The last one in the line stops to tie his shoe. He turns around, sees you, and hits you.'}
   ]],
   done:w=>{w.worry='farms';mood(w,2);log(w,'info','A stranger watched the orcs and told Mara what they were doing.');},
   end:'You go back to the village and tell Mara what you saw. She listens carefully and moves some of her warriors before you have even finished. “You have good eyes,” she says.',
   over:'Things changed while you were getting ready. There is something more important to do now.'}
 };
-Object.assign(QUESTS,MORE);
+Object.assign(QUESTS,MORE,LORE);
 // One short plea each, for when two people need you at the same time.
 const ASK={boy:['Look for the blacksmith’s boy','“My boy is gone,” says the old blacksmith.'],witch:['Look for the witch','“The witch has not come home,” says one of them.'],dragon:['Bring food to the dragon','“If nobody feeds the dragon today, she comes down here,” says Mara.'],missing:['Find out what happened to the warriors','“Three of my warriors never came back,” says Mara.'],siege:['Help to stop the attack','“The orcs are starving, and they are coming tonight,” says Mara.'],mine:['Clear the orcs out of the mine','“There are orcs in our mine,” says one of the miners.'],cattle:['Get the stolen cattle back','“They took our cows last night!” says a farmer.'],wounded:['Help in the healing house','“I have more wounded people than beds,” says the healer.']};
 for(const [k,v] of Object.entries(ASK))QUESTS[k].ask=v;

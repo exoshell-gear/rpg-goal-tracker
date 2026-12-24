@@ -1,18 +1,19 @@
 // What a player has been told so far. Nobody and nothing is mentioned before it has been introduced.
 export const FACTS={
- undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again, because nobody buried them.'],
+ undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again. Some say that a necromancer wakes them up, a magician who works with the dead. But nobody has ever seen one.'],
  griffin:[/\bgriffins?\b/i,'Griffins live on the cliffs. They are half lion and half eagle, and they are big enough to carry a cow.'],
  mara:[/\bMara\b/,'Mara is the woman in charge of this village.'],
  smith:[/\bblacksmith|\bsmithy\b|\bforge\b/i,'The village has an old blacksmith who makes its weapons.'],
  boy:[/(?<!little |Little )\bboy\b(?! with a wooden)/i,'The blacksmith has a helper, a young boy.'],
+ king:[/\borc king\b/i,'All of Veronium is at war with the orc king. Nobody here has ever seen him, but he keeps sending more orcs.'],
  wolf:[/(?<!like a |right )\bwolf\b/i,'The blacksmith’s boy has a magical wolf that is as tall as a cow, and the two of them go everywhere together.'],
- witch:[/\bwitch\b/i,'The village has a witch, a young woman who makes healing potions.'],
+ witch:[/\bwitch\b/i,'A witch lives in the enchanted forest, right next to the village. She makes healing potions, and nothing evil can get into her forest.'],
  wizard:[/\bwizard\b/i,'A wizard lives in this village. He is over 300 years old, which is still young for a wizard.'],
  elves:[/\bel(?:f|ves)\b/i,'High elves live in the woods. They eat glowing mushrooms all day, and everyone thinks they are crazy.'],
  dragon:[/\bdragon\b/i,'A white dragon lives on the mountain. She leaves the village alone as long as it feeds her.'],
  shop:[/\bshopkeeper\b/i,'There is only one shop here, and everybody knows the shopkeeper.'],
  healer:[/\bhealers?\b|\bhealing house\b/i,'The village has a healing house for people who are hurt.'],
- orcs:[/\borcs?\b/i,'Orcs camp near the village. They steal food, and they eat people.']
+ orcs:[/\borcs?\b/i,'Orcs camp near the village. An orc king sends them. They steal food, and they eat people.']
 };
 const BOTH='The blacksmith has a helper, a young boy. The boy has a magical wolf that is as tall as a cow, and they go everywhere together.';
 export const learn=(s,text)=>{s.known??=[];for(const [k,[re]] of Object.entries(FACTS))if(!s.known.includes(k)&&re.test(text))s.known.push(k);};
