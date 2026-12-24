@@ -4,6 +4,7 @@ import {geography,damageDieFor,checkFor} from './adventure-rules.mjs';
 import {worldObjects,goalMet,goalsMet,targetById,readAmount,resourceName} from './world-ontology.js';
 import {partyOptions,recruit} from './party.js';
 import {townServices,townAction} from './town.js';
+import {plural} from './narration-guard.js';
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
 const count=(w,k)=>Number(w[k]||0);
 const add=(w,k,v)=>w[k]=Math.max(0,count(w,k)+v);
@@ -76,8 +77,8 @@ function cleanLabel(v){if(typeof v!=='string'||v.trim().length<2||v.length>100)r
 const nameAt=(s,id)=>s.world.map.nodes.find(x=>x.id===id)?.name||id;
 // A label is an action contract, not another AI-generated world fact.
 export function actionLabel(o,method){
- const n=o.name.toLowerCase(), people=o.id==='apprentice'?'the apprentice':o.id==='couriers'?'the captured couriers':'the missing travelers';
- if(o.kind==='hostile')return ({force:'Attack the '+n,ambush:'Ambush the '+n,distract:'Lure the '+n+' away',trap:'Snare the '+n+' with your rope',intimidate:'Demand the raiders withdraw',magic:'Drive off the '+n+' with magic'})[method];
+ const single=o.kind==='hostile'&&o.amount===1,n=single?'last '+plural(o.name.toLowerCase(),1):o.name.toLowerCase(), people=o.id==='apprentice'?'the apprentice':o.id==='couriers'?'the captured couriers':'the missing travelers';
+ if(o.kind==='hostile')return ({force:'Attack the '+n,ambush:'Ambush the '+n,distract:'Lure the '+n+' away',trap:'Snare the '+n+' with your rope',intimidate:single?'Let the last raider walk away':'Demand the raiders leave',magic:'Drive off the '+n+' with magic'})[method];
  if(o.kind==='captives')return ({stealth:'Sneak in and free '+people,distract:'Distract the captors and free '+people,force:'Fight your way to '+people,ransom:'Ransom '+people})[method];
  if(o.kind==='magic')return ({study:'Study the rift and try to seal it',magic:'Seal the rift with magic',force:'Force the rift shut'})[method];
  if(o.kind==='work')return method==='scout'?'Scout a safe route for the repair crew':'Guard the repair crew';
@@ -96,7 +97,7 @@ export function compileAction(s,raw){
  if(!label)fail('Missing short choice label');
  const a={verb,target,label,...(verb==='act'?{method}:{}),...(verb==='recruit'?{term,...(term==='favor'?{favor}:{})}:{}),...(verb==='dragon'?{capability}:{})};
  const obj=targetById(s,target),gs=activeGoals(s),local=obj?.at===s.location,w=s.world,p=s.player,q=s.quest;
- if(verb==='decline')return {...a,label:s.location==='village'?'Decline and see other adventures':'Withdraw from this adventure',roll:false};
+ if(verb==='decline')return {...a,label:s.location==='village'?'Decline and see other adventures':'Give up this quest',roll:false};
  if(verb==='return'){if(q?.status==='active')fail('Quest still active');return {...a,label:s.location==='village'?'Find another adventure':'Return to Briarwatch',roll:false};}
  if(p.hp<=0)fail('Player unconscious');
  if(!q||q.status!=='active')fail('No active quest');
@@ -235,8 +236,8 @@ function successful(s,a,random){
  if(o.kind==='hostile'){
   const power=a.damageDie?random(a.damageDie):null;
   const hit=removeHostile(w,o,method==='intimidate'?Math.max(1,Math.ceil(o.amount/3)):method==='trap'?Math.min(2,o.amount):method==='distract'?Math.max(1,Math.ceil(o.amount/2)):Math.max(1,1+Math.ceil((power||3)/3)+(p.party?.length||0)),method);
-  const action=method==='distract'?'Your diversion draws '+hit+' '+o.name+' away from the area.':method==='trap'?'Your rope snare catches '+hit+' '+o.name+' and takes them out of the fight.':method==='intimidate'?'The threat is enough: '+hit+' raiders abandon the fight and leave alive.':method==='ambush'?'Your ambush drives back '+hit+' '+o.name+'.':method==='magic'?'Your spell drives back '+hit+' '+o.name+'.':'You strike and drive back '+hit+' '+o.name+'.';
-  return {message:action+' '+(o.amount-hit===1?'One remains.':o.amount-hit?'Others remain.':'The immediate group is gone.'),encounter:{before:o.amount,removed:hit,remaining:o.amount-hit},damageDice:power?{die:a.damageDie,roll:power}:null};
+  const them=hit+' '+plural(o.name,hit);const action=method==='distract'?'Your diversion draws '+them+' away from the area.':method==='trap'?'Your rope snare catches '+them+' and takes '+(hit===1?'it':'them')+' out of the fight.':method==='intimidate'?'The threat is enough: '+(hit===1?'one raider abandons the fight and leaves alive.':hit+' raiders abandon the fight and leave alive.'):method==='ambush'?'Your ambush drives back '+them+'.':method==='magic'?'Your spell drives back '+them+'.':'You strike and drive back '+them+'.';
+  return {message:action+' '+(o.amount-hit===1?'One remains.':o.amount-hit?'Others remain.':'The immediate group is gone.'),encounter:{name:o.name,before:o.amount,removed:hit,remaining:o.amount-hit},damageDice:power?{die:a.damageDie,roll:power}:null};
  }
  if(o.kind==='captives'){
   if(method==='ransom'){p.gold-=4;add(w,'raiderLoot',4);}
@@ -252,7 +253,7 @@ function successful(s,a,random){
    if(method==='stealth'){e.scouted=true;return {message:'You slip past the patrols and identify their positions. Their control of the area remains, but you have an opening for an attack.'};}
    delete e.secured;const target=hostiles[0],power=random(a.damageDie||6),hit=removeHostile(w,target,Math.max(1,1+Math.ceil(power/3)+(p.party?.length||0)),method);
    const remaining=target.amount-hit;
-   return {message:(method==='magic'?'Your spell drives back ':'You break through the patrol and drive back ')+hit+' goblin fighters. '+(remaining?'The remaining '+remaining+' fighters still hold the area.':'The local fighters have been driven off. The entrances still need to be secured.'),encounter:{before:target.amount,removed:hit,remaining},damageDice:{die:a.damageDie||6,roll:power}};
+   return {message:(method==='magic'?'Your spell drives back ':'You break through the patrol and drive back ')+hit+' goblin fighters. '+(remaining?'The remaining '+remaining+' fighters still hold the area.':'The local fighters have been driven off. The entrances still need to be secured.'),encounter:{name:'goblin fighters',before:target.amount,removed:hit,remaining},damageDice:{die:a.damageDie||6,roll:power}};
   }
   if(stage==='secure'){e.secured=true;e.scouted=method==='scout';return {message:method==='scout'?'You check the approaches and confirm that no occupying patrols remain. The villagers are still waiting for a safe way back.':'You secure the entrances. The villagers are still waiting to return through them.'};}
   w[o.field]=o.goal.value;return {message:'You hold the cleared route while the villagers return to '+nameAt(s,o.at)+'. The area is back in their hands. Hostile patrols elsewhere remain.'};
@@ -283,6 +284,9 @@ export function adaptiveCheck(s,a){
  const c=checkFor(s.player,a);
  return {skill:c.skill,modifier:c.modifier,dc:c.dc,target:c.target,risk:c.risk};
 }
+// Wounds stay meaningful as heroes grow: a level 1 hero (about 12 health) takes
+// the base injury, a level 24 hero (58 health) three times as much.
+const toughness=p=>Math.max(1,Math.round((p.maxHp||12)/18));
 export function executeAdaptive(s,raw,random=rollDefault){
  const a=compileAction(s,raw),w=s.world,p=s.player,before=structuredClone(w),start={hp:p.hp,gold:p.gold,xp:p.xp,level:p.level},from=s.location;
  let outcome={message:''},success=true,die=null,check=null,injury=0,damage=null;
@@ -292,22 +296,24 @@ export function executeAdaptive(s,raw,random=rollDefault){
   if(!Number.isInteger(die)||die<1||die>20)fail('Enter a D20 result between 1 and 20.');
   success=die!==1&&(die===20||die+check.modifier>=check.dc);
   if(a.verb==='act'&&a.damageDie&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
-  if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;if(a.verb==='act'&&['force','ambush','magic'].includes(a.method)&&outcome.encounter?.remaining>0){injury=Math.min(p.hp,Math.max(1,Math.min(3,Math.ceil(outcome.encounter.remaining/3))));p.hp-=injury;outcome.message+=' The remaining enemies counterattack.';}}
+  if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;if(a.verb==='act'&&['force','ambush','magic'].includes(a.method)&&outcome.encounter?.remaining>0){injury=Math.min(p.hp,Math.max(1,Math.min(3,Math.ceil(outcome.encounter.remaining/3)))*toughness(p));p.hp-=injury;outcome.message+=outcome.encounter.remaining===1?' The last one strikes back.':' The rest strike back.';}}
   else{
-   if(check.risk>0){injury=Math.min(p.hp,check.risk,random(Math.max(4,check.risk)));p.hp-=injury;}
+   if(check.risk>0){injury=Math.min(p.hp,Math.min(check.risk,random(Math.max(4,check.risk)))*toughness(p));p.hp-=injury;}
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
    s.failed={target:a.target,method:a.method};
    const obj=targetById(s,a.target),stage=obj&&phase(s,obj);
    const protectionFailure=obj?.kind==='resource'&&stage==='protect'&&['guard','scout'].includes(a.method)?(a.method==='guard'?'The monsters interrupt the gathering. The party has to stop and shelter; no supplies have reached Briarwatch.':'The route back is not safe. The gathering party has to wait; the supplies have not reached Briarwatch.'):obj?.kind==='work'&&stage==='protect'?'The repair crew cannot continue under the danger. They stop work and wait for cover.':obj?.kind==='convoy'&&stage==='escort'?'The couriers are forced to halt before reaching the dragon. The food remains undelivered.':null;
-   const failure=protectionFailure||({force:'Your attack is beaten back.',ambush:'Your ambush is spotted before you can take advantage.',distract:'The diversion fails to draw the opposition away.',trap:'The rope fails to hold; the enemies break free.',intimidate:'The raiders refuse to back down.',stealth:'Your cover is blown before you can finish.',study:'The unstable magic resists your attempt.',magic:'Your spell fails to take hold.',ransom:'The captors reject your offer.',guard:'You cannot secure the area.',scout:'You cannot find a safe route.',escort:'You cannot get the convoy through.'})[a.method]||'Your approach fails.';
+   const failure=protectionFailure||({force:'Your attack is beaten back.',ambush:'Your ambush is spotted before you can strike.',distract:'They see through your diversion.',trap:'The rope fails to hold; they break free.',intimidate:'The raiders refuse to back down.',stealth:'Your cover is blown before you can finish.',study:'The unstable magic resists your attempt.',magic:'Your spell fails to take hold.',ransom:'The captors reject your offer.',guard:'You cannot secure the area.',scout:'You cannot find a safe route.',escort:'You cannot get the convoy through.'})[a.method]||'Your approach fails.';
    outcome={message:(a.verb==='recruit'?a.name+(['elves','guards'].includes(a.target)?' refuse':' refuses')+' these terms.':a.verb==='dragon'?'The dragon refuses your request.':failure)};
   }
   if(a.verb==='act'&&['hostile','captives','occupation'].includes(targetById({world:before},a.target)?.kind)){s.alerted??=[];if(!s.alerted.includes(a.target))s.alerted.push(a.target);}
   if(success)s.failed=null;
   if(die===20)outcome.message='Your timing is exceptional. '+outcome.message;
   if(die===1)outcome.message='Nothing goes as planned. '+outcome.message;
+  // Every wound has a visible cause, even when the narrator is unavailable.
+  if(injury&&!success)outcome.message+=a.verb==='dragon'?' A sweep of her tail throws you back.':targetById({world:before},a.target)?.kind==='magic'?' The magic lashes out at you.':' You take a blow before you can pull back.';
   if(injury)outcome.message+=' You lose '+injury+' health.';
- }else if(a.verb==='travel'){for(const o of worldObjects(w).filter(o=>o.at===from&&staged(o))){if(s.encounters?.[o.id])delete s.encounters[o.id].secured;}s.location=a.target;s.contact=null;outcome.message='You travel from '+nameAt(s,from)+' to '+nameAt(s,a.target)+'.';}
+ }else if(a.verb==='travel'){for(const o of worldObjects(w).filter(o=>o.at===from&&staged(o))){if(s.encounters?.[o.id])delete s.encounters[o.id].secured;}s.location=a.target;s.contact=null;const crew=activeGoals(s).find(g=>g.at===a.target&&!g.actor&&['work','resource'].includes(g.kind)),who=crew&&(crew.kind==='work'?'The repair crew':crew.worker==='witch'?'The witch':crew.worker==='wizard'?'Auren':'The gatherers');outcome.message='You travel from '+nameAt(s,from)+' to '+nameAt(s,a.target)+'.'+(who?' '+who+(['The witch','Auren','The repair crew'].includes(who)?' follows':' follow')+' at a safe distance.':'');}
  else if(a.verb==='talk'){s.contact=a.target;outcome.message='You approach '+targetById(s,a.target).name+'.';}
  else if(a.verb==='investigate'){s.intel??=[];s.intel.push(a.target);const o=targetById(s,a.target),threats=localThreats(s,o);
  outcome.message=threats.length?'You watch the area and count '+threats.map(t=>t.amount+' '+t.name).join(' and ')+'. Your next attempt will benefit from knowing their positions.':'You check the approaches to '+o.name.toLowerCase()+' and identify a less exposed route.';}
@@ -342,7 +348,7 @@ export function questRoute(state,goals){
  const proposal=(verb,target,extra={})=>({verb,target,label:'Check approach',...extra});
  const maximum=sides=>sides;
  for(const order of orders(goals)){
-  const s=structuredClone(state);
+  const s=structuredClone(state);s.player.hp=s.player.maxHp;
   s.quest={status:'active',goals,conditions:goals.map(g=>({field:g.field,...g.goal})),history:[]};
   const steps=[];
   for(const g of order){

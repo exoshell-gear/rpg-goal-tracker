@@ -57,9 +57,12 @@ test('dragon hunt is a dynamically proposed alternative to fighting; scale deliv
  const r=executeAdaptive(s,proposal('dragon','dragon','Ask her to hunt',{capability:'hunt'}),max);
  assert.equal(s.world.forestMonsters,0);assert.equal(s.quest.status,'completed');assert.equal(s.player.gold,8);assert.equal(s.world.wizardReagents,0);assert(r.context.playerChanges.xpEarned>0);
 });
-test('model failure does not create a scripted substitute assignment',async()=>{
+test('model failure still offers a real, playable world problem instead of a dead end',async()=>{
  const s=await hero(),scene=await adaptiveScene(s,{event:'arrival'},undefined,async()=>'{invalid');
- assert.equal(scene.narrationSource,'rules');assert.equal(open(scene.token).quest,null);assert.equal(open(scene.token).pending.type,'retry');
+ const state=open(scene.token);
+ assert.equal(scene.narrationSource,'rules');assert.equal(state.quest.status,'active');assert.equal(state.pending.type,'choice');
+ assert(worldObjects(state.world).some(o=>o.id===state.quest.goals[0].id));
+ const lines=scene.narration.join(' ');assert.match(lines,/Your goal:/);assert.equal(new Set(scene.narration).size,scene.narration.length);
 });
 test('server rolls resolve once and stale world changes never grant an unearned reward',async()=>{
  const s=await hero();q(s,['monsters']);s.location='woods';s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','monsters','Fight',{method:'force'})}]};
@@ -366,7 +369,50 @@ test('after repeated protection failures the hero always gets the safer escort a
  const scene=await adaptiveScene(s,r.context,undefined,planner([],[
   proposal('act','monsters','Attack',{method:'force'}),proposal('act','monsters','Lure',{method:'distract'}),proposal('act','mushrooms','Gather',{method:'stealth'})
  ],['The witch waits beside the mushrooms.']));
- assert(scene.action.options.some(o=>o.label==='Guide the gathering party back with glowing mushrooms'));
+ assert(scene.action.options.some(o=>o.label==='Protect the gatherers as they collect and return with glowing mushrooms'));
  assert.match(scene.narration.join(' '),/has to stop and shelter/);
  assert.equal(s.quest.status,'active');
+});
+
+const fight=async(amount=5)=>{const s=await hero();q(s,['bandits']);s.location='road';s.world.roadRaiders=amount;return s;};
+const keep=[proposal('act','bandits','Fight',{method:'force'})];
+test('a vivid, truthful action scene is published instead of the stock line',async()=>{
+ const s=await fight(16),r=executeAdaptive(s,proposal('act','bandits','Fight',{method:'force'}),max),left=r.context.outcome.encounter.remaining;
+ const line='You vault the overturned cart and bring your sword down hard. Raiders tumble aside as you press through the smoke.';
+ const scene=await adaptiveScene(r.state,r.context,undefined,planner([],keep,[line]));
+ const text=scene.narration.join(' ');
+ assert.equal(scene.narrationSource,'ai');assert(text.includes(line));assert.doesNotMatch(text,/You strike and drive back/);
+ assert(left>1);assert.match(text,/raiders remain/);assert.match(text,/You lose \d+ health/);
+});
+test('narration that contradicts the result is rejected and the player still learns the truth',async()=>{
+ for(const bad of ['You charge and the raiders scatter into the hills. The road is clear.','You swing wide and the last raider turns pale.','You press on and nine raiders remain.']){
+  const s=await fight(16),r=executeAdaptive(s,proposal('act','bandits','Fight',{method:'force'}),max);
+  const scene=await adaptiveScene(r.state,r.context,undefined,planner([],keep,[bad]));
+  assert.equal(scene.narrationSource,'rules',bad);assert.match(scene.narration.join(' '),/You strike and drive back/);
+ }
+ const s=await fight(16),r=executeAdaptive(s,proposal('act','bandits','Fight',{method:'force'}),()=>1);
+ const scene=await adaptiveScene(r.state,r.context,undefined,planner([],keep,['You drive back the raiders with ease.']));
+ assert.equal(scene.narrationSource,'rules');assert.match(scene.narration.join(' '),/beaten back/);
+});
+test('a truthful refusal is allowed to use words such as join and agree',async()=>{
+ const s=await hero();q(s,['travelers']);s.contact='guards';
+ s.pending={type:'choice',contract:3,options:[{id:'a',proposal:proposal('recruit','guards','Share',{term:'share'})}]};
+ const r=adaptiveTransition(s,{id:'a'},snap(),()=>1);
+ const line='Kael listens to your offer, then spits. “We will not join you for that.”';
+ const scene=await adaptiveScene(r.state,r.context,undefined,planner([],[proposal('travel','road','Go')],[line]));
+ assert.equal(scene.narrationSource,'ai');assert(scene.narration.join(' ').includes(line));
+});
+test('the last raiders can be spared, and labels match how many are left',async()=>{
+ const s=await fight(1);s.alerted=['bandits'];
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],keep,['The last raider grips a knife.']));
+ const labels=scene.action.options.map(o=>o.label);
+ assert(labels.includes('Let the last raider walk away'));assert(labels.includes('Attack the last raider'));
+ const r=executeAdaptive(s,proposal('act','bandits','Spare',{method:'intimidate'}),max);
+ assert.match(r.context.outcome.message,/one raider abandons the fight and leaves alive/);assert.equal(s.quest.status,'completed');
+});
+test('danger grows with the hero and never blocks finding a quest while wounded',async()=>{
+ const wound=async maxHp=>{const s=await fight(16);s.player.maxHp=maxHp;s.player.hp=maxHp;return executeAdaptive(s,proposal('act','bandits','Fight',{method:'force'}),max).context.playerChanges.healthLost;};
+ assert.equal(await wound(12)*3,await wound(58));
+ const s=await hero();s.player.maxHp=58;s.player.hp=1;assert.equal(opportunities(s).length>0,true);
+ const scene=await adaptiveScene(s,{event:'arrival'},undefined,planner(['monsters'],[proposal('travel','woods','Go')]));assert.equal(scene.action.type,'choice');
 });
