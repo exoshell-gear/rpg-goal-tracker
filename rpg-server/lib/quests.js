@@ -106,7 +106,7 @@ export const QUESTS={
    {id:'quiet',label:'Lead the cows away while the orcs eat',how:'wits',tier:0,at:'The woods',go:'The orcs are busy fighting over the food. You take the first cow by the rope and walk.',win:'The other cows follow the first one. When the orcs look up, there is nothing left but grass.',lose:'The last cow has a bell around its neck, and it rings. The orcs hear it, and one of them hits you.'}
   ]],
   done:w=>{const c=w.stolen?.cows||2;w.cattle+=c;w.food+=Math.round((w.stolen?.food||20)*.6);w.orcs.food=Math.max(0,w.orcs.food-c*20);w.stolen=null;log(w,'good','A stranger brought the stolen cattle back to the farms.');},
-  end:'The farmer counts the cows twice, because he cannot believe it. His daughter has already given one of them your name.',
+  end:'You bring the cows back to the farm. The farmer counts the cows twice, because he cannot believe it. His daughter has already given one of them your name.',
   over:'It is too late. The orcs have already eaten what they stole.'},
  herbs:{who:'witch',title:'No herbs, no potions',goal:'Help the witch bring home enough herbs',gold:25,xp:70,
   when:w=>w.witch.at==='home'&&!w.witch.afraid&&(w.witch.near<5||w.witch.herbs<3)&&w.tick%24<20,weight:w=>w.shop.potion<3?6:4,
@@ -121,7 +121,7 @@ export const QUESTS={
    {id:'watch',label:'Stand guard while she picks',how:'might',tier:1,at:'The woods',go:'She picks, and you stand with your back to her and watch the trees.',win:w=>{kill(w,2);return 'Two orcs try their luck. It is the last thing they do. She never stops picking.';},lose:'You stop them, but one of them gets his knife into your shoulder. She drops the basket to help you, and half of the herbs are gone.'}
   ]],
   done:w=>{w.witch.herbs+=9;w.healers.herbs+=3;w.shop.potion=Math.min(8,w.shop.potion+2);log(w,'good','The witch came home with a full basket of herbs.');},
-  heal:4,end:'That evening the whole street smells of herbs. She puts a clean bandage on your hand and tells you that you were wonderful. You wonder if she says that to everyone.',
+  heal:4,end:'You walk back to the village together. The witch puts a clean bandage on your hand and tells you that you were wonderful. You wonder if she says that to everyone.',
   over:'The witch went without you and found enough herbs on her own.'},
  wounded:{who:'healer',title:'Too many beds',goal:'Help the healers save the wounded warriors',gold:30,xp:75,
   when:w=>w.wounded>=5||w.wounded>=2&&w.healers.herbs<=0,weight:w=>w.healers.herbs<=0?7:5,
@@ -148,7 +148,7 @@ export const QUESTS={
    {id:'fight',label:'Drive off the orcs who came to scavenge',how:'might',tier:1,at:'The battlefield',go:'A few orcs are looking for iron too. You walk toward them with your weapon raised.',win:w=>{kill(w,2);return 'Two of them stay and fight. The rest decide that it is not worth it. The whole field is yours.';},lose:'It turns out that they really need that iron. You leave with a deep cut and nothing else.'}
   ]],
   done:w=>{const g=Math.min(8,w.field.scrap+3);w.field.scrap=Math.max(0,w.field.scrap-5);w.smith.iron+=g;w.boy.quiet=0;w.boy.bold=Math.max(0,w.boy.bold-1);log(w,'good','A stranger brought iron from the battlefield for the blacksmith.');},
-  end:'The blacksmith looks at the iron, then at the boy, then at you. He knows exactly where it came from. “Do not do that again,” he says. But he gives the wolf the biggest bone you have ever seen.',
+  end:'You bring the iron to the blacksmith. He looks at the iron, then at the boy, then at you. He knows exactly where it came from. “Do not do that again,” he says. But he gives the wolf the biggest bone you have ever seen.',
   over:'The battlefield is empty now. Orcs and the rain took what was left.'},
  wizard:{who:'wizard',title:'An odd job for the wizard',goal:w=>'Bring the wizard '+(w.wizard.need||'what he needs'),gold:55,xp:70,
   when:w=>w.wizard.home&&!!w.wizard.need,weight:()=>2.5,
@@ -165,7 +165,7 @@ export const QUESTS={
    {id:'burn',label:'Ask the warriors to show you the place',ok:w=>w.wizard.need==='ash from a battlefield',how:'presence',tier:0,at:'The battlefield',go:'You ask one of the warriors to take you to the place where they fought.',win:'He shows you where his friend fell. You ask before you take the ash. “He would laugh about it,” the warrior says.',lose:'He looks at you for a while. “No,” he says, and walks away.',harm:0}
   ]],
   done:w=>{w.wizard.need=null;if(w.shop.great<2)w.shop.great++;log(w,'info','A stranger did an odd job for the wizard.');},
-  end:'“Good,” he says, already reading something else. Then he looks up again. “You did that faster than the last one. He is a frog now.” You hope that he is joking.',
+  end:'You bring everything to the wizard. He looks into your bag and nods. “You are faster than the last person I sent,” he says. “I turned him into a frog.” You hope that he is joking.',
   over:'The wizard does not need it anymore. He has already moved on to something else.'},
  patrol:{who:'mara',title:'Eyes on the woods',goal:'Find out what the orcs are doing',gold:20,xp:50,
   when:w=>w.orcs.n>=8,weight:()=>1,
@@ -177,7 +177,7 @@ export const QUESTS={
    {id:'follow',label:'Follow a group of them through the woods',how:'wits',tier:1,at:'The woods',go:'Five orcs leave their camp with empty bags. You follow them from tree to tree.',win:w=>{kill(w,1);return 'They walk all the way to the farms and count the cows. You throw stones from three sides until they think they are surrounded, and they run.';},lose:'The last one in the line stops to tie his shoe. He turns around, sees you, and hits you.'}
   ]],
   done:w=>{w.worry='farms';mood(w,2);log(w,'info','A stranger watched the orcs and told Mara what they were doing.');},
-  end:'Mara listens carefully and moves some of her warriors before you have even finished. “You have good eyes,” she says.',
+  end:'You go back to the village and tell Mara what you saw. She listens carefully and moves some of her warriors before you have even finished. “You have good eyes,” she says.',
   over:'Things changed while you were getting ready. There is something more important to do now.'}
 };
 Object.assign(QUESTS,MORE);

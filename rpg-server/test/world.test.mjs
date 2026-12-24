@@ -7,7 +7,7 @@ test('hundreds of heroes play thousands of turns, and every line is complete',()
  const ends={},per={},rolls=[];let r0=0;
  for(let i=1;i<=400;i++){const w=pass(newWorld(i*13),i%900),cls=['Warrior','Mage','Rogue'][i%3];let r=begin({mode:'custom',className:cls,name:'Test'},w),s=r.state;const rand=n=>1+Math.floor(Math.random()*n);
   for(let t=0;t<60;t++){
-   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=6);for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<170,p)}
+   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=14&&sc.narration.every(p=>p.length<=330));for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<170,p)}
    assert(!/\b(dice|roll|DC|odds)\b/.test(JSON.stringify(sc.action.options||'')));sane(w);
    const a=sc.action;let input;
    if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>=0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls||1)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}

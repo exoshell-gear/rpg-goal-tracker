@@ -7,8 +7,9 @@ import {seal} from './engine.js';
 import {MOMENTS} from './more.js';
 import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
+import {pages} from './pages.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B36',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B37',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -61,7 +62,7 @@ export function turn(s,input,w,random=rollDie){
  if(q.still?!q.still(w,s,c):!q.when(w,s)&&!(a.type==='roll'&&c.stage>0)&&!c.meal){s.recent.push({id:c.id,t:w.tick,wait:6});return show(s,w,[say(q.over,w,s,c)],{end:'resolved'});}
  if(a.type==='roll')return act(s,w,random);
  if(input.id==='decline'&&!c.trouble){remember(s,c,'refused');s.recent.push({id:c.id,t:w.tick,wait:c.tried.length?18:12});if(!c.tried.length)return arrive(s,w,['You say no and walk on.']);return show(s,w,['You turn around and walk away. The problem is still there, and now everyone knows that you are not going to fix it.'],{end:'abandoned'});}
- if(input.id==='more'){c.page=(c.page||0)+1;return show(s,w,s.history.at(-1).narration,{again:true});}
+ if(input.id==='more'){c.page=(c.page||0)+1;return show(s,w,s.history.at(-1).narration.slice(-1),{again:true});}
  const pick=options(s,w).find(o=>o.id===input.id);if(!pick){if(!stageOf(s).some(o=>o.id===input.id))throw Error('Choose an available action.');return show(s,w,['Things have changed while you were thinking, and that is not possible anymore.']);}
  s.pending={type:'roll',act:pick.id};pick.cost?.(s,w);
  if(pick.sure){s.pending=null;const r=act(s,w,random,pick,[say(pick.go,w,s,c)]);return r;}
@@ -128,6 +129,7 @@ function show(s,w,narration,x={}){
  else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);
  if(!x.again)explain(s,action,narration,s.pending?.type==='end'?'quiet':!q?.tried?.length);else explain(s,action,narration=[...narration],false);
+ narration=pages(narration);
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn,narration};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.roll?.at||x.place||(s.quest?.tried.length&&!status?s.place:null)||'Briarwatch';s.place=place;

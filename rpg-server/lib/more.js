@@ -51,7 +51,7 @@ export const MORE={
    A('camp','Steal the orcs’ own weapons','wits',2,'The orc camp','Orcs sleep next to their weapons. You take off your boots and walk between them.',['You carry away eleven axes, and not one orc wakes up.'],'You drop the axes, and the noise wakes up the orcs. One of them hits you.',{fx:w=>{w.orcs.food=Math.max(0,w.orcs.food-5);}})
   ]],
   done:w=>{w.smith.iron+=10;w.smith.idle=false;log(w,'good','A stranger found iron, and the blacksmith is working again.');},
-  end:T(['He lights the fire and picks up his hammer. “Thank you,” he says. By the evening, the first new sword is done.','That night you can hear the hammer until very late. Nobody in the village complains.'],'e'),
+  end:T(['You bring the iron to the blacksmith. He lights the fire and picks up his hammer. “Thank you,” he says. By the evening, the first new sword is done.','You bring the iron to the blacksmith. That night you can hear his hammer until very late. Nobody in the village complains.'],'e'),
   over:'You hear it before you get there: the hammer. Somebody else brought him iron.'},
  mourn:{who:'mara',title:'They want to kill the dragon',goal:'Stop the angry crowd before they reach the mountain',gold:40,xp:100,shuffle:true,
   when:w=>ago(w.mourn,w,48),weight:()=>9.5,ask:['Stop the crowd that wants to kill the dragon','“They are going up the mountain to kill her, and she will burn them all,” says Mara.'],

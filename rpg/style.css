@@ -35,3 +35,8 @@
 @keyframes tumble{to{transform:rotate(360deg)}}@keyframes land{from{transform:scale(.5) rotate(-60deg)}to{transform:none}}
 .choice-extra{display:flex;gap:10px;margin-top:4px}.choice-extra button{flex:1;font-size:15px}
 .victory{text-align:center;padding:28px 20px 24px;margin-bottom:16px;border:1px solid var(--gold);border-radius:16px;background:radial-gradient(ellipse at 50% 0,#3a3216 0,#17231a 62%);animation:land .5s ease-out}.victory-tag{margin:0;color:var(--gold);font-weight:700;font-size:15px}.victory h3{font-family:Georgia,serif;font-weight:400;font-size:clamp(28px,5vw,40px);line-height:1.15;margin:8px 0 6px}.victory-goal{margin:0;color:var(--muted)}.victory-change{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;margin:20px 0;font-size:16px}.victory-change .was{color:var(--muted2);text-decoration:line-through}.victory-change .now{color:var(--green);font-weight:650}.victory-gains{display:flex;justify-content:center;gap:22px;font-size:20px;color:var(--gold)}.victory-level{margin:14px 0 0;font-weight:700;color:#fff}
+
+/* Small header, short text, and the choices close to it. The music slider lives in the settings. */
+.head-side{display:flex;align-items:center;gap:12px;flex-shrink:0}.head-side .music-control{margin:0;padding:0;border:0;background:none}.head-side .music-control label,.head-side .music-control input,.head-side .music-control span{display:none}
+.story-text p:last-child{margin-bottom:0}.audio-tools{margin-top:8px}.actions{margin-top:14px}.victory{padding:18px 16px 16px;margin-bottom:12px}.victory h3{font-size:clamp(23px,4vw,32px);margin:4px 0 0}.victory-change{margin:10px 0 12px}
+@media(max-width:600px){.story-text{font-size:23px}.top{padding-bottom:4px}}
