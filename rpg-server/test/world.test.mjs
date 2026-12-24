@@ -11,7 +11,7 @@ test('hundreds of heroes play thousands of turns, and every line is complete',()
    assert(!/\b(dice|roll|DC|odds)\b/.test(JSON.stringify(sc.action.options||'')));sane(w);
    const a=sc.action;let input;
    if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>=0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls||1)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}
-   else{assert(a.options.length>=1);let o=a.options.filter(x=>x.id!=="decline"||rand(15)===1);if(!o.length)o=a.options;input={id:o[rand(o.length)-1].id};const b=sc.town?.shop?.find(g=>g.stock&&g.price<=s.player.gold&&!(g.kind==='gear'&&g.owned));if(b&&rand(8)===1)input={shop:b.id}}
+   else{assert(a.options.length>=1);if(s.pending.status==='quiet')ends.quiet=(ends.quiet||0)+1;let o=a.options.filter(x=>x.id!=="decline"||rand(15)===1);if(!o.length)o=a.options;input={id:o[rand(o.length)-1].id};const b=sc.town?.shop?.find(g=>g.stock&&g.price<=s.player.gold&&!(g.kind==='gear'&&g.owned));if(b&&rand(8)===1)input={shop:b.id}}
    hour(w);r=turn(JSON.parse(JSON.stringify(s)),input,w,rand);s=r.state;}}
  console.log('ends',ends,'\nwon',per,'\nrolls per win',(rolls.reduce((a,b)=>a+b,0)/rolls.length).toFixed(1));
 });
@@ -34,4 +34,14 @@ test('every new quest can be played to the end, by every choice, and two people 
   assert(won.has('completed'),id+' '+[...won]);}
  const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);assert(r.state.fork);assert.equal(r.scene.action.options.length,3);r=turn(r.state,{id:'boy'},w);assert.equal(r.state.quest.id,'boy');
  console.log('different lines seen',lines.size,'forks',forks);
+});
+
+test('the boy can be found in every way, and everyone can be visited',async()=>{
+ const {VISITS,visit}=await import('../lib/visit.js');const paths=new Set(),types=new Set();
+ for(let i=0;i<1500;i++){const w=pass(newWorld(i+1),40);Object.assign(w,{prisoners:null,digger:null,mourn:null});w.boy.at='missing';w.boy.since=w.tick;w.orcs.food=200;w.dragon.full=80;w.witch.at='home';w.mystery=null;w.mine.afraid=false;w.stolen=null;
+  let r=begin({mode:'custom',name:'T',className:['Mage','Rogue','Warrior'][i%3]},w);if(r.state.quest?.id!=='boy')continue;const path=[r.state.quest.type];
+  for(let t=0;t<30;t++){for(const p of r.scene.narration)assert(!/undefined|NaN|null|\[object/.test(p),p);const a=r.scene.action;if(a.type==='end'){path.push(a.status);break}if(a.type==='roll'){r=turn(r.state,{auto:true},w);continue}const o=a.options.filter(x=>!['decline','more'].includes(x.id)),k=o[Math.floor(Math.random()*o.length)];path.push(k.id);r=turn(r.state,{id:k.id},w)}
+  if(path.at(-1)==='completed'){types.add(path[0]);paths.add(path.join())}}
+ assert.equal(types.size,5);const w=pass(newWorld(3),200),r=begin({name:'T',mode:'custom'},w);let c=0;for(const id of Object.keys(VISITS))for(let i=0;i<9;i++){const t=visit(r.state,w,id);assert(t.length>20&&!/undefined/.test(t));c++}
+ console.log('boy: different ways to finish',paths.size);
 });

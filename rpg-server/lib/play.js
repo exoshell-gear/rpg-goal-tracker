@@ -5,7 +5,8 @@ import {pass,log,dragonMood} from './sim.js';
 import {newHero,gainXp} from './player.js';
 import {seal} from './engine.js';
 import {MOMENTS} from './more.js';
-export const BUILD='B33',ENGINE=6,ID='briarwatch-living';
+import {VISITS,visit,visitOptions} from './visit.js';
+export const BUILD='B34',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -45,9 +46,11 @@ export function turn(s,input,w,random=rollDie){
  if(input.shop||input.useItem||input.heal)return service(s,input,w);
  const a=s.pending;
  if(a.type==='end'){
+  if(a.status==='quiet'&&String(input.id).startsWith('v:')){const id=input.id.slice(2);if(!VISITS[id]?.ok(w))return show(s,w,['Nobody is there right now.'],{end:'quiet'});return show(s,w,[visit(s,w,id)],{end:'quiet'});}
+  if(a.status==='quiet'&&input.id==='decline')input={id:'return'};
   if(input.id!=='return')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
-  if(a.status==='quiet'){for(let i=0;i<240;i++){pass(w,1);if(i>=3&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}s.calm=(s.calm||0)+1;return arrive(s,w,s.calm%3===1?[ELVES[Math.floor(s.calm/3)%ELVES.length]]:[moment(s,w)].filter(Boolean));}
+  if(a.status==='quiet'){s.visited=[];for(let i=0;i<240;i++){pass(w,1);if(i>=3&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}s.calm=(s.calm||0)+1;return arrive(s,w,s.calm%3===1?[ELVES[Math.floor(s.calm/3)%ELVES.length]]:[moment(s,w)].filter(Boolean));}
   pass(w,3);return arrive(s,w,[]);
  }
  if(a.type==='roll'&&!stageOf(s)?.some(o=>o.id===a.act))return arrive(s,w,[]);
@@ -108,8 +111,8 @@ function show(s,w,narration,x={}){
  const p=s.player,q=s.quest;let action;s.turn++;
  if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest)};
  else if(x.fork||x.keep&&s.pending?.type==='fork'){s.pending={type:'fork'};action={type:'choice',options:[...s.fork.map(id=>({id,label:QUESTS[id].ask[0]})),{id:'decline',label:'Help neither of them'}]};}
- else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=endAction(x.end);}
- else if(x.keep){action=s.pending.type==='end'?endAction(s.pending.status):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
+ else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}
+ else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
@@ -117,6 +120,7 @@ function show(s,w,narration,x={}){
  return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
   character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s)},action,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
 }
+const calm=(s,w)=>{const o=visitOptions(s,w),k=o.length>4?w.tick%o.length:0;return {type:'choice',options:[...Array.from({length:Math.min(4,o.length)},(_,i)=>o[(i+k)%o.length]),{id:'decline',label:'Wait until something happens'}]};};
 const endAction=status=>({type:'end',status,quiet:status==='quiet',outcome:{failed:'You have fallen',abandoned:'You walked away',resolved:'Others got there first',quiet:'A quiet moment',completed:'Quest completed'}[status],canReturn:true,returnLabel:status==='quiet'?'Wait until something happens':status==='failed'?'Wake up':'Continue'});
 function choices(s,w){
  s.pending={type:'choice'};const all=options(s,w),n=all.length,start=n>4?((s.quest.page||0)*4)%n:0,list=n>4?Array.from({length:4},(_,i)=>all[(start+i)%n]):all;

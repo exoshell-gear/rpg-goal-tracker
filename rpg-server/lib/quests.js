@@ -3,6 +3,7 @@
 import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
 import {WITCH} from './witch.js';
 import {MORE} from './more.js';
+import {BOY} from './boy.js';
 const PEOPLE={
  mara:['A woman named Mara comes to see you. She is in charge of this village.','Mara comes to see you.'],
  smith:['An old man stops you on the road. He is the village blacksmith.','The blacksmith stops you.'],
@@ -18,24 +19,7 @@ export function meet(s,who){const first=!s.met.includes(who);if(first)s.met.push
 const mush=(w,s)=>s.player.mushrooms>0;
 const cow=n=>`${num(n).toLowerCase()} ${n===1?'cow':'cows'}`;
 export const QUESTS={
- boy:{who:'smith',title:'The boy is gone',goal:'Find the blacksmith’s boy and the wolf',gold:45,xp:90,
-  when:w=>w.boy.at==='missing',weight:()=>10,
-  open:()=>['“My boy went out with the wolf, and they should have been back long ago,” he says. “That wolf can beat three orcs on its own, so something big is keeping them. I already lost a son to the orcs. Please find him. I will give you 45 gold.”'],
-  before:'nobody knew where he was',after:'safe at home',
-  stages:[[
-   {id:'prints',label:'Follow the giant paw prints',how:'wits',tier:0,at:'The woods',go:'A wolf as tall as a cow leaves big prints. You find them behind the smithy and follow them into the woods.',win:'The prints lead to an old watchtower on a hill. You see the wolf in the doorway. Six orcs are sitting outside and waiting.',lose:'The prints end at the river. You walk along the water for hours, and then you slip on the wet stones and hurt your knee.',next:1},
-   {id:'field',label:'Search the battlefield where he looks for iron',how:'wits',tier:1,at:'The battlefield',go:'Everyone knows that the boy collects iron after a fight. You walk across the battlefield and look for a sign of him.',win:'You find his bag, still full of iron, and three dead orcs with very large bite marks. More orc tracks lead up a hill to an old watchtower. The wolf is standing in the doorway, and six orcs are waiting outside.',lose:'You find orcs, but no boy. They are looking for something to eat, and you have to fight your way out.',next:1},
-   {id:'miners',label:'Ask the miners if they saw him',ok:w=>!w.mine.afraid,how:'presence',tier:0,at:'The mine',go:'The boy buys iron from the miners every week. You ask them if they have seen him.',win:'“A boy and a wolf as big as a cow? Hard to miss,” one of them says. He points to an old watchtower on a hill. When you get there, six orcs are sitting outside and waiting.',lose:'They all talk at the same time, and everyone points in a different direction.',harm:0,next:1},
-   {id:'howl',label:'Howl like a wolf and listen',how:'presence',tier:2,at:'The woods',go:'You feel silly, but you climb the highest hill, take a deep breath, and howl.',win:'It is quiet for a moment. Then the loudest howl you have ever heard comes back from an old watchtower. The wolf is standing in the doorway, and six orcs are waiting outside.',lose:'Something howls back. It is not the right wolf, and it brought its family.',next:1}
-  ],[
-   {id:'together',label:'Attack from behind and let the wolf do the rest',how:'might',tier:0,at:'The old watchtower',go:'You wait until the wolf looks at you. Then you run at the orcs from behind, and the wolf jumps out of the tower.',win:w=>{kill(w,6);return 'The wolf takes three of them at once, and you take the others. It is over before the boy has come down the stairs. “Did you see that?” he shouts.';},lose:'You are too early. All six turn around, and two of them hit you before the wolf can push them back. You have to hide behind a wall.'},
-   {id:'smoke',label:'Lead some of the orcs away',how:'wits',tier:1,at:'The old watchtower',go:'You throw a stone at the biggest orc and run down the hill as fast as you can.',win:w=>{kill(w,3);return 'Three of them follow you, and three stay behind. Three is a number the wolf can work with. When you get back, it is licking its paws.';},lose:'They are faster than you thought. You get a club in the back before you lose them between the trees.'},
-   {id:'window',label:'Climb in through the back window',how:'wits',tier:1,at:'The old watchtower',go:'There is a broken window at the back of the tower. You climb up the old stones very quietly.',win:'The boy almost screams when he sees you. You show him the way down, and the three of you slip away. It is not easy to get a wolf that big through a window.',lose:'A stone breaks off under your foot. You fall, and the orcs hear it.'},
-   {id:'elves',label:'Bring the high elves your glowing mushrooms',ok:mush,sure:true,how:'presence',tier:0,at:'The old watchtower',cost:s=>{s.player.mushrooms--;},go:'You find two high elves in the grass and give them your glowing mushrooms. You tell them about the boy and the wolf.',win:w=>{kill(w,6);w.elves.mushrooms+=2;return '“The big dog is the only one here who gets it,” one of them says. He shoots six arrows over the trees without looking. When you reach the tower, all six orcs are on the ground.';},lose:''}
-  ]],
-  done:w=>{freeCaptive(w,'boy');log(w,'good','A stranger found the blacksmith’s boy and the wolf and brought them home.');},
-  end:'The old blacksmith holds the boy for a long time and does not say anything. Then he looks at the wolf. “You were supposed to stop him,” he says. The wolf looks away.',
-  over:'The boy and the wolf are already back. They found their own way home, tired and very hungry.'},
+ boy:BOY,
  witch:WITCH,
  dragon:{who:'mara',title:'A hungry dragon',goal:'Get food to the dragon',gold:50,xp:100,
   when:w=>w.dragon.full<38&&!w.team.away,weight:w=>w.dragon.full<20?11:7,
