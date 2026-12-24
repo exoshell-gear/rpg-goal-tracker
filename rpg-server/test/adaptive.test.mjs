@@ -180,3 +180,12 @@ test('field scene preserves returning to town and a second mechanically distinct
  assert(options.some(x=>x.verb==='travel'&&x.target==='village'));
  assert(options.filter(x=>x.verb==='act'&&x.target==='monsters').length>=2);
 });
+
+test('narrator does not recite hypothetical options that did not survive compilation',async()=>{
+ const s=await hero();q(s,['monsters']);s.location='woods';
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],[
+  proposal('act','monsters','Lure the pack out',{method:'distract'})
+ ],['The claw marks lead toward a hollow. You can hear a growl.','You could sneak into the den, wedge your lantern, or charge in.']));
+ assert.deepEqual(scene.narration,['The claw marks lead toward a hollow. You can hear a growl.']);
+ assert(scene.action.options.some(x=>x.label==='Travel to Briarwatch'));
+});
