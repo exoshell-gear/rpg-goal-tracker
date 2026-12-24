@@ -100,6 +100,7 @@ export function compileAction(s,raw){
    if(s.agreement?.npc!==target||!s.agreement.fulfilled)fail('Favor is not fulfilled');
    return {...a,roll:false,label:'Ask '+obj.name+' to honor the agreement'};
   }
+  if(s.agreement?.npc===target)fail('Honor the existing agreement before negotiating another');
   if(!obj.terms.includes(term))fail('That NPC does not accept this kind of offer');
   if(term==='favor'){
    const f=targetById(s,favor);
@@ -202,12 +203,12 @@ function successful(s,a,random){
  }
  if(o.kind==='magic'){add(w,o.field,-(method==='magic'?8:6));if(!count(w,o.field))w.riftQuietUntil=(s.snapshotTick||0)+3;return {message:({study:'You find a weakness in the pulsing runes. ',magic:'Your spell counters the unstable magic. ',force:'You force the unstable runes out of alignment. '})[method]+(count(w,o.field)?'The rift shrinks, but the magic still holds.':'The tear closes and the rune stones go dark.')};}
  if(o.kind==='occupation'){w[o.field]=o.goal.value;return {message:'The villagers regain access to '+nameAt(s,o.at)+'. Hostile patrols elsewhere remain.'};}
- if(o.kind==='work'){for(const [k,v] of Object.entries(o.cost||{}))add(w,k,-v);add(w,o.field,o.direction*o.step);return {message:'The crew completes real repairs under your protection.'};}
+ if(o.kind==='work'){for(const [k,v] of Object.entries(o.cost||{}))add(w,k,-v);add(w,o.field,o.direction*o.step);return {message:(method==='scout'?'You find a safe approach for the crew. ':'You keep watch while the crew works. ')+(goalMet(w,o)?'The repairs are finished.':'The crew completes part of the repairs.')};}
  if(o.kind==='convoy'){w.dragonHunger=0;w.dragonFavor=Math.min(10,count(w,'dragonFavor')+1);w.dragonDeliveries=count(w,'dragonDeliveries')+1;clearCourier(w);s.location='peak';return {message:'The couriers reach the peak with the food. The dragon eats and the couriers set off home.'};}
  if(o.kind==='resource'){
   const k=Math.min(o.step,o.source?count(w,o.source):o.step);if(o.source)add(w,o.source,-k);
   s.cargo??=[];s.cargo.push({id:o.id,name:o.name.toLowerCase(),field:o.field,amount:k});
-  return {message:'You secure '+o.name.toLowerCase()+'. Bring the supplies back to Briarwatch.'};
+  return {message:(method==='guard'?'You keep danger at bay while the supplies are gathered. ':method==='scout'?'You find a safe way to reach the supplies. ':'You avoid the danger and reach the supplies. ')+'You secure '+o.name.toLowerCase()+'. Bring the supplies back to Briarwatch.'};
  }
  fail('Unsupported object');
 }
@@ -231,7 +232,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
    s.failed={target:a.target,method:a.method};
    const failure=({force:'Your attack is beaten back.',ambush:'Your ambush is spotted before you can take advantage.',distract:'The diversion fails to draw the opposition away.',trap:'The rope fails to hold; the enemies break free.',intimidate:'The raiders refuse to back down.',stealth:'Your cover is blown before you can finish.',study:'The unstable magic resists your attempt.',magic:'Your spell fails to take hold.',ransom:'The captors reject your offer.',guard:'You cannot secure the area.',scout:'You cannot find a safe route.',escort:'You cannot get the convoy through.'})[a.method]||'Your approach fails.';
-   outcome={message:(a.verb==='recruit'?a.name+' refuses these terms.':a.verb==='dragon'?'The dragon refuses your request.':failure)+(start.hp>p.hp?' You are hurt.':'')};
+   outcome={message:(a.verb==='recruit'?a.name+(['elves','guards'].includes(a.target)?' refuse':' refuses')+' these terms.':a.verb==='dragon'?'The dragon refuses your request.':failure)+(start.hp>p.hp?' You are hurt.':'')};
   }
   if(a.verb==='act'&&['hostile','captives','occupation'].includes(targetById({world:before},a.target)?.kind)){s.alerted??=[];if(!s.alerted.includes(a.target))s.alerted.push(a.target);}
   if(success)s.failed=null;

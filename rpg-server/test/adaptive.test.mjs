@@ -229,7 +229,7 @@ test('failed recruitment is not narrated as a successful deal even with contradi
  const r=adaptiveTransition(s,{id:'a'},snap(),()=>1);
  assert.equal(r.state.player.party?.length||0,0);assert.equal(r.context.lastRoll.success,false);
  const scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('travel','road','Go')],['The guards fall in beside you. You have backup now.']));
- assert.match(scene.narration.join(' '),/refuses these terms/);assert.doesNotMatch(scene.narration.join(' '),/fall in|backup/);
+ assert.match(scene.narration.join(' '),/refuse[s]? these terms/);assert.doesNotMatch(scene.narration.join(' '),/fall in|backup/);
  assert.equal(scene.action.type,'choice');assert.equal(scene.lastRoll,undefined);
 });
 
@@ -243,4 +243,12 @@ test('menus stay bounded and obsolete saved misleading choices are refreshed wit
  s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','travelers','Scout the camp',{method:'stealth'})}]};
  const refresh=adaptiveTransition(s,{id:'a'},snap(),max);
  assert.equal(refresh.state.world.missingTravelers,2);assert.equal(refresh.context.event,'result');assert.equal(refresh.context.lastRoll,undefined);
+});
+
+test('rolled narration cannot recycle sentences embedded in the previous paragraph',async()=>{
+ const s=await hero();q(s,['bandits']);s.location='road';
+ s.history=[{narration:['The rain has stopped, leaving the road slick and treacherous. Broken planks jut from the mud like splintered teeth. The witch watches.']}];
+ const r=executeAdaptive(s,proposal('act','bandits','Trap',{method:'trap'}),max);
+ const scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('act','bandits','Distract',{method:'distract'})], ['The rain has stopped, leaving the road slick and treacherous. Broken planks jut from the mud like splintered teeth. A raven circles overhead.']));
+ assert.match(scene.narration.join(' '),/rope snare/);assert.match(scene.narration.join(' '),/raven/);assert.doesNotMatch(scene.narration.join(' '),/rain has stopped|broken planks/i);
 });
