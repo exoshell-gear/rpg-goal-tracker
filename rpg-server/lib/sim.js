@@ -15,7 +15,7 @@ export const people=w=>w.folk+w.farmers+w.miners+w.warriors+w.wounded+4;
 export const foodDays=w=>w.food/people(w);
 export const orcDays=w=>w.orcs.food/Math.max(1,w.orcs.n);
 export const dragonMood=w=>w.dragon.full>=70?'happy':w.dragon.full>=40?'fine':w.dragon.full>=15?'hungry':'starving';
-export const smithWorks=w=>w.boy.at!=='captive'&&w.smith.hurt<=0;
+export const smithWorks=w=>w.boy.at==='forge'&&w.smith.hurt<=0;
 export function log(w,k,x){w.events.push({t:w.tick,k,x});if(w.events.length>160)w.events.splice(0,w.events.length-160);}
 export function mood(w,n){w.mood=Math.max(5,Math.min(100,w.mood+n));}
 export function feed(w,n){w.dragon.full=Math.min(100,w.dragon.full+n);}
@@ -38,7 +38,7 @@ function dawn(w){
  w.food=Math.min(560,w.food);
  // Healing house.
  if(w.wounded){const care=w.healers.herbs>0;const well=Math.min(w.wounded,care?int(w,0,2):chance(w,.4)?1:0);w.wounded-=well;w.warriors+=well;if(care)w.healers.herbs-=Math.min(w.healers.herbs,Math.ceil(w.wounded/4)||1);else if(w.wounded&&chance(w,.25)){w.wounded--;mood(w,-2);log(w,'bad','A wounded warrior died because the healers had no herbs left.');}}
- if(w.smith.hurt>0)w.smith.hurt--;if(w.wolf.hurt>0)w.wolf.hurt--;
+ if(w.smith.hurt>0)w.smith.hurt--;
  // More orcs keep arriving from wherever they were driven out of. Hungry camps shrink.
  w.orcs.food+=int(w,7,12)-w.orcs.n*.9;
  if(w.orcs.n<48&&chance(w,w.orcs.n<14?.95:.55))w.orcs.n+=int(w,1,2);
@@ -48,7 +48,7 @@ function dawn(w){
  if(w.folk<20&&chance(w,.35)){w.folk+=2;log(w,'info','A family from another town moved to Briarwatch.');}
  if(w.farmers<8&&w.folk>12){w.farmers++;w.folk--;}if(w.miners<5&&w.folk>12){w.miners++;w.folk--;}
  if(w.warriors+w.wounded<20&&w.folk>14&&chance(w,.38)){w.warriors++;w.folk--;log(w,'info','A villager picked up a sword and joined the warriors.');}
- mood(w,(foodDays(w)>2?1:-2)+(w.boy.at==='captive'||w.witch.at==='captive'?-1:0)+(w.mood<50?1:0));
+ mood(w,(foodDays(w)>2?1:-2)+(w.boy.at!=='forge'||w.witch.at==='captive'?-1:0)+(w.mood<50?1:0));
  w.gear=Math.max(10,w.gear-2.5);w.shop.food=Math.min(8,w.shop.food+(foodDays(w)>1.5?2:0));
 }
 function assign(w){
@@ -84,21 +84,26 @@ function witchDay(w){
   if(w.healers.herbs<4&&w.witch.herbs>0){const g=Math.min(3,w.witch.herbs);w.witch.herbs-=g;w.healers.herbs+=g;}
  }
 }
+// The boy can never be killed or caught. The worst that can happen is that he and the wolf are gone, and nobody knows where.
+// The wolf is magical and as tall as a cow. Up to three orcs are no problem for it.
+export const WOLF_BEATS=3;
 function boyDay(w){
- if(w.boy.at!=='forge'||w.wolf.hurt>0)return;w.boy.quiet++;
+ if(w.boy.at!=='forge')return;w.boy.quiet++;
  const fresh=w.field.scrap>0&&w.tick-w.field.since<96;if(!fresh)return;
  if(!chance(w,(w.smith.iron<4?.4:.06)+w.boy.bold*.04+w.boy.quiet*.012))return;
- if(chance(w,(orcDays(w)<2?.42:.22)+w.boy.bold*.05)){w.boy.at='captive';w.boy.since=w.tick;w.wolf.hurt=4;mood(w,-8);log(w,'bad','The blacksmith’s wolf came home alone and hurt. The boy is gone. Orcs took him.');return;}
- const got=Math.min(5,w.field.scrap);w.field.scrap-=got;w.smith.iron+=got;w.boy.bold=Math.min(5,w.boy.bold+1);w.boy.quiet=0;log(w,'info','The blacksmith’s boy sneaked onto a battlefield with the wolf and brought back iron.');
+ const met=chance(w,(orcDays(w)<2?.6:.38)+w.boy.bold*.04)?int(w,1,7):0;
+ if(met>WOLF_BEATS){w.boy.at='missing';w.boy.since=w.tick;mood(w,-6);log(w,'bad','The blacksmith’s boy went out with the wolf and did not come home. Nobody knows where they are.');w.events.at(-1).s=`They ran from ${num(met).toLowerCase()} orcs and are hiding in an old watchtower.`;return;}
+ const dead=Math.min(met,Math.max(0,w.orcs.n-4));w.orcs.n-=dead;
+ const got=Math.min(5,w.field.scrap);w.field.scrap-=got;w.smith.iron+=got;w.boy.bold=Math.min(5,w.boy.bold+1);w.boy.quiet=0;
+ log(w,'info',`The blacksmith’s boy sneaked onto a battlefield with the wolf and brought back iron.${dead?` ${num(dead)} ${dead===1?'orc':'orcs'} tried to stop them, and the wolf killed ${dead===1?'it':'them all'}.`:''}`);
 }
 export function freeCaptive(w,who){const p=w[who];p.at=who==='boy'?'forge':'home';p.since=0;if(who==='boy'){w.boy.bold=0;w.boy.quiet=0;}mood(w,8);}
 function rescues(w){
- // If no hero shows up, the village pays for it with its own people.
- for(const who of ['boy','witch'])if(w[who].at==='captive'&&w.tick-w[who].since>=96){
-  const name=who==='boy'?'the blacksmith’s boy':'the witch';
-  if(w.warriors>=9){const l=hurtWarriors(w,int(w,3,6));freeCaptive(w,who);log(w,'bad',`Mara sent warriors to the orc camp to save ${name}. They brought ${who==='boy'?'him':'her'} home, but ${lost(l).toLowerCase()}.`);}
-  else if(who==='boy'){w.smith.hurt=5;freeCaptive(w,who);log(w,'bad','The old blacksmith went to the orc camp alone. He came back with the boy, but he is badly hurt.');}
-  else{freeCaptive(w,who);w.witch.herbs=0;log(w,'info','The witch escaped from the orcs in the night and walked home.');}
+ if(w.boy.at==='missing'&&w.tick-w.boy.since>=96){freeCaptive(w,'boy');log(w,'good','After four days, the blacksmith’s boy and the wolf found their own way home. They were tired and very hungry.');}
+ // If no hero shows up, the village pays for it with its own people. The witch always makes it home.
+ if(w.witch.at==='captive'&&w.tick-w.witch.since>=96){
+  if(w.warriors>=9){const l=hurtWarriors(w,int(w,3,6));freeCaptive(w,'witch');log(w,'bad',`Mara sent warriors to the orc camp to save the witch. They brought her home, but ${lost(l).toLowerCase()}.`);}
+  else{freeCaptive(w,'witch');w.witch.herbs=0;log(w,'info','The witch escaped from the orcs in the night and walked home.');}
  }
 }
 function orcNight(w){
@@ -147,7 +152,7 @@ function wizardDay(w){
  if(w.dragon.full<22&&chance(w,.3)){feed(w,22);log(w,'info','The wizard was seen carrying food up the mountain to the dragon.');}
 }
 export function hour(w){
- w.tick++;const h=w.tick%24;dragonHour(w);
+ if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;const h=w.tick%24;dragonHour(w);
  if(h===6)dawn(w);if(h===7){assign(w);wizardDay(w);rescues(w);}if(h===8)sendTeam(w);
  if(w.team.away&&w.tick>=w.team.due)teamArrives(w);
  witchDay(w);if(h===10)boyDay(w);

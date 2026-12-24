@@ -4,7 +4,7 @@ import {QUESTS,meet} from './quests.js';
 import {pass,log,dragonMood} from './sim.js';
 import {newHero,gainXp} from './player.js';
 import {seal} from './engine.js';
-export const BUILD='B30',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B31',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -20,7 +20,7 @@ function arrive(s,w,before){
  return show(s,w,[...before,meet(s,q.who)+' '+q.open(w)[0]],{fresh:true});
 }
 const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
-const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the wolf is asleep in the sun.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
+const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the giant wolf is asleep in the sun. Children are using it as a pillow.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
 function quiet(s,w,before){s.quest=null;s.calm=(s.calm||0)+1;return show(s,w,[...before,s.calm%4===2?ELVES[Math.floor(s.calm/4)%ELVES.length]:CALM[s.calm%CALM.length]],{end:'quiet'});}
 const stageOf=s=>QUESTS[s.quest.id].stages[s.quest.stage];
 function options(s,w){
@@ -38,6 +38,7 @@ export function turn(s,input,w,random=rollDie){
   if(a.status==='quiet'){for(let i=0;i<24;i++){pass(w,1);if(i>=5&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}return arrive(s,w,[]);}
   pass(w,3);return arrive(s,w,[]);
  }
+ if(a.type==='roll'&&!stageOf(s)?.some(o=>o.id===a.act))return arrive(s,w,[]);
  const q=QUESTS[s.quest.id],c=s.quest;
  // The world moves on without the player.
  if(!q.when(w,s)&&!(a.type==='roll'&&c.stage>0)&&!c.meal){s.recent.push({id:c.id,t:w.tick,wait:6});return show(s,w,[say(q.over,w,s)],{end:'resolved'});}

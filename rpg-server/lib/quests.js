@@ -1,6 +1,6 @@
 // Quests are real problems in the world. Nothing here invents a problem: "when" asks the world if it is true right now.
 // Every line the player reads is written here by hand. Edit freely: plain words, full sentences, no drama.
-import {foodDays,orcDays,dragonMood,freeCaptive,feed,mood,log,num,smithWorks} from './sim.js';
+import {foodDays,orcDays,freeCaptive,feed,mood,log,num} from './sim.js';
 const PEOPLE={
  mara:['A woman named Mara comes to see you. She is in charge of this village.','Mara comes to see you.'],
  smith:['An old man stops you on the road. He is the village blacksmith.','The blacksmith stops you.'],
@@ -10,18 +10,17 @@ const PEOPLE={
  healer:['A tired woman in a white apron finds you. She is a healer, and she runs the healing house.','The healer from the healing house finds you.'],
  farmer:['A farmer runs up to you, out of breath. He raises the cattle for the village.','One of the farmers runs up to you.'],
  miner:['A man covered in dust stops you. He is one of the miners who dig iron for the village.','One of the miners stops you.'],
- boy:['A boy runs up to you with a big wolf beside him. The boy is learning to be a blacksmith. The wolf licks your hand.','The blacksmith’s boy runs up to you, and the wolf is right behind him.']
+ boy:['A boy runs up to you. He is learning to be a blacksmith. Beside him walks a magical wolf that is as tall as a cow, and it licks your whole arm.','The blacksmith’s boy runs up to you, and the wolf is right behind him.']
 };
 export function meet(s,who){const first=!s.met.includes(who);if(first)s.met.push(who);return PEOPLE[who][first?0:1];}
 const kill=(w,n)=>{n=Math.min(n,Math.max(0,w.orcs.n-4));w.orcs.n-=n;w.field.scrap+=n;w.field.since=w.tick;return n;};
-const third=c=>c.captive==='boy'?{n:'the boy',N:'The boy',o:'him',s:'he',S:'He',p:'his'}:{n:'the witch',N:'The witch',o:'her',s:'she',S:'She',p:'her'};
+const third=()=>({n:'the witch',N:'The witch',o:'her'});
 const mush=(w,s)=>s.player.mushrooms>0;
 const cow=n=>`${num(n).toLowerCase()} ${n===1?'cow':'cows'}`;
 // Getting someone out of the orc camp. Same camp, different person.
 const camp=[
  [
   {id:'sneak',label:'Sneak up to the orc camp after dark',how:'wits',tier:1,at:'The orc camp',go:'You wait until it is dark. Then you crawl through the tall grass toward the fires of the orc camp.',win:(w,s,c)=>`Nobody sees you. ${third(c).N} is alive, tied to a post in the middle of the camp. Two orcs are guarding ${third(c).o}.`,lose:'An orc hears you and throws a spear. It hits you in the leg, and you have to run back to the trees.',next:1},
-  {id:'track',label:'Let the wolf lead you there',ok:(w,s,c)=>c.captive==='boy',how:'wits',tier:0,at:'The woods',go:'The wolf is hurt, but it will not lie down. It walks into the woods, and you follow it.',win:'The wolf finds a path the orcs do not guard. From there you can see the boy. He is alive, tied to a post, with two orcs beside him.',lose:'The wolf leads you straight into three orcs. You fight your way out together, but you both take a beating.',next:1},
   {id:'warriors',label:'Ask Mara for warriors and march to the camp',ok:w=>w.warriors>=8,how:'presence',tier:1,at:'Briarwatch',go:'You ask Mara for warriors. You tell her that nobody should be left behind.',win:(w,s,c)=>{s.quest.escort=true;return `Mara gives you four warriors. Together you reach the orc camp. ${third(c).N} is alive, tied to a post, with two orcs beside ${third(c).o}.`;},lose:'Mara shakes her head. “If I send them away and the orcs come tonight, everyone here dies. I am sorry.”',harm:0,next:1},
   {id:'front',label:'Walk up to the camp and challenge them',how:'might',tier:2,at:'The orc camp',go:'You walk straight up to the orc camp with your weapon in your hand, and you shout for them to come out.',win:(w,s,c)=>{kill(w,2);return `The first two orcs who come at you go down fast. The others step back. Behind them you can see ${third(c).n}, tied to a post and still alive.`;},lose:'Five orcs come out at once. You hurt one of them, but you have to run before they surround you.',next:1}
  ],
@@ -33,13 +32,24 @@ const camp=[
   {id:'elves',label:'Bring the high elves your glowing mushrooms',ok:mush,sure:true,how:'presence',tier:0,at:'The orc camp',cost:s=>{s.player.mushrooms--;},go:'You find two high elves lying in the grass, looking at the sky. You hold out your glowing mushrooms and tell them about the orc camp.',win:(w,s,c)=>{kill(w,6);w.elves.mushrooms+=2;return `“None of this is real, you know,” one of them says, and laughs. Then he shoots six arrows without getting up. Six orcs fall. You walk into the camp and bring ${third(c).n} home.`;},lose:''}
  ]];
 export const QUESTS={
- boy:{who:'smith',title:'The missing boy',goal:'Bring the blacksmith’s boy home',gold:45,xp:90,captive:'boy',
-  when:w=>w.boy.at==='captive',weight:()=>10,
-  open:()=>['“Orcs took my boy,” he says. “His wolf came home alone and bleeding. Orcs eat people. I already lost my son to them, and I will not lose this one. Bring him home and I will give you 45 gold.”'],
-  before:'taken by orcs',after:'safe at home',stages:camp,
-  done:w=>{freeCaptive(w,'boy');log(w,'good','A stranger brought the blacksmith’s boy home from the orc camp.');},
-  end:'The wolf hears you first. It runs to the boy and knocks him over. The old blacksmith does not say anything for a long time. Then he puts his hand on your shoulder and says, “Thank you.”',
-  over:'Mara could not wait any longer, so she sent her warriors to the orc camp. The boy is home, but not all of the warriors are.'},
+ boy:{who:'smith',title:'The boy is gone',goal:'Find the blacksmith’s boy and the wolf',gold:45,xp:90,
+  when:w=>w.boy.at==='missing',weight:()=>10,
+  open:()=>['“My boy went out with the wolf, and they should have been back long ago,” he says. “That wolf can beat three orcs on its own, so something big is keeping them. I already lost a son to the orcs. Please find him. I will give you 45 gold.”'],
+  before:'nobody knew where he was',after:'safe at home',
+  stages:[[
+   {id:'prints',label:'Follow the giant paw prints',how:'wits',tier:0,at:'The woods',go:'A wolf as tall as a cow leaves big prints. You find them behind the smithy and follow them into the woods.',win:'The prints lead to an old watchtower on a hill. You see the wolf in the doorway. Six orcs are sitting outside and waiting.',lose:'The prints end at the river. You walk along the water for hours, and then you slip on the wet stones and hurt your knee.',next:1},
+   {id:'field',label:'Search the battlefield where he looks for iron',how:'wits',tier:1,at:'The battlefield',go:'Everyone knows that the boy collects iron after a fight. You walk across the battlefield and look for a sign of him.',win:'You find his bag, still full of iron, and three dead orcs with very large bite marks. More orc tracks lead up a hill to an old watchtower. The wolf is standing in the doorway, and six orcs are waiting outside.',lose:'You find orcs, but no boy. They are looking for something to eat, and you have to fight your way out.',next:1},
+   {id:'miners',label:'Ask the miners if they saw him',ok:w=>!w.mine.afraid,how:'presence',tier:0,at:'The mine',go:'The boy buys iron from the miners every week. You ask them if they have seen him.',win:'“A boy and a wolf as big as a cow? Hard to miss,” one of them says. He points to an old watchtower on a hill. When you get there, six orcs are sitting outside and waiting.',lose:'They all talk at the same time, and everyone points in a different direction.',harm:0,next:1},
+   {id:'howl',label:'Howl like a wolf and listen',how:'presence',tier:2,at:'The woods',go:'You feel silly, but you climb the highest hill, take a deep breath, and howl.',win:'It is quiet for a moment. Then the loudest howl you have ever heard comes back from an old watchtower. The wolf is standing in the doorway, and six orcs are waiting outside.',lose:'Something howls back. It is not the right wolf, and it brought its family.',next:1}
+  ],[
+   {id:'together',label:'Attack from behind and let the wolf do the rest',how:'might',tier:0,at:'The old watchtower',go:'You wait until the wolf looks at you. Then you run at the orcs from behind, and the wolf jumps out of the tower.',win:w=>{kill(w,6);return 'The wolf takes three of them at once, and you take the others. It is over before the boy has come down the stairs. “Did you see that?” he shouts.';},lose:'You are too early. All six turn around, and two of them hit you before the wolf can push them back. You have to hide behind a wall.'},
+   {id:'smoke',label:'Lead some of the orcs away',how:'wits',tier:1,at:'The old watchtower',go:'You throw a stone at the biggest orc and run down the hill as fast as you can.',win:w=>{kill(w,3);return 'Three of them follow you, and three stay behind. Three is a number the wolf can work with. When you get back, it is licking its paws.';},lose:'They are faster than you thought. You get a club in the back before you lose them between the trees.'},
+   {id:'window',label:'Climb in through the back window',how:'wits',tier:1,at:'The old watchtower',go:'There is a broken window at the back of the tower. You climb up the old stones very quietly.',win:'The boy almost screams when he sees you. You show him the way down, and the three of you slip away. It is not easy to get a wolf that big through a window.',lose:'A stone breaks off under your foot. You fall, and the orcs hear it.'},
+   {id:'elves',label:'Bring the high elves your glowing mushrooms',ok:mush,sure:true,how:'presence',tier:0,at:'The old watchtower',cost:s=>{s.player.mushrooms--;},go:'You find two high elves in the grass and give them your glowing mushrooms. You tell them about the boy and the wolf.',win:w=>{kill(w,6);w.elves.mushrooms+=2;return '“The big dog is the only one here who gets it,” one of them says. He shoots six arrows over the trees without looking. When you reach the tower, all six orcs are on the ground.';},lose:''}
+  ]],
+  done:w=>{freeCaptive(w,'boy');log(w,'good','A stranger found the blacksmith’s boy and the wolf and brought them home.');},
+  end:'The old blacksmith holds the boy for a long time and does not say anything. Then he looks at the wolf. “You were supposed to stop him,” he says. The wolf looks away.',
+  over:'The boy and the wolf are already back. They found their own way home, tired and very hungry.'},
  witch:{who:'mara',title:'The witch did not come home',goal:'Bring the witch back from the orcs',gold:40,xp:90,captive:'witch',
   when:w=>w.witch.at==='captive',weight:()=>9,
   open:()=>['“Orcs took our witch while she was picking herbs,” she says. “She makes all of our healing potions. Without her, the shop runs out and hurt people stay hurt. I will pay you 40 gold to bring her back.”'],
@@ -162,18 +172,18 @@ export const QUESTS={
   heal:3,end:'One of the warriors salutes you on his way out. The healer has already fallen asleep in a chair, so you take the broom out of her hand.',
   over:'The healers got through it without you. It was a hard night, but the beds are emptier now.'},
  iron:{who:'boy',title:'The boy has a plan',goal:'Bring back iron and keep the boy safe',gold:20,xp:70,
-  when:w=>w.boy.at==='forge'&&w.wolf.hurt<=0&&w.field.scrap>=2&&w.smith.iron<8,weight:w=>w.smith.iron<4?6.5:4.5,
+  when:w=>w.boy.at==='forge'&&w.field.scrap>=2&&w.smith.iron<8,weight:w=>w.smith.iron<4?6.5:4.5,
   open:()=>['“There was a fight out there, and the ground is full of iron,” he says. “We need it, but I am not allowed to go. If you come with me, it is not really breaking the rules. I have saved 20 gold. Please?”'],
   before:'almost out of iron',after:'iron for the blacksmith',
   stages:[[
-   {id:'together',label:'Take the boy and the wolf with you',how:'wits',tier:0,at:'The battlefield',go:'The three of you walk out to the battlefield. The wolf goes first with its nose to the ground.',win:'The wolf stops and growls long before you hear anything. You all hide until the orcs are gone. Now the battlefield is empty.',lose:'Two orcs find you. You fight side by side with the wolf until they run, but you take a bad hit for the boy.',next:1},
-   {id:'alone',label:'Tell him to stay home, and go alone',how:'presence',tier:0,at:'Briarwatch',go:'You kneel down in front of him. “What does he do if you do not come home?” you ask.',win:'He looks at the old man through the window for a long time. “All right,” he says. You go to the battlefield alone.',lose:'“You sound just like him,” he says. He runs off angry, and the wolf runs after him. You have to look for them for hours.',harm:0,next:1}
+   {id:'together',label:'Take the boy and the wolf with you',how:'wits',tier:0,at:'The battlefield',go:'The three of you walk out to the battlefield. The wolf goes first with its nose to the ground.',win:'The wolf stops and growls long before you hear anything. You all hide until the orcs are gone. Now the battlefield is empty.',lose:'Five orcs find you. The wolf takes care of three of them, but the other two get to you first.',next:1},
+   {id:'alone',label:'Tell him to stay home, and go alone',how:'presence',tier:0,at:'Briarwatch',go:'You kneel down in front of him. “What does the old man do if you get lost out there?” you ask.',win:'He looks at the old man through the window for a long time. “All right,” he says. You go to the battlefield alone.',lose:'“You sound just like him,” he says. He runs off angry, and the wolf runs after him. You have to look for them for hours.',harm:0,next:1}
   ],[
    {id:'grab',label:'Fill your bags and leave quickly',how:'wits',tier:0,at:'The battlefield',go:'You run from one broken sword to the next and throw them into your bags.',win:'Your bags are so heavy that you can hardly walk. You hear voices behind you, but you are already gone.',lose:'You want just one more piece. An orc wants the same piece, and he has a club.'},
    {id:'fight',label:'Drive off the orcs who came to scavenge',how:'might',tier:1,at:'The battlefield',go:'A few orcs are already picking through the field. You walk toward them with your weapon raised.',win:w=>{kill(w,2);return 'Two of them stay and fight. The rest decide that it is not worth it. The whole field is yours.';},lose:'It turns out that they really need that iron. You leave with a deep cut and nothing else.'}
   ]],
   done:w=>{const g=Math.min(8,w.field.scrap+3);w.field.scrap=Math.max(0,w.field.scrap-5);w.smith.iron+=g;w.boy.quiet=0;w.boy.bold=Math.max(0,w.boy.bold-1);log(w,'good','A stranger brought iron from the battlefield for the blacksmith.');},
-  end:'The blacksmith looks at the iron, then at the boy, then at you. He knows exactly where it came from. “Do not do that again,” he says. But he gives the wolf a very big bone.',
+  end:'The blacksmith looks at the iron, then at the boy, then at you. He knows exactly where it came from. “Do not do that again,” he says. But he gives the wolf the biggest bone you have ever seen.',
   over:'The battlefield is empty now. Orcs and the rain took what was left.'},
  wizard:{who:'wizard',title:'An odd job for the wizard',goal:w=>'Bring the wizard '+(w.wizard.need||'what he needs'),gold:55,xp:70,
   when:w=>w.wizard.home&&!!w.wizard.need,weight:()=>2.5,
