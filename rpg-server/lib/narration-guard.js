@@ -47,6 +47,13 @@ export function contradiction(s,ctx,prose){
  if(!lost&&asserts(plain,WOUNDED))return 'The hero was NOT hurt in this action.';
  return null;
 }
+// Quality notes are worth one retry, but never worth losing a truthful scene.
+export function styleNote(ctx,prose){
+ if(!opensWithHero(prose))return 'Open with the hero ("you") performing the chosen action, then show the outcome.';
+ if((withoutSpeech(prose).match(/\byou (?:\w+ly )?(?:[a-z]+ed|swung|drove|threw|ran|fell|struck|leapt|broke|took|held|caught|came|went|felt|kept|stood)\b/gi)||[]).length>=2)return 'Write in the PRESENT tense: "you lunge", not "you lunged".';
+ return null;
+}
+const HARM=/\b(?:pain|blood|bleed\w*|wound\w*|gash\w*|cuts?|slash\w*|claws? (?:rake|catch|tear)\w*|rak(?:e|es|ing)|bit(?:e|es|ing|ten)|stab\w*|bruis\w*|burn\w*|sear\w*|sting\w*|slam\w*|blow|hits? you|strikes? you|knock\w*|ribs|gouge\w*|tears? (?:into|through))\b/i;
 // A resolved action should open with the hero acting, not with the aftermath.
 export const opensWithHero=prose=>/\byou(?:r|['’]\w+)?\b/i.test(withoutSpeech(prose).split(/(?<=[.!?])\s+/).slice(0,2).join(' '));
 // Plain facts handed to the narrator so it does not have to infer them.
@@ -78,6 +85,6 @@ export function groundNarration(s,ctx,parts,source){
  const text=story.join(' '),facts=[];
  const e=o.encounter,name=e?.name;
  if(e&&e.remaining>0&&!text.includes(message)&&!new RegExp(String.raw`\b(?:`+e.remaining+'|'+word(e.remaining)+(e.remaining===1?'|last|lone':'')+String.raw`)\b`,'i').test(text))facts.push(capital(word(e.remaining))+' '+plural(name||'enemies',e.remaining)+(e.remaining===1?' remains.':' remain.'));
- if(lost&&!/\blose \d+ health\b/i.test(text))facts.push('You lose '+lost+' health.');
+ if(lost&&!/\blose \d+ health\b/i.test(text))facts.push(HARM.test(text)?'You lose '+lost+' health.':'You take a hit before you can pull clear, and lose '+lost+' health.');
  return [...story,...(facts.length?[facts.join(' ')]:[])];
 }

@@ -382,7 +382,7 @@ test('a vivid, truthful action scene is published instead of the stock line',asy
  const scene=await adaptiveScene(r.state,r.context,undefined,planner([],keep,[line]));
  const text=scene.narration.join(' ');
  assert.equal(scene.narrationSource,'ai');assert(text.includes(line));assert.doesNotMatch(text,/You strike and drive back/);
- assert(left>1);assert.match(text,/raiders remain/);assert.match(text,/You lose \d+ health/);
+ assert(left>1);assert.match(text,/raiders remain/);assert.match(text,/lose \d+ health/);
 });
 test('narration that contradicts the result is rejected and the player still learns the truth',async()=>{
  for(const bad of ['You charge and the raiders scatter into the hills. The road is clear.','You swing wide and the last raider turns pale.','You press on and nine raiders remain.']){
@@ -432,4 +432,17 @@ test('coming home is about what the hero just did, and keeps the healing visible
  const scene=await adaptiveScene(r.state,r.context,undefined,async m=>{seen=JSON.parse(m[1].content).homecoming;return JSON.stringify({narration:['Mara meets you at the gate. “The sky is dark again, Finn. You did that.”']});});
  assert.equal(seen.title,'The Rift');assert.equal(seen.status,'completed');
  const text=scene.narration.join(' ');assert.match(text,/You did that/);assert.match(text,/You recover 2 health/);
+});
+
+test('a rejected goal tells the narrator exactly which goals exist, and the backup intro still feels like a scene',async()=>{
+ const s=await hero(),seen=[];
+ const scene=await adaptiveScene(s,{event:'arrival'},undefined,async m=>{const p=JSON.parse(m[1].content);seen.push(p);return JSON.stringify({quest:{title:'Nope',premise:'Nope',goals:['invented']},choices:[],narration:['Mara waves.']});});
+ assert(seen[0].allowedGoalIds.includes('monsters'));assert.match(seen[1].validationFeedback,/must be exactly one of: .*monsters/);
+ assert.notEqual(scene.objective,scene.objectives[0].label);assert.match(scene.narration[0],/Mara catches your eye/);
+});
+test('past-tense drafts get one rewrite, and an unexplained wound is always given a cause',async()=>{
+ const s=await fight(16),r=executeAdaptive(s,proposal('act','bandits','Fight',{method:'force'}),max);let n=0;
+ const lines=['You lunged from the brush and you scrambled over the cart.','You lunge from the brush and vault the cart, scattering crates.'];
+ const scene=await adaptiveScene(r.state,r.context,undefined,async m=>planner([],keep,[lines[Math.min(n++,1)]])(m));
+ const text=scene.narration.join(' ');assert.match(text,/You lunge from/);assert.match(text,/take a hit before you can pull clear, and lose \d+ health/);
 });
