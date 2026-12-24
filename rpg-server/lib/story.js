@@ -9,7 +9,7 @@ import {newHero} from './player.js';
 import {playerScene,playerText,privateMoney} from './player-view.js';
 import {townServices,townAction} from './town.js';
 import {canonFor} from './canon.js';
-export const BUILD='B23',VERSION=5;
+export const BUILD='B24',VERSION=5;
 const copy=structuredClone;
 function sync(s,snap){s.live=true;s.world=geography(snap.state);s.snapshotTick=snap.tick;s.worldDay=snap.worldDay;s.worldHour=snap.worldHour;s.nextWorldAt=snap.nextAt;s.worldEvents=(snap.events||[]).slice(0,10).map(e=>e.summary);return s;}
 export function begin(input,snap){const h=newHero(input);return arrive(sync({kind:'living-preview',adventureId:'briarwatch-living',engineVersion:VERSION,turn:0,history:[],location:'village',deeds:[],bonds:{},passed:[],...h},snap));}
@@ -145,7 +145,7 @@ export async function tell(s,ctx,onNarration,provider=callDM){
   narration=r?.narration;
   if(!q.title){q.title='Trouble in '+NAMES.village;q.goal='Deal with this: '+say(s.world,q.fact,t);q.who='leader';}
   if(wantsProse&&!narration){source='rules';narration=[ctx.event==='arrival'?NAMES.leader+' finds you, out of breath. “I need you. '+lower(say(s.world,q.fact,t))+'. '+FACTS[q.fact].about+'”':ctx.outcome.won?'It works, though it is not over yet. Right now, '+say(s.world,q.fact,t)+'.':'It goes wrong, and you barely get clear. Right now, '+say(s.world,q.fact,t)+'.'];}
-  let list=r?.good||[];if(list.length<4)list=ideas(s,{ideas:[]},[...list.map(compiled=>({compiled})),...plain(s)],true).good;
+  let list=r?.good||[];if(list.length<3)list=ideas(s,{ideas:[]},[...list.map(compiled=>({compiled})),...plain(s)],true).good;
   setChoices(s,list,ctx.event==='ideas'?(s.pending?.rerolls||0)+1:0);
   if(!wantsProse)narration=(s.history||[]).at(-1)?.narration||['You think it over again.'];
  }

@@ -44,7 +44,7 @@ test('whole adventures: no dead ends, no leaks, honest numbers',async()=>{
    assert(scene.narration.length&&scene.narration.every(x=>x.trim()));
    let input;if(scene.action.type==='roll'){input={auto:true};beats++;}
    else if(scene.action.type==='end'){ends[scene.action.status]=(ends[scene.action.status]||0)+1;if(scene.action.status==='completed'){lengths.push(beats);assert(scene.victory.before!==scene.victory.after||true);assert(scene.victory.xp>=50);}beats=0;if(scene.action.quiet)break;input={id:'return'};}
-   else{const ids=scene.action.options.map(o=>o.id);assert.equal(ids.filter(x=>x.length===1).length,4,'four ideas');input={id:pick(ids.filter(x=>x!=='decline'&&(x!=='more'||Math.random()<.1)))};if(Math.random()<.02)input={id:'decline'};seen.set(open(scene.token).quest.fact,1);}
+   else{const ids=scene.action.options.map(o=>o.id);assert(ids.filter(x=>x.length===1).length>=3,'at least three ideas');input={id:pick(ids.filter(x=>x!=='decline'&&(x!=='more'||Math.random()<.1)))};if(Math.random()<.02)input={id:'decline'};seen.set(open(scene.token).quest.fact,1);}
    const r=await step(open(scene.token),input,see(open(scene.token),500+k),provider);scene=r.scene;if(scene.lastRoll)assert(scene.lastRoll.roll>=1&&scene.lastRoll.roll<=20);
   }
  }
