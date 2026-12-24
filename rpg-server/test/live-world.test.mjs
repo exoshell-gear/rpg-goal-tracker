@@ -88,3 +88,19 @@ test('guards reserve real personnel and release on abandoning',async()=>{
  const c=await liveTurn({existing:open(b.token),token:b.token,input:{id:b.action.options.find(x=>x.label.includes('Decline')).id}},undefined,opts);
  assert.equal(c.action.type,'end');assert.equal(db.world.expeditionParties[id],undefined);assert.deepEqual(c.character.companions,[]);
 });
+
+test('adaptive transactions generate new plans and commit recruits and dice idempotently',async()=>{
+ const {adaptiveScene}=await import('../lib/adaptive-dm.js');
+ const provider=async messages=>{const x=JSON.parse(messages[1].content);let choices=[];
+  if(x.event==='arrival')choices=[{verb:'talk',target:'guards',label:'Find help'},{verb:'travel',target:'road',label:'Go to the road'}];
+  else if(x.event==='result')choices=x.world.contact==='guards'?[{verb:'recruit',target:'guards',term:'share',label:'Offer share'},{verb:'travel',target:'road',label:'Go alone'}]:[{verb:'travel',target:'road',label:'Go'}];
+  return JSON.stringify({narration:['The villagers need help.'],...(x.event==='arrival'?{quest:{title:'Roadside rescue',premise:'Help the travelers',goals:['travelers']}}:{}),choices});
+ };
+ const db=fakeDb(),opts={db,adaptive:true,render:(s,c)=>adaptiveScene(s,c,undefined,provider),random:s=>s};
+ let a=await liveTurn({identity:{mode:'custom',className:'Warrior'}},undefined,opts);assert.equal(a.engineVersion,4);assert.equal(db.world.gold,80);
+ let b=await liveTurn({existing:open(a.token),token:a.token,input:{id:'a'}},undefined,opts);assert.equal(open(b.token).contact,'guards');
+ let c=await liveTurn({existing:open(b.token),token:b.token,input:{id:'a'}},undefined,opts);assert.equal(c.action.type,'roll');
+ const args={existing:open(c.token),token:c.token,input:{auto:true}};
+ let d=await liveTurn(args,undefined,opts);assert.deepEqual(d.character.companions,['Village guards']);assert.equal(db.world.expeditionParties[open(d.token).liveId].guards,2);
+ assert.deepEqual(await liveTurn(args,undefined,opts),d);
+});

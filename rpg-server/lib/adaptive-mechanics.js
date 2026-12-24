@@ -1,0 +1,217 @@
+// Universal verbs execute against typed world objects. The model never writes world fields.
+import {randomInt} from 'node:crypto';
+import {geography,damageDieFor} from './adventure-rules.mjs';
+import {worldObjects,goalMet,goalsMet,targetById,readAmount} from './world-ontology.js';
+import {partyOptions,recruit} from './party.js';
+import {townServices,townAction} from './town.js';
+const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
+const count=(w,k)=>Number(w[k]||0);
+const add=(w,k,v)=>w[k]=Math.max(0,count(w,k)+v);
+const rollDefault=sides=>randomInt(1,sides+1);
+const methods={
+ force:{skill:'might',risk:4,verb:'fight'},ambush:{skill:'wits',risk:2,verb:'ambush'},stealth:{skill:'wits',risk:2},distract:{skill:'presence',risk:2},guard:{skill:'might',risk:3},scout:{skill:'wits',risk:1},study:{skill:'wits',risk:2},magic:{skill:'wits',risk:1,verb:'ward'},persuade:{skill:'presence',risk:1},ransom:{skill:'presence',risk:2},trade:{skill:'presence',risk:1},escort:{skill:'might',risk:3}
+};
+const kindMethods={hostile:['force','ambush','distract','magic'],captives:['stealth','distract','force','ransom'],magic:['study','magic','force'],work:['guard','scout'],resource:['guard','scout','stealth'],convoy:['escort','scout'],occupation:['force','stealth','magic']};
+export const VERBS={
+ travel:'Move to a known map location. No roll or remote effect.',
+ talk:'Approach a real character at their location. Opens a conversation.',
+ recruit:'Negotiate support with a person you are talking to. Terms: share, free, gift, favor; NPC may refuse.',
+ claim:'Ask a contacted NPC to honor an agreed favor that is already fulfilled.',
+ investigate:'Scout a local object for information and a bonus on the next check. Cannot resolve it.',
+ act:'Interact with the local object using a valid method for its kind. A roll resolves actual effects.',
+ dragon:'Ask the dragon for a real capability: feed, hunt, request-scale, reassure. Must be at the peak.',
+ deliver:'Deliver cargo already collected to the relevant recipient in Briarwatch.',
+ shop:'Buy an actual available item at the village shop.',
+ use:'Use an item already carried.',
+ rest:'Rest in the village.',
+ decline:'Decline the assignment or withdraw.',
+ return:'Return to Briarwatch when the adventure is finished.'
+};
+export const METHODS=kindMethods;
+const activeGoals=s=>[...(s.quest?.goals||[]),...(s.agreement&&!s.agreement.fulfilled?[s.agreement.goal]:[])];
+function relevant(s,o){
+ const gs=activeGoals(s);
+ return gs.some(g=>g.id===o.id||g.at===o.at&&['hostile','occupation'].includes(o.kind))||s.agreement?.npc===o.id||o.kind==='dragon'&&gs.some(g=>g.actor==='dragon'||g.id==='monsters')||s.cargo?.some(c=>c.id===o.id);
+}
+const availableAllies=s=>partyOptions(s.quest?s:{...s,quest:{status:'active',conditions:[]}},[]); // actual shared-world availability
+export function actionContext(s){
+ const objects=worldObjects(s.world),goals=activeGoals(s);
+ return {location:s.location,contact:s.contact||null,party:s.player.party||[],availableAllies:availableAllies(s).map(x=>x.id),agreement:s.agreement||null,cargo:s.cargo||[],knownIntel:s.intel||[],alerted:s.alerted||[],goals:goals.map(g=>({id:g.id,done:goalMet(s.world,g)})),objects:objects.map(({field,source,cost,workers,...o})=>({...o,related:relevant(s,o),...(o.kind==='work'?{materialsReady:Object.entries(cost||{}).every(([k,v])=>count(s.world,k)>=v)}:{})})),shop:townServices(s)?.shop?.filter(g=>g.stock&&s.player.gold>=g.price).map(({id,name,price})=>({id,name,price}))||[],items:townServices(s)?.consumables?.map(({id,name})=>({id,name}))||[]};
+}
+const fail=(m)=>{throw Error(m)};
+function route(w,from,to){const seen=new Set([from]),q=[from];while(q.length){const a=q.shift();if(a===to)return true;for(const e of w.map.links){const b=e[0]===a?e[1]:e[1]===a?e[0]:null;if(b&&!seen.has(b)){seen.add(b);q.push(b)}}}return false;}
+function cleanLabel(v){if(typeof v!=='string'||v.trim().length<2||v.length>100)return '';return v.trim().replace(/[\r\n]/g,' ');}
+const nameAt=(s,id)=>s.world.map.nodes.find(x=>x.id===id)?.name||id;
+// A proposal describes an intention, not a DC, success, reward or effect.
+export function compileAction(s,raw){
+ if(!raw||typeof raw!=='object'||!Object.hasOwn(VERBS,raw.verb))fail('Unknown verb');
+ const {verb,target,method,term,favor,capability}=raw, label=cleanLabel(raw.label);
+ if(!label)fail('Missing short choice label');
+ const a={verb,target,method,term,favor,capability,label};
+ const obj=targetById(s,target),gs=activeGoals(s),local=obj?.at===s.location,w=s.world,p=s.player,q=s.quest;
+ if(verb==='decline')return {...a,label:s.location==='village'?'Decline and see other adventures':'Withdraw from this adventure',roll:false};
+ if(verb==='return'){if(q?.status==='active')fail('Quest still active');return {...a,label:s.location==='village'?'Find another adventure':'Return to Briarwatch',roll:false};}
+ if(p.hp<=0)fail('Player unconscious');
+ if(!q||q.status!=='active')fail('No active quest');
+ if(verb==='travel'){
+  if(!w.map.nodes.some(n=>n.id===target)||target===s.location||!route(w,s.location,target))fail('Invalid destination');
+  const destinations=new Set(gs.map(g=>g.at));if(gs.some(g=>g.actor==='dragon'||g.id==='monsters'))destinations.add('peak');
+  if(target!=='village'&&!destinations.has(target))fail('Destination is unrelated to the current adventure');
+  return {...a,roll:false,label:'Travel to '+nameAt(s,target)};
+ }
+ if(verb==='talk'){
+  if(!obj||!local||obj.kind!=='person'||s.contact===target)fail('Cannot talk to that person here');
+  return {...a,roll:false,label:'Speak with '+obj.name};
+ }
+ if(verb==='shop'){
+  if(!townServices(s)?.shop?.some(g=>g.id===target&&g.stock&&p.gold>=g.price&&!(g.kind==='gear'&&g.owned)))fail('Purchase unavailable');
+  const item=townServices(s).shop.find(g=>g.id===target);return {...a,roll:false,label:'Buy '+item.name+' ('+item.price+' gold)'};
+ }
+ if(verb==='use'){
+  if(!townServices(s)?.consumables?.some(g=>g.id===target))fail('Item unavailable');
+  return {...a,roll:false,label:'Use '+townServices(s).consumables.find(g=>g.id===target).name};
+ }
+ if(verb==='rest'){
+  if(s.location!=='village'||p.hp===p.maxHp||p.gold<4)fail('Cannot rest now');
+  return {...a,roll:false,label:'Rest at the inn (4 gold)'};
+ }
+ if(verb==='deliver'){
+  const cargo=s.cargo?.find(c=>c.id===target);if(s.location!=='village'||!cargo)fail('No cargo to deliver here');
+  return {...a,roll:false,label:'Deliver '+cargo.name};
+ }
+ if(verb==='recruit'||verb==='claim'){
+  if(!local||obj?.kind!=='person'||s.contact!==target||!availableAllies(s).some(x=>x.id===target))fail('Companion unavailable, or speak to them first');
+  if(verb==='claim'){
+   if(s.agreement?.npc!==target||!s.agreement.fulfilled)fail('Favor is not fulfilled');
+   return {...a,roll:false,label:'Ask '+obj.name+' to honor the agreement'};
+  }
+  if(!obj.terms.includes(term))fail('That NPC does not accept this kind of offer');
+  if(term==='favor'){
+   const f=targetById(s,favor);
+   if(s.agreement||!f?.goal||!obj.interests.includes(favor)||goalMet(w,f)||gs.some(g=>g.id===favor))fail('Favor needs a real unmet NPC interest separate from the main goal');
+   return {...a,roll:true,skill:'presence',risk:0,dc:8,name:obj.name,label:'Offer to help '+obj.name+' with '+f.name.toLowerCase()+' in exchange for aid'};
+  }
+  if(term==='share'&&p.party?.some(x=>x.id===target))fail('Already recruited');
+  if(term==='gift'&&count(w,'elfMushrooms')<2)fail('No mushrooms available');
+  const prior=(s.negotiationFailures||{})[target]||0;
+  return {...a,roll:true,skill:'presence',risk:0,dc:cap((term==='free'?12:8)+prior,4,18),name:obj.name,label:term==='share'?'Offer the guards a share of the reward':term==='gift'?'Offer glowing mushrooms in exchange for help':'Ask '+obj.name+' to join you'};
+ }
+ if(verb==='investigate'){
+  if(!obj||!local||!relevant(s,obj)||!['hostile','captives','magic','work','occupation','resource','convoy'].includes(obj.kind)||s.intel?.includes(target))fail('Nothing new to investigate here');
+  return {...a,roll:false,label,name:obj.name};
+ }
+ if(verb==='dragon'){
+  if(s.location!=='peak'||target!=='dragon'||!obj||!relevant(s,obj))fail('Dragon not part of this encounter');
+  const allowed=capability==='feed'&&gs.some(g=>g.id==='dragon-hunger')&&count(w,'dragonHunger')>=8&&count(w,'food')>=8||
+   capability==='hunt'&&gs.some(g=>g.id==='monsters')&&count(w,'forestMonsters')>0||
+   capability==='request-scale'&&gs.some(g=>g.id==='dragon-scale')&&count(w,'dragonHunger')<=5&&count(w,'dragonFavor')>=1&&!s.cargo?.some(c=>c.id==='dragon-scale')||
+   capability==='reassure'&&gs.some(g=>g.id==='dragon-trust')&&count(w,'dragonFavor')<0&&count(w,'dragonHunger')<8;
+  if(!allowed)fail('Dragon capability not available in this situation');
+  return {...a,roll:true,skill:'presence',dc:cap(10+Math.floor(count(w,'dragonHunger')/3)-Math.floor(count(w,'dragonFavor')/2),5,18),risk:3,name:obj.name};
+ }
+ if(verb!=='act'||!obj||!local||!relevant(s,obj)||!kindMethods[obj.kind]?.includes(method))fail('Action is not supported by this local object');
+ if(obj.kind==='resource'&&obj.actor==='dragon')fail('Ask the dragon rather than collect a scale yourself');
+ if(obj.kind==='resource'&&s.cargo?.some(c=>c.id===target))fail('Already carrying these supplies');
+ if(method==='ambush'&&s.alerted?.includes(target))fail('Enemies are alerted');
+ if(method==='magic'&&(!(p.className==='Mage'||p.party?.some(x=>x.id==='wizard'))||count(w,'mana')<2))fail('Magic requires an available caster and crystals');
+ if(method==='ransom'&&(obj.captor!=='bandits'||p.gold<4))fail('No affordable ransom to these captors');
+ if(obj.kind==='work'&&(!count(w,obj.workers)||!Object.entries(obj.cost||{}).every(([k,v])=>count(w,k)>=v)))fail('Workers or materials unavailable');
+ if(obj.kind==='resource'&&obj.worker==='workers'&&count(w,'workers')<1)fail('No workers available');
+ if(obj.kind==='resource'&&obj.source&&count(w,obj.source)<1)fail('No materials available');
+ const m=methods[method],danger=worldObjects(w).filter(x=>x.at===s.location&&x.kind==='hostile').reduce((n,x)=>n+x.amount,0);
+ const scouting=s.intel?.includes(target)?2:0,party=(p.party||[]).filter(x=>x.skills?.includes(m.skill)).length;
+ let dc=8+Math.ceil(danger/3)+(method==='force'?2:method==='ambush'?-1:0)+(obj.kind==='magic'?Math.ceil(obj.amount/4):0)-scouting;
+ if(w.weather==='storm')dc++;
+ if(s.failed?.target===target&&s.failed?.method===method)dc+=2;
+ if(obj.kind==='work'&&danger===0)dc-=2;
+ const risk=Math.max(0,(danger||obj.kind==='magic'||obj.kind==='occupation'?m.risk:0)-(p.equipment?.includes('Forged armor')?1:0)-(p.party?.some(x=>['guards','witch'].includes(x.id))?1:0));
+ if(method==='force'&&p.equipment?.includes('Tempered weapon'))dc--;
+ return {...a,roll:true,skill:m.skill,dc:cap(dc,4,20),risk,name:obj.name,damageDie:obj.kind==='hostile'&&['force','ambush','magic'].includes(method)?damageDieFor(p,{verb:m.verb}):null};
+}
+function diff(before,after){return Object.fromEntries(Object.keys(after).filter(k=>typeof after[k]!=='object'&&before[k]!==after[k]).map(k=>[k,{before:before[k],after:after[k]}]));}
+function clearCourier(w){Object.assign(w,{dragonCouriersMissing:0,dragonConvoyStage:'idle',dragonConvoyFood:0,dragonConvoyGuards:0,dragonConvoyDue:0,dragonConvoyCaptor:''});}
+function removeHostile(w,o,amount,method){
+ const hit=Math.min(o.amount,amount);add(w,o.field,-hit);
+ if(o.field==='goblinFighters'){
+  if(o.at===w.goblinFront&&o.at!=='camp')add(w,'goblinFrontCount',-hit);else w.goblinFrontCount=Math.min(count(w,'goblinFrontCount'),count(w,'goblinFighters'));
+  // Reclassify fighters instead of creating or deleting population.
+  add(w,method==='distract'?'goblinWorkers':'goblinInjured',hit);
+ }
+ return hit;
+}
+function successful(s,a,random){
+ const w=s.world,p=s.player,o=targetById(s,a.target),method=a.method;
+ if(a.verb==='recruit'){
+  if(a.term==='favor'){s.agreement={npc:a.target,goal:targetById(s,a.favor),fulfilled:false};return {message:o.name+' agrees to help if you fulfill the favor first.'};}
+  const message=recruit(s,a.target,[]);if(a.term==='share')s.rewardShare=(s.rewardShare||0)+2;
+  return {message:message+(a.term==='share'?' They will take two gold from your eventual reward.':'')};
+ }
+ if(a.verb==='dragon'){
+  if(a.capability==='feed'){add(w,'food',-8);w.dragonHunger=0;w.dragonFavor=Math.min(10,count(w,'dragonFavor')+1);return {message:'The dragon eats her fill and lets you leave.'};}
+  if(a.capability==='hunt'){const k=count(w,'forestMonsters');w.forestMonsters=0;add(w,'dragonHunger',-Math.min(12,k*2));w.dragonFavor=Math.min(10,count(w,'dragonFavor')+1);return {message:'The dragon takes flight and destroys the monster pack.',encounter:{before:k,removed:k,remaining:0}};}
+  if(a.capability==='request-scale'){s.cargo??=[];s.cargo.push({id:'dragon-scale',name:'the shed scale',field:'wizardReagents',amount:2});w.dragonFavor=Math.max(-10,count(w,'dragonFavor')-1);return {message:'The dragon permits you to take a shed scale. You still need to bring it to Auren.'};}
+  w.dragonFavor=Math.min(0,count(w,'dragonFavor')+3);return {message:'The dragon listens and her hostility softens.'};
+ }
+ if(method==='magic')add(w,'mana',-2);
+ if(o.kind==='hostile'){
+  const power=a.damageDie?random(a.damageDie):null;
+  const hit=removeHostile(w,o,method==='distract'?Math.max(1,Math.ceil(o.amount/2)):Math.max(1,1+Math.ceil((power||3)/3)+(p.party?.length||0)),method);
+  return {message:'You drive back '+hit+' '+o.name+'. '+(o.amount-hit?'Others remain.':'The immediate group is gone.'),encounter:{before:o.amount,removed:hit,remaining:o.amount-hit},damageDice:power?{die:a.damageDie,roll:power}:null};
+ }
+ if(o.kind==='captives'){
+  if(method==='ransom'){p.gold-=4;add(w,'raiderLoot',4);}
+  const k=Math.min(o.amount,method==='force'?2:3);add(w,o.field,-k);
+  if(o.id==='couriers'&&count(w,o.field)===0)clearCourier(w);
+  return {message:'You free '+k+' '+(o.id==='apprentice'?'missing apprentice':o.id==='couriers'?'couriers':'travelers')+' and get them away from danger.'};
+ }
+ if(o.kind==='magic'){add(w,o.field,-(method==='magic'?8:6));if(!count(w,o.field))w.riftQuietUntil=(s.snapshotTick||0)+3;return {message:count(w,o.field)?'The rift shrinks, but the magic still holds.':'The tear closes and the rune stones go dark.'};}
+ if(o.kind==='occupation'){w[o.field]=o.goal.value;return {message:'The villagers regain access to '+nameAt(s,o.at)+'. Hostile patrols elsewhere remain.'};}
+ if(o.kind==='work'){for(const [k,v] of Object.entries(o.cost||{}))add(w,k,-v);add(w,o.field,o.direction*o.step);return {message:'The crew completes real repairs under your protection.'};}
+ if(o.kind==='convoy'){w.dragonHunger=0;w.dragonFavor=Math.min(10,count(w,'dragonFavor')+1);w.dragonDeliveries=count(w,'dragonDeliveries')+1;clearCourier(w);s.location='peak';return {message:'The couriers reach the peak with the food. The dragon eats and the couriers set off home.'};}
+ if(o.kind==='resource'){
+  const k=Math.min(o.step,o.source?count(w,o.source):o.step);if(o.source)add(w,o.source,-k);
+  s.cargo??=[];s.cargo.push({id:o.id,name:o.name.toLowerCase(),field:o.field,amount:k});
+  return {message:'You secure '+o.name.toLowerCase()+'. Bring the supplies back to Briarwatch.'};
+ }
+ fail('Unsupported object');
+}
+export function executeAdaptive(s,raw,random=rollDefault){
+ const a=compileAction(s,raw),w=s.world,p=s.player,before=structuredClone(w),start={hp:p.hp,gold:p.gold,xp:p.xp,level:p.level},from=s.location;
+ let outcome={message:''},success=true,die=null;
+ if(a.roll){
+  const main=p.mainSkill||'might',level=a.skill===main?Math.min(3,Math.floor((p.level-1)/2)):0,bonus=(p.skills?.[a.skill]||0)+level+(p.party||[]).filter(x=>x.skills?.includes(a.skill)).length;
+  die=random(20);success=die!==1&&(die===20||die+bonus>=a.dc);
+  if(a.verb==='act'&&a.damageDie&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
+  if(success)outcome=successful(s,a,random);
+  else{
+   if(a.risk>0)p.hp=Math.max(0,p.hp-Math.min(a.risk,random(4)));
+   if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
+   s.failed={target:a.target,method:a.method};outcome={message:a.verb==='recruit'?a.name+' refuses these terms.':a.verb==='dragon'?'The dragon refuses your request.':'Your approach fails.'+(start.hp>p.hp?' You are hurt.':'')};
+  }
+  if(a.verb==='act'&&['hostile','captives','occupation'].includes(targetById({world:before},a.target)?.kind)){s.alerted??=[];if(!s.alerted.includes(a.target))s.alerted.push(a.target);}
+  if(success)s.failed=null;
+ }else if(a.verb==='travel'){s.location=a.target;s.contact=null;outcome.message='You travel from '+nameAt(s,from)+' to '+nameAt(s,a.target)+'.';}
+ else if(a.verb==='talk'){s.contact=a.target;outcome.message='You approach '+targetById(s,a.target).name+'.';}
+ else if(a.verb==='investigate'){s.intel??=[];s.intel.push(a.target);outcome.message='You study '+a.name+' and find a better way to approach it.';}
+ else if(a.verb==='claim'){outcome.message=recruit(s,a.target,[]);s.agreement=null;}
+ else if(a.verb==='deliver'){
+  const c=s.cargo.find(x=>x.id===a.target);add(w,c.field,c.amount);s.cargo=s.cargo.filter(x=>x.id!==a.target);outcome.message='You deliver '+c.name+' to the people who need it.';
+ }else if(a.verb==='shop'||a.verb==='use'){const r=townAction(s,a.verb==='shop'?{shop:a.target}:{useItem:a.target},random);outcome=r.context.outcome;}
+ else if(a.verb==='rest'){p.gold-=4;add(w,'gold',4);p.hp=p.maxHp;outcome.message='You rest at the inn and recover.';}
+ else fail('Session verb handled separately');
+ if(s.agreement&&!s.agreement.fulfilled&&goalMet(w,s.agreement.goal))s.agreement.fulfilled=true;
+ s.world=geography(w);
+ if(s.quest?.status==='active'){
+  s.quest.history??=[];s.quest.history.push({turn:s.turn,verb:a.verb,target:a.target,method:a.method,success,outcome:outcome.message});
+  if(s.quest.history.length>40)s.quest.history.shift();
+  if(p.hp<=0){s.quest.status='failed';const loss=Math.ceil(p.gold/2);p.gold-=loss;s.location='village';outcome.message+=' You collapse and are carried back to Briarwatch.'+(loss?' You lose some gold.':'');}
+  else if(goalsMet(s.world,s.quest)){
+   s.quest.status='completed';const share=Math.min(4,s.rewardShare||0),pay=8-share;
+   add(w,'gold',-Math.min(8,count(w,'gold')));p.gold+=pay;
+   const xp=50+Math.min(50,s.quest.history.filter(x=>x.success&&['act','dragon'].includes(x.verb)).length*10);p.xp+=xp;const old=p.level;p.level=1+Math.floor(p.xp/100);
+   if(p.level>old){const k=2*(p.level-old);p.maxHp+=k;p.hp=Math.min(p.maxHp,p.hp+k);}
+   outcome.message+=' Your assignment is complete.';
+  }
+ }
+ return {state:s,context:{event:s.quest?.status==='active'?'result':'end',attempt:a,outcome:{...outcome,dice:die===null?null:{roll:die,success},changes:diff(before,s.world)},from,worldChanged:true,playerChanges:{healthLost:start.hp-p.hp,goldEarned:p.gold-start.gold,xpEarned:p.xp-start.xp,levelsGained:p.level-start.level},lastRoll:die===null?null:{die:20,roll:die,success}}};
+}

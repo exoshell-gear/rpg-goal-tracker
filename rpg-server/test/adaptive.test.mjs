@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {beginAdaptive,adaptiveScene,adaptiveTransition} from '../lib/adaptive-dm.js';
+import {compileAction,executeAdaptive} from '../lib/adaptive-mechanics.js';
+import {worldObjects,opportunities} from '../lib/world-ontology.js';
+import {geography} from '../lib/adventure-rules.mjs';
+import {open} from '../lib/engine.js';
+process.env.DEEPINFRA_API_KEY='local-test';
+const base=geography({version:2,loreVersion:1,control:'villagers',farmControl:'villagers',mineControl:'villagers',woodsControl:'shared',relations:'uneasy',goblins:12,goblinFighters:4,goblinFront:'camp',population:48,workers:18,craftsmen:6,warriors:8,mage:1,food:180,wood:36,ore:12,mana:8,gold:40,defense:20,forestMonsters:8,roadRaiders:5,roadDamage:4,missingTravelers:2,riftPressure:5,dragonHunger:1,dragonFavor:3,dragonConvoyStage:'idle',wizardReagents:0,salvage:3,herbs:5,mooncaps:5,elfMushrooms:1,shopGold:20,minorPotions:4,shopWeapons:3,shopArmor:3,expeditionParties:{}});
+const snap=(state=base,tick=100)=>({id:'briarwatch',caughtUp:true,tick,worldDay:5,worldHour:12,state,events:[{summary:'Bandits blocked the road.'}]});
+const max=s=>s;
+const proposal=(verb,target,label,extra={})=>({verb,target,label,...extra});
+const hero=async()=>{const {state}=await beginAdaptive({mode:'custom',className:'Warrior',name:'Finn'},snap());state.live=true;state.liveId='test';return state;};
+const q=(s,ids)=>{const gs=worldObjects(s.world).filter(x=>ids.includes(x.id));s.quest={title:'Test',premise:'Test',status:'active',goals:gs,conditions:gs.map(g=>({field:g.field,...g.goal})),history:[]};};
+const planner=(goals,choices,narration=['Mara points to the forest. “We need your help.”'])=>async messages=>{const p=JSON.parse(messages[1].content);return JSON.stringify({narration,...(p.event==='arrival'?{quest:{title:'A dangerous journey',premise:'Help the village',goals}}:{}),choices});};
+test('AI-authored plan compiles arbitrary choices from typed verbs, no predefined action IDs',async()=>{
+ const s=await hero();
+ const scene=await adaptiveScene(s,{event:'arrival'},undefined,planner(['monsters'],[proposal('travel','woods','Leave now'),proposal('talk','guards','Find help'),proposal('talk','wizard','Ask Auren')]));
+ assert.equal(scene.narrationSource,'ai');assert.equal(scene.action.options.length,4);assert.equal(scene.location,'Briarwatch');
+ const state=open(scene.token);assert.equal(state.quest.goals[0].id,'monsters');assert.deepEqual(state.pending.options.map(x=>x.proposal.verb),['travel','talk','talk','decline']);
+ const r=adaptiveTransition(state,{id:'b'},snap());assert.equal(r.state.contact,'guards');assert.equal(r.state.location,'village');
+ const offer=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('recruit','guards','Split reward',{term:'share'}),proposal('travel','woods','Go alone')],['The guards look ready for a fight. “We can go if you share the reward.”']));
+ assert.equal(offer.action.options[0].label,'Offer the guards a share of the reward');
+ const a=adaptiveTransition(open(offer.token),{id:'a'},snap());assert.equal(a.state.pending.type,'roll');assert.equal(a.state.player.party?.length||0,0);
+ const roll=adaptiveTransition(a.state,{auto:true},snap(),max);assert.equal(roll.state.player.party[0].id,'guards');assert.equal(roll.state.rewardShare,2);assert.equal(roll.state.world.expeditionParties.test.guards,2);
+});
+test('declining immediately requests a different real problem, even without advancing time',async()=>{
+ const s=await hero(),offer=await adaptiveScene(s,{event:'arrival'},undefined,planner(['monsters'],[proposal('travel','woods','Go'),proposal('talk','wizard','Talk')]));
+ const r=adaptiveTransition(open(offer.token),{id:'decline'},snap());assert.equal(r.context.event,'arrival');assert.equal(r.state.location,'village');assert.equal(r.state.quest,null);assert(!opportunities(r.state).some(x=>x.id==='monsters'));
+ const next=await adaptiveScene(r.state,r.context,undefined,planner(['rift'],[proposal('travel','rift','Visit'),proposal('talk','wizard','Talk')]));
+ assert.equal(next.narrationSource,'ai');assert.equal(open(next.token).quest.goals[0].id,'rift');
+});
+test('NPC favor can generate a detour, carry materials, deliver, then claim support',async()=>{
+ const s=await hero();q(s,['monsters']);s.contact='wizard';
+ const offer=proposal('recruit','wizard','Offer to help',{term:'favor',favor:'reagents'});
+ executeAdaptive(s,offer,max);assert.equal(s.agreement.goal.id,'reagents');assert.equal(s.player.party?.length||0,0);
+ assert.throws(()=>compileAction(s,proposal('claim','wizard','Claim')),/not fulfilled/);
+ executeAdaptive(s,proposal('travel','camp','Travel'),max);assert.equal(s.location,'camp');
+ executeAdaptive(s,proposal('act','reagents','Find salvage',{method:'stealth'}),max);
+ assert.equal(s.world.salvage,0);assert.equal(s.world.wizardReagents,0);assert.equal(s.cargo[0].amount,3);
+ executeAdaptive(s,proposal('travel','village','Return'),max);
+ executeAdaptive(s,proposal('deliver','reagents','Deliver'),max);assert.equal(s.world.wizardReagents,3);assert.equal(s.agreement.fulfilled,true);
+ executeAdaptive(s,proposal('talk','wizard','Ask'),max);executeAdaptive(s,proposal('claim','wizard','Claim'),max);
+ assert.equal(s.player.party[0].id,'wizard');assert.equal(s.quest.status,'active');assert.equal(s.agreement,null);
+});
+test('engine refuses remote action, spoofed outcomes, fake cargo, and magical action without caster',async()=>{
+ const s=await hero();q(s,['monsters']);
+ assert.throws(()=>compileAction(s,proposal('act','monsters','Attack',{method:'force',effect:{forestMonsters:0}})),/local/);
+ assert.throws(()=>compileAction(s,proposal('deliver','dragon-scale','Deliver')),/No cargo/);
+ executeAdaptive(s,proposal('travel','woods','Travel'),max);
+ assert.throws(()=>compileAction(s,proposal('act','monsters','Cast',{method:'magic'})),/caster/);
+ const r=executeAdaptive(s,proposal('act','monsters','Attack',{method:'force',effect:{forestMonsters:0},dc:1,success:true}),()=>1);
+ assert.equal(r.context.lastRoll.success,false);assert.equal(s.world.forestMonsters,8);assert(s.player.hp<12);
+});
+test('dragon hunt is a dynamically proposed alternative to fighting; scale delivery is not implied',async()=>{
+ const s=await hero();q(s,['monsters']);executeAdaptive(s,proposal('travel','peak','Travel'),max);
+ const r=executeAdaptive(s,proposal('dragon','dragon','Ask her to hunt',{capability:'hunt'}),max);
+ assert.equal(s.world.forestMonsters,0);assert.equal(s.quest.status,'completed');assert.equal(s.player.gold,8);assert.equal(s.world.wizardReagents,0);assert(r.context.playerChanges.xpEarned>0);
+});
+test('model failure does not create a scripted substitute assignment',async()=>{
+ const s=await hero(),scene=await adaptiveScene(s,{event:'arrival'},undefined,async()=>'{invalid');
+ assert.equal(scene.narrationSource,'rules');assert.equal(open(scene.token).quest,null);assert.equal(open(scene.token).pending.type,'retry');
+});
+test('roll input cannot override server random and stale world changes never grant an unearned reward',async()=>{
+ const s=await hero();q(s,['monsters']);s.location='woods';s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','monsters','Fight',{method:'force'})}]};
+ let r=adaptiveTransition(s,{id:'a'},snap());assert.equal(r.state.pending.type,'roll');
+ const failed=adaptiveTransition(r.state,{roll:20},snap(),()=>1);assert.equal(failed.context.lastRoll.roll,1);assert.equal(failed.context.lastRoll.success,false);
+ const stale=adaptiveTransition(r.state,{auto:true},snap({...base,forestMonsters:0}),max);assert.equal(stale.state.quest.status,'resolved');assert.equal(stale.state.player.gold,0);
+});

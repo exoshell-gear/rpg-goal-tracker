@@ -1,3 +1,4 @@
+import {adaptiveScene,adaptiveTransition,beginAdaptive,upgradeAdaptive} from './adaptive-dm.js';
 import {syncParty,renewParty,releaseParty} from './party.js';
 import {open} from './engine.js';
 import {createHash,randomUUID} from 'node:crypto';
@@ -33,7 +34,8 @@ export function rebaseLive(existing,input,snapshot,random){
  }
  return proceduralTransition(s,input,random);
 }
-export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,render=proceduralScene,random}={}){
+export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,render,random,adaptive}={}){
+ const useAdaptive=adaptive??(!render||existing?.engineVersion===4);
  const p=db||await database(),id=sessionId(existing,token),turn=existing?.turn??0;
  const client=await p.connect();let record;
  try{
@@ -48,7 +50,9 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
    const release=async(key,amount,world)=>{if(amount===undefined)return;await client.query('DELETE FROM world.quest_escrows WHERE session_id=$1',[key]);world.gold+=amount;changed=true;};
    if(!existing&&replaceToken){const old=open(replaceToken);if(old.liveId&&old.kind==='living-preview'){await release(old.liveId,await getEscrow(old.liveId),snap.state);if(snap.state.expeditionParties?.[old.liveId]){delete snap.state.expeditionParties[old.liveId];changed=true;}}}
    let held=await getEscrow(id);
-   if(existing?.quest?.status==='active'&&existing.pending?.type!=='end'){
+   const upgrade=useAdaptive&&existing&&existing.engineVersion!==4&&(!existing.procedural||existing.location==='village'||existing.pending?.type==='end');
+   const nextAdaptive=useAdaptive&&(!existing||existing.engineVersion===4||upgrade);
+   if(!nextAdaptive&&existing?.quest?.status==='active'&&existing.pending?.type!=='end'){
     existing=structuredClone(existing);
     if(held===undefined&&!existing.quest.rewardReserved){
      held=Math.min(8,snap.state.gold);snap.state.gold-=held;changed=true;
@@ -58,10 +62,12 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
     if(held===undefined)throw Error('This adventure is no longer active. Resume your latest save.');
     existing.quest.reward=8;existing.quest.rewardReserved=true;
    }
-   const result=existing?rebaseLive(existing,input,snap,random):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap}));
+   if(upgrade&&held!==undefined){await release(id,held,snap.state);held=undefined;}
+   const result=nextAdaptive?(existing?(upgrade?upgradeAdaptive(existing,snap,random):adaptiveTransition(existing,input,snap,random)):await beginAdaptive(identity,snap)):(existing?rebaseLive(existing,input,snap,random):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap})));
+   result.state.worldEvents=(snap.events||[]).slice(0,12);
    result.state.liveId=id;result.state.live=true;
    if(result.state.quest?.status!=='active'){if(releaseParty(result.state))changed=true;}else if(renewParty(result.state))changed=true;
-   if(result.context.event==='arrival'){
+   if(!nextAdaptive&&result.context.event==='arrival'){
     await release(id,held,result.state.world);
     const w=result.state.world,amount=Math.min(8,w.gold);
     w.gold-=amount;
@@ -69,7 +75,7 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
      held=amount;await client.query('INSERT INTO world.quest_escrows(session_id,amount) VALUES($1,$2)',[id,held]);changed=true;
     }else{w.gold+=amount;held=0;}
     result.state.rewardEscrow=8;
-   }else if(result.state.quest?.status!=='active'){
+   }else if(!nextAdaptive&&result.state.quest?.status!=='active'){
     if(result.state.quest?.status==='completed'&&held!==undefined)await client.query('DELETE FROM world.quest_escrows WHERE session_id=$1',[id]);
     else await release(id,held,result.state.world);
    }
@@ -85,7 +91,7 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
  let scene=record.scene;
  if(!scene){
   const {state,context}=structuredClone(record.transition);
-  const candidate=await render(state,context);
+  const candidate=await (render||(state.engineVersion===4?adaptiveScene:proceduralScene))(state,context);
   // Concurrent retry narrations may differ: publish exactly one response and its sealed next token.
   scene=(await p.query('UPDATE world.live_turns SET scene=coalesce(scene,$3::jsonb) WHERE session_id=$1 AND turn=$2 RETURNING scene',[id,turn,JSON.stringify(candidate)])).rows[0].scene;
  }
