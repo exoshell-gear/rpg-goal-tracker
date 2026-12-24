@@ -185,7 +185,7 @@ export function compileAction(s,raw){
  const m=methods[method],danger=worldObjects(w).filter(x=>x.at===s.location&&x.kind==='hostile').reduce((n,x)=>n+x.amount,0);
  // Reconnaissance of the captors also helps a rescue, escort or local protection.
  const scouting=s.intel?.includes(target)||localThreats(s,obj).some(t=>s.intel?.includes(t.id))?2:0;
- let dc=8+Math.ceil(danger/3)+(method==='force'?3:method==='ambush'?-1:method==='intimidate'?2:0)+(obj.kind==='magic'?Math.ceil(obj.amount/4):0)-scouting;
+ let dc=8+Math.min(4,Math.ceil(danger/3))+(method==='force'?3:method==='ambush'?-1:method==='intimidate'?2:0)+(obj.kind==='magic'?Math.ceil(obj.amount/4):0)-scouting;
  if(w.weather==='storm')dc++;
  if(s.failed?.target===target&&s.failed?.method===method)dc+=2;
  if(obj.kind==='work'&&danger===0)dc-=2;
@@ -220,6 +220,9 @@ function removeHostile(w,o,amount,method){
  }
  return hit;
 }
+// Big groups break in waves: a clear win always routs a real share of them, so a
+// large battle takes a handful of good decisions, not a dozen identical turns.
+const wave=(amount,share,base)=>Math.max(base,Math.ceil(amount*share));
 function successful(s,a,random){
  const w=s.world,p=s.player,o=targetById(s,a.target),method=a.method;
  if(a.verb==='recruit'){
@@ -236,7 +239,7 @@ function successful(s,a,random){
  if(method==='magic')add(w,'mana',-2);
  if(o.kind==='hostile'){
   const power=a.damageDie?random(a.damageDie):null;
-  const hit=removeHostile(w,o,method==='intimidate'?Math.max(1,Math.ceil(o.amount/3)):method==='trap'?Math.min(2,o.amount):method==='distract'?Math.max(1,Math.ceil(o.amount/2)):Math.max(1,1+Math.ceil((power||3)/3)+(p.party?.length||0)),method);
+  const hit=removeHostile(w,o,method==='intimidate'?Math.max(1,Math.ceil(o.amount/3)):method==='trap'?wave(o.amount,.2,2):method==='distract'?Math.max(1,Math.ceil(o.amount/2)):wave(o.amount,.35,1+Math.ceil((power||3)/3)+(p.party?.length||0)),method);
   const them=hit+' '+plural(o.name,hit);const action=method==='distract'?'Your diversion draws '+them+' away from the area.':method==='trap'?'Your rope snare catches '+them+' and takes '+(hit===1?'it':'them')+' out of the fight.':method==='intimidate'?'The threat is enough: '+(hit===1?'one raider abandons the fight and leaves alive.':hit+' raiders abandon the fight and leave alive.'):method==='ambush'?'Your ambush drives back '+them+'.':method==='magic'?'Your spell drives back '+them+'.':'You strike and drive back '+them+'.';
   return {message:action+' '+(o.amount-hit===1?'One remains.':o.amount-hit?'Others remain.':'The immediate group is gone.'),encounter:{name:o.name,before:o.amount,removed:hit,remaining:o.amount-hit},damageDice:power?{die:a.damageDie,roll:power}:null};
  }
@@ -252,7 +255,7 @@ function successful(s,a,random){
   s.encounters??={};const e=s.encounters[o.id]??={},stage=phase(s,o),hostiles=defenders(s,o);
   if(stage==='opposition'){
    if(method==='stealth'){e.scouted=true;return {message:'You slip past the patrols and identify their positions. Their control of the area remains, but you have an opening for an attack.'};}
-   delete e.secured;const target=hostiles[0],power=random(a.damageDie||6),hit=removeHostile(w,target,Math.max(1,1+Math.ceil(power/3)+(p.party?.length||0)),method);
+   delete e.secured;const target=hostiles[0],power=random(a.damageDie||6),hit=removeHostile(w,target,wave(target.amount,.35,1+Math.ceil(power/3)+(p.party?.length||0)),method);
    const remaining=target.amount-hit;
    return {message:(method==='magic'?'Your spell drives back ':'You break through the patrol and drive back ')+hit+' goblin fighters. '+(remaining?'The remaining '+remaining+' fighters still hold the area.':'The local fighters have been driven off. The entrances still need to be secured.'),encounter:{name:'goblin fighters',before:target.amount,removed:hit,remaining},damageDice:{die:a.damageDie||6,roll:power}};
   }

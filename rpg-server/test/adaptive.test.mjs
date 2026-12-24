@@ -446,3 +446,10 @@ test('past-tense drafts get one rewrite, and an unexplained wound is always give
  const scene=await adaptiveScene(r.state,r.context,undefined,async m=>planner([],keep,[lines[Math.min(n++,1)]])(m));
  const text=scene.narration.join(' ');assert.match(text,/You lunge from/);assert.match(text,/take a hit before you can pull clear, and lose \d+ health/);
 });
+
+test('a huge pack breaks in waves instead of turning into a grind',async()=>{
+ const s=await hero();q(s,['monsters']);s.location='woods';s.world.forestMonsters=23;s.player.maxHp=s.player.hp=60;
+ const dc=compileAction(s,proposal('act','monsters','Lure',{method:'distract'})).dc;assert(dc<=12,'dc '+dc);
+ let wins=0;while(s.quest.status==='active'&&wins<9){executeAdaptive(s,proposal('act','monsters','Fight',{method:'force'}),sides=>sides===20?19:1);wins++;}
+ assert.equal(s.quest.status,'completed');assert(wins>=3&&wins<=6,'wins '+wins);
+});
