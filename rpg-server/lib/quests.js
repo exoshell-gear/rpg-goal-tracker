@@ -10,7 +10,7 @@ const PEOPLE={
  smith:['An old man stops you on the road. He is the village blacksmith.','The blacksmith stops you.'],
  witch:['A young woman with a basket of herbs walks up to you. She is the village witch, and she makes its healing potions.','The witch walks up to you with a friendly smile.'],
  shop:['A man waves you over from his doorway. He runs the only shop in the village.','The shopkeeper waves you over.'],
- wizard:['A man in a burned robe walks up to you. He is a wizard. He looks young, but he is more than 300 years old.','The wizard walks up to you. He looks busy, as always.'],
+ wizard:['A man in a burned robe walks up to you. He is a wizard. He is more than 300 years old, which is still young for a wizard.','The wizard walks up to you. He looks busy, as always.'],
  healer:['A tired woman in a white apron finds you. She is a healer, and she runs the healing house.','The healer from the healing house finds you.'],
  farmer:['A farmer runs up to you, out of breath. He raises the cattle for the village.','One of the farmers runs up to you.'],
  miner:['A man covered in dust stops you. He is one of the miners who dig iron for the village.','One of the miners stops you.'],

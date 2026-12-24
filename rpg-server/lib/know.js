@@ -5,7 +5,7 @@ export const FACTS={
  boy:[/(?<!little |Little )\bboy\b(?! with a wooden)/i,'The blacksmith has a helper, a young boy.'],
  wolf:[/(?<!like a |right )\bwolf\b/i,'The blacksmith’s boy has a magical wolf that is as tall as a cow, and the two of them go everywhere together.'],
  witch:[/\bwitch\b/i,'The village has a witch, a young woman who makes healing potions.'],
- wizard:[/\bwizard\b/i,'A wizard lives in this village. He looks young, but he is over 300 years old.'],
+ wizard:[/\bwizard\b/i,'A wizard lives in this village. He is over 300 years old, which is still young for a wizard.'],
  elves:[/\bel(?:f|ves)\b/i,'High elves live in the woods. They eat glowing mushrooms all day, and everyone thinks they are crazy.'],
  dragon:[/\bdragon\b/i,'A dragon lives on the mountain. She leaves the village alone as long as it feeds her.'],
  shop:[/\bshopkeeper\b/i,'There is only one shop here, and everybody knows the shopkeeper.'],
