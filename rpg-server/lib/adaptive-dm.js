@@ -108,6 +108,15 @@ function sanitize(raw){
  const a=t.map(x=>x.trim());if(a.join(' ').split(/\s+/).length>90||a.some(x=>privateMoney.test(x)))throw Error('Keep the narration brief and private.');
  return a.map(playerText);
 }
+// The actual action menu is rendered separately. Suppress speculative menu
+// recitations in narration, which can mention proposals the compiler rejected.
+function withoutChoiceRecitals(parts,fallback){
+ const result=parts.map(p=>p.split(/(?<=[.!?])\s+/).filter(line=>{
+  if(/["“”]/.test(line)||/(?:^|\s)'[^']{2,}'/.test(line))return true; // preserve actual dialogue
+  return !/\b(?:maybe you (?:can|could|should)|you could|you might (?:try|want)|you can (?!see\b|hear\b|smell\b|feel\b|tell\b|sense\b))\b/i.test(line);
+ }).join(' ').trim()).filter(Boolean);
+ return result.length?result:[fallback||"You pause to consider your next move."];
+}
 function validateQuest(s,proposal,pool){
  if(!proposal||typeof proposal.title!=='string'||!proposal.title.trim()||typeof proposal.premise!=='string'||!proposal.premise.trim()||!Array.isArray(proposal.goals)||proposal.goals.length<1||proposal.goals.length>3)throw Error('Quest must have a title, reason and 1–3 actual goal IDs.');
  const byId=new Map(pool.map(x=>[x.id,x])),gs=proposal.goals.map(id=>byId.get(id));
@@ -238,7 +247,7 @@ export async function adaptiveScene(s,ctx,onNarration,provider=callDM){
     if(ctx.outcome?.encounter?.remaining>0&&/\b(?:all clear|last (?:of the )?(?:goblins|bandits|creatures)|no (?:goblins|bandits|creatures) remain)\b/i.test(prose))throw Error('Enemies remain.');
     if(ctx.event==='arrival'){s.quest=validateQuest(s,raw.quest,pool);if(s.quest.goals.every(g=>g.kind==='magic')&&/\b(?:collect|retrieve|gather|bring back|recover)\b[^.!?]{0,45}\b(?:shards?|crystals?|stones?|relics?)\b/i.test(prose))throw Error('Do not present nonexistent material collection as the objective.');validateOptions(s,raw.choices);}
     else if(ctx.event==='result')validateOptions(s,raw.choices);
-    narration=t;break;
+    narration=['arrival','result'].includes(ctx.event)?withoutChoiceRecitals(t,ctx.outcome?.message||s.quest?.premise):t;break;
    }catch(e){err=e.message?.slice(0,160)||'Invalid response';console.warn('Adaptive DM retry',model,ctx.event,err);s.quest=original;}
   }
  }
