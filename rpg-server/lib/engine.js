@@ -30,7 +30,7 @@ export async function callDM(messages,onNarration,model,timeout){
   const started=Date.now();let first=0,content='',seen=0;
   const res=await fetch('https://api.deepinfra.com/v1/openai/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'},
-    body:JSON.stringify({model,messages,temperature:0.75,max_tokens:1000,...(model.startsWith('deepseek-ai/')?{reasoning_effort:'none'}:{}),stream:true,response_format:{type:'json_object'}}),
+    body:JSON.stringify({model,messages,temperature:0.9,max_tokens:1500,...(model.startsWith('deepseek-ai/')?{reasoning_effort:'none'}:{}),stream:true,response_format:{type:'json_object'}}),
     signal:AbortSignal.timeout(timeout)
   });
   if(!res.ok){const err=Error('The AI service returned '+res.status+'. Please try again.');err.status=res.status;throw err;}

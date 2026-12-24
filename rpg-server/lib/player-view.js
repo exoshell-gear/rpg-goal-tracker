@@ -11,6 +11,7 @@ export function playerScene(scene){
  const {worldFeedback,...view}=scene;const a=view.action;
  if(a?.type==='choice')view.action={type:'choice',options:(a.options||[]).map(({id,label})=>({id,label:playerLabel(label)}))};
  if(a?.type==='roll')view.action={type:'roll',die:a.die,...(a.damageDie?{damageDie:a.damageDie}:{}),reason:playerLabel(a.reason),...Object.fromEntries(['target','modifier','dc','skill','risk'].filter(k=>typeof a[k]==='number'||k==='skill'&&typeof a[k]==='string').map(k=>[k,a[k]]))};
+ if(view.engineVersion>=5){const roll=view.lastRoll?.roll;return {...view,action:a,...(roll?{lastRoll:{roll}}:{lastRoll:undefined}),town:view.town?.shop?{...view.town,shop:view.town.shop.map(g=>({...g,stock:g.stock?1:0}))}:view.town,narration:(scene.narration||[]).map(playerText)};}
  if(view.engineVersion===4){delete view.lastRoll;delete view.playerChanges;if(a?.type==='roll')view.action={type:'roll'};}
  const result=view;
  if(result.questReward)result.questReward={...result.questReward,gold:8};

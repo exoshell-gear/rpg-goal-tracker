@@ -10,8 +10,7 @@ const GOODS=[
 ];
 export function townServices(s){
  if(!s.world.loreVersion)return null;
- const rolling=s.pending?.type==='roll';
- const p=s.player,shop=!rolling&&s.location==='village'&&s.world.control==='villagers'&&p.hp>0;
+ const rolling=s.pending?.type==='roll';const p=s.player,shop=!rolling&&s.location==='village'&&s.world.control==='villagers'&&p.hp>0;
  return {shop:shop?GOODS.filter(g=>g.id!=='ammo'||p.className==='Ranger').map(g=>({...g,stock:s.world[g.stock]||0,owned:g.kind==='gear'?p.equipment.includes(g.name):p.consumables?.[g.id]||0})):null,tavern:!rolling&&s.location==='village'&&s.world.control==='villagers',consumables:GOODS.filter(g=>g.kind==='consumable'&&(p.consumables?.[g.id]||0)>0&&p.hp<p.maxHp&&p.hp>0).map(g=>({id:g.id,name:g.name,description:g.description,owned:p.consumables[g.id]}))};
 }
 export function townAction(s,input,random=(sides)=>randomInt(1,sides+1)){

@@ -65,7 +65,6 @@ function syncMusic(){
   try{localStorage.setItem('veronium-rpg-music-volume',String(musicVolume));localStorage.setItem('veronium-rpg-music-muted',String(musicMuted))}catch{}
 }
 function startMusic(){
-  if(voice==='off'){stopMusic();return;}
   musicWanted=true;$('musicControls').classList.remove('hidden');
   // Use a distinct gain node on browsers with Web Audio (including those that ignore media-element volume).
   if(!musicSource&&audioContext?.state==='running'){
@@ -90,7 +89,7 @@ function persist(){
   updateResume();
 }
 function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Hearth'}
-function chooseVoice(v){voice=migrateVoice(v);$('replay').classList.toggle('hidden',voice==='off');if(voice==='off')stopMusic();else if(game&&!$('game').classList.contains('hidden'))startMusic();try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
+function chooseVoice(v){voice=migrateVoice(v);$('replay').classList.toggle('hidden',voice==='off');if(game&&!$('game').classList.contains('hidden'))startMusic();try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
 chooseVoice(voice);
 function stopAudio(){playVersion++;playing=false;speechPaused=false;if(mediaCancel){const cancel=mediaCancel;mediaCancel=null;cancel()}if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$('pause').textContent='Pause';$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('audioStatus').classList.add('hidden')}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
@@ -156,7 +155,7 @@ function finishNarration(scene,full=true){hideLoading();if(full)storyParagraphs(
 function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent=voiceName(voice)+' could not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{chooseVoice('off');stopAudio();finishNarration(scene,true)}}
 async function narrate(scene){
   stopAudio();const v=playVersion;activeScene=scene;$('actionArea').classList.add('hidden');$('voiceNotice').classList.add('hidden');
-  if(voice==='off'){finishNarration(scene,true);return}
+  if(voice==='off'||scene.action?.type==='roll'){finishNarration(scene,true);return}
   const selected=voice,useDevice=selected==='browser';
   playing=true;loadingAudio('Preparing '+voiceName(useDevice?'browser':selected)+'…');$('pause').classList.remove('hidden');$('skip').classList.remove('hidden');
   const prefetch=useDevice?[]:scene.narration.map((_,i)=>getAudio(scene,i,selected).then(url=>({url}),error=>({error})));
@@ -176,10 +175,32 @@ async function narrate(scene){
   if(v===playVersion)finishNarration(scene,false)
 }
 function renderGame(scene,play=true){show('game');$('location').textContent=scene.location;$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));goals.classList.toggle('hidden',!scene.objectives?.length);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;if(play)narrate(scene);else finishNarration(scene)}
-// Legacy saved roll screens may still exist. Only the server can roll.
-function renderDice(area,a){const b=el('button','Continue action','primary');b.onclick=()=>advance({auto:true});area.append(b)}
-function renderAction(){if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
-if(a.type==='choice'){area.append(el('p','What do you do?','action-title'));for(const o of a.options){if(o.id==='rest'||o.id==='supplies'){const b=el('button',o.label,'secondary inn-action');b.onclick=()=>advance({id:o.id});area.append(b);continue}const b=el('button',null,'choice');const label=el('span',o.label,'choice-label');b.append(label,el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}}else if(a.type==='roll'){renderDice(area,a)}else if(a.type==='end'){area.append(el('p',a.outcome,'end-title'));if(a.rest){const b=el('button',a.rest.label,'secondary');b.onclick=()=>advance({id:'rest'});area.append(b)}if(a.quiet&&a.nextWorldAt){const countdown=el('p','','action-title');const update=()=>{if(!countdown.isConnected)return;const secs=Math.max(0,Math.ceil((Date.parse(a.nextWorldAt)-Date.now())/1000));countdown.textContent=secs?'Check again in '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'):'The world may have changed. Check again.';if(secs)setTimeout(update,1000)};area.append(countdown);update()}if(a.canReturn){const r=el('button',game.character.hp===0?'Recover and return to Mara':a.quiet?'Check for new adventures':a.returnLabel||'Return to Mara','primary');r.onclick=()=>advance({id:'return'});area.append(r)}const b=el('button','Main menu','secondary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}renderServices(area)}
+// The player rolls. The server decides where the die lands, and the story says what it meant.
+const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
+function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
+function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'),el('strong','Roll the dice'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
+let tumble=0;
+function startTumble(){const area=$('actionArea');area.classList.remove('hidden');const d=dieFace('?','tumbling');area.replaceChildren(d);$('thinking').classList.add('hidden');clearInterval(tumble);tumble=setInterval(()=>{d.querySelector('.die-number').textContent=1+Math.floor(Math.random()*20)},90)}
+async function landDie(roll){clearInterval(tumble);if(!roll)return;const area=$('actionArea');const d=dieFace(String(roll),'landed'+(roll===20?' best':roll===1?' worst':''));d.setAttribute('role','status');d.setAttribute('aria-label','You rolled '+roll);area.replaceChildren(d);await sleep(1300);area.classList.add('hidden')}
+function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Quest completed','victory-tag'),el('h3',v.title),el('p',v.goal,'victory-goal'));
+ const change=el('div',null,'victory-change');change.append(el('span',v.before,'was'),el('span','→','arrow'),el('span',v.after,'now'));c.append(change);
+ const gains=el('div',null,'victory-gains');if(v.gold)gains.append(el('strong','+'+v.gold+' gold'));gains.append(el('strong','+'+v.xp+' XP'));c.append(gains);
+ if(v.level)c.append(el('p','You reached level '+v.level,'victory-level'));return c}
+function renderAction(){
+ if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
+ if(a.type==='choice'){
+  area.append(el('p','What do you do?','action-title'));const extra=el('div',null,'choice-extra');
+  for(const o of a.options){
+   if(o.id==='more'||o.id==='decline'){const b=el('button',o.label,'secondary');b.onclick=()=>advance({id:o.id});extra.append(b);continue}
+   const b=el('button',null,'choice');b.append(el('span',o.label,'choice-label'),el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}
+  if(extra.childNodes.length)area.append(extra);
+ }else if(a.type==='roll')renderDice(area);
+ else if(a.type==='end'){
+  if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
+  if(a.canReturn){const r=el('button',a.returnLabel||'Continue','primary');r.onclick=()=>advance({id:'return'});area.append(r)}
+  if(a.rest){const b=el('button',a.rest.label,'secondary');b.onclick=()=>advance({id:'rest'});area.append(b)}
+  const b=el('button','Main menu','secondary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}
+ renderServices(area)}
 function renderServices(area){
  const t=game?.town;if(!t)return;
  if(t.shop||t.tavern||t.consumables?.length||t.allies?.length){const row=el('div',null,'town-actions');
@@ -218,8 +239,8 @@ async function gameRequest(body){
   if(!scene)throw Error('The narrator did not finish the turn. Please retry.');return scene;
 }
 function record(scene){cleanScene(scene);if(!(scene.action?.quiet&&game?.action?.quiet))journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=await gameRequest(body);if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);renderGame(scene);lastRequest=null}catch(e){if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
-function advance(input){if(busy||playing)return;dispatch({token:game.token,input})}
+async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=await gameRequest(body);if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);if(rolling)await landDie(scene.lastRoll?.roll);renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+function advance(input,rolling=false){if(busy||playing)return;dispatch({token:game.token,input},false,rolling)}
 function setupAdventure(){if(busy)return;$('setupAdventure').textContent='Briarwatch · Living world';$('setupError').textContent=livingSaved?.game?'Starting a new character will replace your saved Briarwatch journey.':'';show('setup')}
 $('startBtn').onclick=setupAdventure;$('backHome').onclick=()=>{if(busy)return;stopAudio();show('home')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
@@ -228,7 +249,7 @@ $('voiceChooser').onclick=()=>openNarrator();
 $('narratorBtn').onclick=()=>openNarrator();
 $('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}if(livingSaved?.game&&!confirm('Replace your saved Briarwatch journey with a new character?'))return;const replaceToken=livingSaved?.game?.token;game=null;journal=[];$('setupError').textContent='';dispatch({adventureId:LIVING_ID,...(replaceToken?{replaceToken}:{}),character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
 
-$('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first)};
+$('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first,lastRequest.rolling)};
 $('replay').onclick=()=>{if(!busy&&activeScene)narrate(activeScene)};
 $('skip').onclick=()=>{const scene=activeScene;chooseVoice('off');stopAudio();if(scene)finishNarration(scene)};
 $('pause').onclick=()=>{if(!playing)return;speechPaused=!speechPaused;$('pause').textContent=speechPaused?'Resume':'Pause';if(currentAudio){if(speechPaused)currentAudio.pause();else currentAudio.play().catch(()=>{})}if('speechSynthesis'in window){if(speechPaused)speechSynthesis.pause();else speechSynthesis.resume()}};
