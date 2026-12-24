@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin,turn,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
 process.env.DEEPINFRA_API_KEY='local-only-test';
-const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
+const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='cow'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
 test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
 test('hundreds of heroes play thousands of turns, and every line is complete',()=>{
  const ends={},per={},rolls=[];let r0=0;
@@ -25,7 +25,7 @@ test('saves work, old characters move over, and a turn never happens twice',asyn
 });
 
 test('every new quest can be played to the end, by every choice, and two people can need you at once',()=>{
- const set={carried:w=>{w.prisoners={n:3,since:w.tick}},digger:w=>{w.digger={since:w.tick}},forge:w=>{w.smith.idle=true;w.boy.at='forge'},mourn:w=>{w.mourn={d:4,since:w.tick}},hope:w=>{w.mood=20},recruits:w=>{w.warriors=5;w.folk=30},horde:w=>{w.orcs.n=44},hungry:w=>{w.food=40},family:w=>{w.newcomers={since:w.tick}},stormy:w=>{w.weather='storm';w.cattle=20},wounded:w=>{w.wounded=6}};
+ const set={undead:w=>{w.undead=9},griffin:w=>{w.griffins={n:5,cow:w.tick}},carried:w=>{w.prisoners={n:3,since:w.tick}},digger:w=>{w.digger={since:w.tick}},forge:w=>{w.smith.idle=true;w.boy.at='forge'},mourn:w=>{w.mourn={d:4,since:w.tick}},hope:w=>{w.mood=20},recruits:w=>{w.warriors=5;w.folk=30},horde:w=>{w.orcs.n=44},hungry:w=>{w.food=40},family:w=>{w.newcomers={since:w.tick}},stormy:w=>{w.weather='storm';w.cattle=20},wounded:w=>{w.wounded=6}};
  let forks=0;const lines=new Set();
  for(const [id,f] of Object.entries(set)){const won=new Set();for(let i=0;i<120;i++){const w=pass(newWorld(i*7+3),30);Object.assign(w,{prisoners:null,digger:null,mourn:null,newcomers:null,stolen:null,mystery:null});w.mine.afraid=false;w.witch.at='home';w.boy.at='forge';w.orcs.food=200;w.mood=60;w.weather='clear';f(w);
   let r=begin({mode:'custom',className:'Mage',name:'T'},w);if(r.scene.action.options?.length===3&&r.state.fork){forks++;assert(r.state.fork.includes(id)||true);r=turn(r.state,{id:r.state.fork.includes(id)?id:r.state.fork[0]},w)}
@@ -51,7 +51,7 @@ test('a brand new player is never told about anyone who has not been introduced'
   let r=begin({mode:'custom',name:'N',className:['Warrior','Mage','Rogue','Merchant'][i%4]},w),told='';players++;
   for(let t=0;t<14;t++){const a=r.scene.action,page=r.scene.narration.join(' ')+(a.options?' '+a.options.map(o=>o.label).join('. '):'');if(t===0)lens.push(r.scene.narration.join(' ').split(' ').length);
    for(const [k,[re]] of Object.entries(FACTS)){if(re.test(told))continue;const at=page.search(re);if(at<0)continue;
-    const ok={mara:/Mara is the woman|A woman named Mara/,smith:/The village has an old blacksmith|He is the village blacksmith|The blacksmith has a helper|learning to be a blacksmith/,boy:/The blacksmith has a helper|A boy runs up/,wolf:/magical wolf that is as tall/,witch:/The village has a witch|She is the village witch/,wizard:/A wizard lives|He is a wizard/,elves:/High elves live/,dragon:/[Aa] (hungry )?dragon lives/,shop:/only one shop|runs the only shop/,healer:/healing house for people|She is a healer|where people who are hurt/,orcs:/Orcs camp near|Orcs in the woods/}[k].exec(page);
+    const ok={mara:/Mara is the woman|A woman named Mara/,smith:/The village has an old blacksmith|He is the village blacksmith|The blacksmith has a helper|learning to be a blacksmith/,boy:/The blacksmith has a helper|A boy runs up/,wolf:/magical wolf that is as tall/,witch:/The village has a witch|She is the village witch/,wizard:/A wizard lives|He is a wizard/,elves:/High elves live/,dragon:/[Aa] ((hungry|white) )?dragon lives/,undead:/The undead are dead/,griffin:/Griffins live on/,shop:/only one shop|runs the only shop/,healer:/healing house for people|She is a healer|where people who are hurt/,orcs:/Orcs camp near|Orcs in the woods/}[k].exec(page);
     if(!ok||ok.index>at+80)(bad[k]??=[]).push(page.slice(Math.max(0,at-90),at+60));}
    told+=' '+page;if(/” “/.test(page.replace(/[^.!?]” “/g,'')))(bad.quotes??=[]).push(page.slice(0,200));
    if(a.type==='roll')r=turn(r.state,{auto:true},w);else if(a.type==='end')r=turn(r.state,{id:'return'},w);else{const o=a.options.filter(x=>x.id!=='decline');r=turn(r.state,{id:(o.length?o:a.options)[Math.floor(Math.random()*(o.length||1))].id},w)}}}

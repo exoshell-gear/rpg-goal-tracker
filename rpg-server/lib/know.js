@@ -1,5 +1,7 @@
 // What a player has been told so far. Nobody and nothing is mentioned before it has been introduced.
 export const FACTS={
+ undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again, because nobody buried them.'],
+ griffin:[/\bgriffins?\b/i,'Griffins live on the cliffs. They are half lion and half eagle, and they are big enough to carry a cow.'],
  mara:[/\bMara\b/,'Mara is the woman in charge of this village.'],
  smith:[/\bblacksmith|\bsmithy\b|\bforge\b/i,'The village has an old blacksmith who makes its weapons.'],
  boy:[/(?<!little |Little )\bboy\b(?! with a wooden)/i,'The blacksmith has a helper, a young boy.'],
@@ -7,7 +9,7 @@ export const FACTS={
  witch:[/\bwitch\b/i,'The village has a witch, a young woman who makes healing potions.'],
  wizard:[/\bwizard\b/i,'A wizard lives in this village. He is over 300 years old, which is still young for a wizard.'],
  elves:[/\bel(?:f|ves)\b/i,'High elves live in the woods. They eat glowing mushrooms all day, and everyone thinks they are crazy.'],
- dragon:[/\bdragon\b/i,'A dragon lives on the mountain. She leaves the village alone as long as it feeds her.'],
+ dragon:[/\bdragon\b/i,'A white dragon lives on the mountain. She leaves the village alone as long as it feeds her.'],
  shop:[/\bshopkeeper\b/i,'There is only one shop here, and everybody knows the shopkeeper.'],
  healer:[/\bhealers?\b|\bhealing house\b/i,'The village has a healing house for people who are hurt.'],
  orcs:[/\borcs?\b/i,'Orcs camp near the village. They steal food, and they eat people.']
