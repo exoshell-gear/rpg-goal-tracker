@@ -215,3 +215,42 @@ export function executeAdaptive(s,raw,random=rollDefault){
  }
  return {state:s,context:{event:s.quest?.status==='active'?'result':'end',attempt:a,outcome:{...outcome,dice:die===null?null:{roll:die,success},changes:diff(before,s.world)},from,worldChanged:true,playerChanges:{healthLost:start.hp-p.hp,goldEarned:p.gold-start.gold,xpEarned:p.xp-start.xp,levelsGained:p.level-start.level},lastRoll:die===null?null:{die:20,roll:die,success}}};
 }
+
+// Prove a route using the actual compiler/resolver on a private copy. These are
+// optimistic feasibility checks, not a scripted adventure or guaranteed rolls.
+export function questRoute(state,goals){
+ if(!goals.length||state.player.hp<=0)return null;
+ const orders=xs=>xs.length<2?[xs]:xs.flatMap((x,i)=>orders(xs.filter((_,j)=>j!==i)).map(rest=>[x,...rest]));
+ const proposal=(verb,target,extra={})=>({verb,target,label:'Check approach',...extra});
+ const maximum=sides=>sides;
+ for(const order of orders(goals)){
+  const s=structuredClone(state);
+  s.quest={status:'active',goals,conditions:goals.map(g=>({field:g.field,...g.goal})),history:[]};
+  const steps=[];
+  for(const g of order){
+   for(let i=0;i<24&&!goalMet(s.world,g)&&s.quest.status==='active';i++){
+    let candidates=[];
+    const cargo=s.cargo?.find(c=>c.id===g.id||c.field===g.field&&g.goal.op==='gte'&&g.kind==='resource');
+    if(cargo)candidates=[s.location==='village'?proposal('deliver',cargo.id):proposal('travel','village')];
+    else if(s.location!==g.at)candidates=[proposal('travel',g.at)];
+    else if(g.actor==='dragon')candidates=[proposal('dragon','dragon',{capability:g.id==='dragon-scale'?'request-scale':g.id==='dragon-hunger'?'feed':'reassure'})];
+    else candidates=(METHODS[g.kind]||[]).map(method=>proposal('act',g.id,{method}));
+    // The best direct combat result can vary by class. A successful dragon
+    // hunt is an alternative for monster goals, even when direct combat fails.
+    if(g.id==='monsters')candidates.push(s.location==='peak'?proposal('dragon','dragon',{capability:'hunt'}):proposal('travel','peak'));
+    let moved=false;
+    for(const a of candidates){
+     try{
+      const trial=structuredClone(s);const r=executeAdaptive(trial,a,maximum);
+      if(r.context.lastRoll?.success===false)continue;
+      Object.assign(s,trial);steps.push(a);moved=true;break;
+     }catch{}
+    }
+    if(!moved)break;
+   }
+   if(!goalMet(s.world,g))break;
+  }
+  if(goalsMet(s.world,s.quest))return steps;
+ }
+ return null;
+}

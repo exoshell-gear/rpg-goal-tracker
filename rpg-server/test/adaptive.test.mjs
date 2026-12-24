@@ -73,3 +73,43 @@ test('upgrade retains prior objectives for diversity and excludes the offered le
  const s=await hero();s.engineVersion=3;s.quest={title:'Collect a scale',status:'active',conditions:[{field:'wizardReagents',op:'gte',value:2}],history:[]};s.player.gold=19;
  const r=upgradeAdaptive(s,snap(),max);assert.equal(r.state.player.gold,19);assert.equal(r.state.engineVersion,4);assert(r.state.recentQuests.at(-1).goalIds.includes('dragon-scale'));assert(!opportunities(r.state).some(o=>o.id==='dragon-scale'));
 });
+
+test('unreachable repair assignment is excluded before the AI sees it',async()=>{
+ const s=await hero();s.world=geography({...s.world,wood:0,roadDamage:8});
+ const before=structuredClone(s.world);
+ const scene=await adaptiveScene(s,{event:'arrival'},undefined,async messages=>{
+  const p=JSON.parse(messages[1].content);
+  assert(!p.opportunities.some(o=>o.id==='road-surface'));
+  assert(p.opportunities.some(o=>o.id==='rift'));
+  assert(p.pressures.some(x=>x.fields.includes('roadDamage')));
+  return JSON.stringify({quest:{title:'Seal the rift',premise:'Stop the unstable magic',goals:['rift']},narration:['Mara asks for help with the rift.'],choices:[proposal('travel','rift','Travel'),proposal('talk','wizard','Ask Auren')]});
+ });
+ assert.equal(scene.narrationSource,'ai');
+ assert.deepEqual(s.world,before);
+});
+
+test('regression: witch and wizard conversation loop cannot remove the route to Ashen Hollow',async()=>{
+ const s=await hero(),offer=await adaptiveScene(s,{event:'arrival'},undefined,planner(['rift'],[proposal('travel','rift','Travel'),proposal('talk','witch','Ask the witch')]));
+ let r=adaptiveTransition(open(offer.token),{id:'b'},snap());
+ let scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('talk','wizard','Ask Auren'),proposal('talk','mara','Ask Mara')],['The witch senses unstable magic.']));
+ assert(scene.action.options.some(o=>o.label==='Travel to Ashen Hollow'));
+ r=adaptiveTransition(open(scene.token),{id:'a'},snap());
+ scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('talk','witch','Ask the witch')],['Auren studies the rift.']));
+ const departure=scene.action.options.find(o=>o.label==='Travel to Ashen Hollow');assert(departure);
+ r=adaptiveTransition(open(scene.token),{id:departure.id},snap());
+ assert.equal(r.state.location,'rift');
+ scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('act','rift','Study the runes',{method:'study'})],['You find the unstable runes.']));
+ r=adaptiveTransition(open(scene.token),{id:'a'},snap());
+ assert.equal(r.state.pending.type,'roll');
+ r=adaptiveTransition(r.state,{auto:true},snap(),max);
+ assert.equal(r.state.quest.status,'completed');assert.equal(r.state.world.riftPressure,0);
+});
+
+test('an accepted assignment remains playable if every narrator request fails',async()=>{
+ const s=await hero();q(s,['rift']);s.location='village';s.contact='wizard';
+ const scene=await adaptiveScene(s,{event:'result',outcome:{message:'You approach Auren.'}},undefined,async()=>'{invalid');
+ assert.equal(scene.narrationSource,'rules');
+ assert.equal(scene.action.type,'choice');
+ assert(scene.action.options.some(o=>o.label==='Travel to Ashen Hollow'));
+ assert.equal(open(scene.token).quest.status,'active');
+});
