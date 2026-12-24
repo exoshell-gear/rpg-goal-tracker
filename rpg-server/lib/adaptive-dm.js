@@ -151,13 +151,16 @@ function validateOptions(s,raw){
  // because the narrator forgot to include them. The compiler decides eligibility.
  const addChoice=a=>{const key=[a.verb,a.target,a.method,a.term,a.favor,a.capability].join('|');if(seen.has(key))return;seen.add(key);list.push({label:a.label,proposal:a});};
  for(const a of conversationOffers(s))addChoice(a);
- const fieldActions=list.filter(x=>['act','dragon','investigate'].includes(x.proposal.verb));
+ const fieldActions=list.filter(x=>['act','dragon'].includes(x.proposal.verb));
  if(s.location!=='village'&&fieldActions.length===1&&fieldActions[0].proposal.verb==='act'){
   const {target,method}=fieldActions[0].proposal,obj=worldObjects(s.world).find(x=>x.id===target);
   for(const m of (METHODS[obj?.kind]||[]).filter(m=>m!==method)){
    try{const a=compileAction(s,{verb:'act',target,method:m,label:({force:'Use force against',ambush:'Ambush',distract:'Distract',study:'Study',stealth:'Sneak toward',guard:'Protect',scout:'Scout',escort:'Escort',magic:'Use magic on',ransom:'Offer a ransom for'}[m]||'Approach')+' '+obj.name});addChoice(a);break;}catch{}
   }
  }
+ // Travelling back to town is a real action, distinct from abandoning the job.
+ // It must not disappear after an encounter or a failed approach.
+ if(s.location!=='village')try{addChoice(compileAction(s,{verb:'travel',target:'village',label:'Return to town'}))}catch{}
  if(s.agreement){
   const g=s.agreement.goal;
   if(s.agreement.fulfilled&&s.location==='village'&&s.contact!==s.agreement.npc){
