@@ -1,18 +1,20 @@
+import {randomInt} from 'node:crypto';
 // Purchases are real transfers from shop stock, not AI-authored rewards.
 const GOODS=[
- {id:'minor',stock:'minorPotions',name:'Healing potion',price:3,description:'Restores 4 HP',kind:'consumable'},
+ {id:'ammo',stock:'shopAmmo',name:'Arrows (6)',price:2,description:'Six arrows for your bow',kind:'ammo'},
+ {id:'minor',stock:'minorPotions',name:'Healing potion',price:3,description:'Heals a few wounds',kind:'consumable'},
  {id:'greater',stock:'greaterPotions',name:'Wizard’s superior potion',price:14,description:'Restores full health',kind:'consumable'},
  {id:'weapon',stock:'shopWeapons',name:'Tempered weapon',price:8,description:'+1 to direct combat checks',kind:'gear'},
  {id:'armor',stock:'shopArmor',name:'Forged armor',price:12,description:'Reduces injury from risky actions by 1 HP',kind:'gear'},
- {id:'ration',stock:'shopFood',name:'Travel ration',price:2,description:'Restores 1 HP',kind:'consumable'}
+ {id:'ration',stock:'shopFood',name:'Travel ration',price:2,description:'Restores a little health',kind:'consumable'}
 ];
 export function townServices(s){
  if(!s.world.loreVersion)return null;
  const rolling=s.pending?.type==='roll';
  const p=s.player,shop=!rolling&&s.location==='village'&&s.world.control==='villagers'&&p.hp>0;
- return {shop:shop?GOODS.map(g=>({...g,stock:s.world[g.stock]||0,owned:g.kind==='gear'?p.equipment.includes(g.name):p.consumables?.[g.id]||0})):null,tavern:!rolling&&s.location==='village'&&s.world.control==='villagers',consumables:GOODS.filter(g=>g.kind==='consumable'&&(p.consumables?.[g.id]||0)>0&&p.hp<p.maxHp&&p.hp>0).map(g=>({id:g.id,name:g.name,description:g.description,owned:p.consumables[g.id]}))};
+ return {shop:shop?GOODS.filter(g=>g.id!=='ammo'||p.className==='Ranger').map(g=>({...g,stock:s.world[g.stock]||0,owned:g.kind==='gear'?p.equipment.includes(g.name):p.consumables?.[g.id]||0})):null,tavern:!rolling&&s.location==='village'&&s.world.control==='villagers',consumables:GOODS.filter(g=>g.kind==='consumable'&&(p.consumables?.[g.id]||0)>0&&p.hp<p.maxHp&&p.hp>0).map(g=>({id:g.id,name:g.name,description:g.description,owned:p.consumables[g.id]}))};
 }
-export function townAction(s,input){
+export function townAction(s,input,random=(sides)=>randomInt(1,sides+1)){
  const services=townServices(s);if(!services)throw Error('Finish your current roll first.');
  const p=s.player,startHp=p.hp,startGold=p.gold;
  let message,worldChanged=false;
@@ -20,11 +22,11 @@ export function townAction(s,input){
   const g=GOODS.find(g=>g.id===input.shop);
   if(!services.shop||!g||!s.world[g.stock]||p.gold<g.price||g.kind==='gear'&&p.equipment.includes(g.name))throw Error('This item is not available to purchase.');
   const levy=Math.floor(g.price/5);s.world[g.stock]--;s.world.shopGold+=g.price-levy;s.world.gold+=levy;p.gold-=g.price;worldChanged=true;
-  if(g.kind==='gear')p.equipment.push(g.name);else{p.consumables??={};p.consumables[g.id]=(p.consumables[g.id]||0)+1;}
+  if(g.kind==='gear')p.equipment.push(g.name);else if(g.kind==='ammo')p.ammo=(p.ammo||0)+6;else{p.consumables??={};p.consumables[g.id]=(p.consumables[g.id]||0)+1;}
   message='The shopkeeper takes your gold and hands you '+(g.id==='armor'?'a suit of forged armor':'a '+g.name.toLowerCase())+'.';
  }else if(input.useItem){
   const g=services.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that item right now.');
-  p.consumables[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?4:1));
+  p.consumables[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(s.live?random(4)+(g.id==='minor'?1:0):g.id==='minor'?4:1));
   message=g.id==='greater'?'The wizard’s potion leaves you feeling completely renewed.':g.id==='minor'?'You drink the witch’s potion. Your wounds begin to heal.':'You take a bite and catch your breath.';
  }else if(input.tavern===true){
   if(!services.tavern)throw Error('The tavern is back in Briarwatch.');

@@ -26,7 +26,7 @@ function fakeDb(){
  return {connect:async()=>({query,release(){}}),query,get world(){return world},get writes(){return writes},changeWorld(x){world=geography({...world,...x})}};
 }
 test('live rescue mutates the shared world exactly once, even with different repeated dice input',async()=>{
- const db=fakeDb(),opts={db,render};let a=await liveTurn({identity:{mode:'custom',className:'Ranger'}},undefined,opts);
+ const db=fakeDb(),opts={db,render,random:sides=>sides};let a=await liveTurn({identity:{mode:'custom',className:'Ranger'}},undefined,opts);
  assert.equal(a.worldPreview,false);assert.equal(db.world.missingTravelers,2);
  let b=await liveTurn({existing:open(a.token),token:a.token,input:{id:a.action.options[0].id}},undefined,opts);
  assert.equal(b.action.type,'roll');assert.equal(db.writes,1);
@@ -36,7 +36,7 @@ test('live rescue mutates the shared world exactly once, even with different rep
  assert.deepEqual(retry,c);assert.equal(db.writes,2);
 });
 test('a separate adventurer cannot rescue people already freed by another player',async()=>{
- const db=fakeDb(),opts={db,render};const a=await liveTurn({identity:{}},undefined,opts);
+ const db=fakeDb(),opts={db,render,random:sides=>sides};const a=await liveTurn({identity:{}},undefined,opts);
  const b=await liveTurn({existing:open(a.token),token:a.token,input:{id:a.action.options[0].id}},undefined,opts);
  db.changeWorld({missingTravelers:0});const c=await liveTurn({existing:open(b.token),token:b.token,input:{roll:20}},undefined,opts);
  assert.equal(c.action.type,'end');assert.equal(c.character.xp,0);assert.equal(db.writes,2);assert.equal(db.world.gold,80);
@@ -50,7 +50,7 @@ test('existing private saves preserve character but use current shared stocks, n
 });
 
 test('paid rest commits gold to the shared treasury once even if the request is repeated',async()=>{
- const db=fakeDb(),opts={db,render};
+ const db=fakeDb(),opts={db,render,random:sides=>sides};
  const a=await liveTurn({identity:{}},undefined,opts);
  const s=open(a.token);s.player.hp=4;s.player.gold=12;s.pending.options.push({id:'rest',label:'Rest at the inn',command:'rest'});
  const b=await liveTurn({existing:s,token:a.token,input:{id:'rest'}},undefined,opts);
@@ -59,7 +59,7 @@ test('paid rest commits gold to the shared treasury once even if the request is 
 });
 
 test('escrow survives all spendable gold being spent, and independent offers cannot double-reserve',async()=>{
- const db=fakeDb(),opts={db,render};db.changeWorld({gold:12});
+ const db=fakeDb(),opts={db,render,random:sides=>sides};db.changeWorld({gold:12});
  const a=await liveTurn({identity:{}},undefined,opts);
  const other=await liveTurn({identity:{}},undefined,opts);
  assert.equal(a.questReward.gold,8);assert.equal(other.questReward.gold,8);assert.equal(db.world.gold,0);
@@ -70,8 +70,21 @@ test('escrow survives all spendable gold being spent, and independent offers can
  assert.equal(returned.action.type,'end');assert.equal(returned.character.gold,0);assert.equal(db.world.gold,4);
 });
 test('declining refunds the reward once',async()=>{
- const db=fakeDb(),opts={db,render};const a=await liveTurn({identity:{}},undefined,opts);assert.equal(db.world.gold,72);
+ const db=fakeDb(),opts={db,render,random:sides=>sides};const a=await liveTurn({identity:{}},undefined,opts);assert.equal(db.world.gold,72);
  const args={existing:open(a.token),token:a.token,input:{id:a.action.options.find(o=>o.label.includes('Decline')).id}};
  const b=await liveTurn(args,undefined,opts);assert.equal(db.world.gold,80);assert.equal(b.character.gold,0);
  assert.deepEqual(await liveTurn(args,undefined,opts),b);assert.equal(db.world.gold,80);
+});
+test('manual roll values cannot override server RNG',async()=>{
+ const db=fakeDb(),opts={db,render,random:()=>1};const a=await liveTurn({identity:{mode:'custom',className:'Warrior'}},undefined,opts);
+ const b=await liveTurn({existing:open(a.token),token:a.token,input:{id:a.action.options[0].id}},undefined,opts);
+ const c=await liveTurn({existing:open(b.token),token:b.token,input:{roll:20}},undefined,opts);
+ assert.equal(c.lastRoll.roll,1);assert.equal(c.lastRoll.success,false);assert.equal(db.world.missingTravelers,2);
+});
+test('guards reserve real personnel and release on abandoning',async()=>{
+ const db=fakeDb(),opts={db,render,random:s=>s};const a=await liveTurn({identity:{mode:'custom',className:'Warrior'}},undefined,opts);
+ const b=await liveTurn({existing:open(a.token),token:a.token,input:{recruit:'guards'}},undefined,opts);
+ const id=open(b.token).liveId;assert.equal(db.world.expeditionParties[id].guards,2);assert.deepEqual(b.character.companions,['Village guards']);
+ const c=await liveTurn({existing:open(b.token),token:b.token,input:{id:b.action.options.find(x=>x.label.includes('Decline')).id}},undefined,opts);
+ assert.equal(c.action.type,'end');assert.equal(db.world.expeditionParties[id],undefined);assert.deepEqual(c.character.companions,[]);
 });

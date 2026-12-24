@@ -8,9 +8,9 @@ const names={village:'Briarwatch',farm:'Barleybrook Farm',woods:'Moonbarrow Wood
 const links=[['village','farm'],['village','woods'],['village','mine'],['village','road'],['woods','peak'],['woods','rift'],['woods','farm'],['mine','camp'],['mine','road'],['camp','road'],['rift','farm']];
 const coords={village:[2,2],farm:[1,3],woods:[1,1],mine:[3,1],road:[4,2],camp:[4,0],peak:[0,0],rift:[0,2]};
 const controlKey={village:'control',farm:'farmControl',woods:'woodsControl',mine:'mineControl'};
-const bounds={herbs:[0,16],mooncaps:[0,16],elfMushrooms:[0,8],elfAid:[0,3],wizardReagents:[0,12],salvage:[0,12],apprenticeMissing:[0,1],goblinFighters:[0,30],forestMonsters:[0,24],roadRaiders:[0,16],missingTravelers:[0,6],riftPressure:[0,12],roadDamage:[0,8],farmBlight:[0,8],defense:[0,25],food:[0,600],wood:[0,200],ore:[0,200],mana:[0,100],gold:[0,100000],dragonHunger:[0,12],dragonFavor:[-10,10],tension:[0,100],morale:[0,100]};
-const high=new Set(['herbs','elfMushrooms','elfAid','wizardReagents','defense','food','wood','ore','mana','dragonFavor','morale']);
-const low=new Set(['apprenticeMissing','goblinFighters','forestMonsters','roadRaiders','missingTravelers','riftPressure','roadDamage','farmBlight','dragonHunger','tension']);
+const bounds={dragonCouriersMissing:[0,2],dragonDeliveries:[0,1000000],herbs:[0,16],mooncaps:[0,16],elfMushrooms:[0,8],elfAid:[0,3],wizardReagents:[0,12],salvage:[0,12],apprenticeMissing:[0,1],goblinFighters:[0,30],forestMonsters:[0,24],roadRaiders:[0,16],missingTravelers:[0,6],riftPressure:[0,12],roadDamage:[0,8],farmBlight:[0,8],defense:[0,25],food:[0,600],wood:[0,200],ore:[0,200],mana:[0,100],gold:[0,100000],dragonHunger:[0,12],dragonFavor:[-10,10],tension:[0,100],morale:[0,100]};
+const high=new Set(['dragonDeliveries','herbs','elfMushrooms','elfAid','wizardReagents','defense','food','wood','ore','mana','dragonFavor','morale']);
+const low=new Set(['dragonCouriersMissing','apprenticeMissing','goblinFighters','forestMonsters','roadRaiders','missingTravelers','riftPressure','roadDamage','farmBlight','dragonHunger','tension']);
 const enumFields={control:['villagers'],farmControl:['villagers'],mineControl:['villagers'],woodsControl:['shared']};
 export function geography(input){
  const s={roadDamage:0,farmBlight:0,goblinFront:'camp',...input};
@@ -32,13 +32,15 @@ export function signals(s){
  add(n(s,'riftPressure')>0,['riftPressure','forestMonsters','mana'],['unstable magical site'],'Creatures can enter woods');
  add(['war','uneasy','occupation'].includes(s.relations),['goblinFighters','control','farmControl','mineControl','woodsControl'],['goblin raiding parties seek food and supplies'],'Defense, autonomy and territory');
  add(n(s,'missingTravelers')>0&&n(s,'roadRaiders')>0,['missingTravelers','roadRaiders','roadDamage'],['travelers captive at raider camp'],'Human safety and travel');
- add(n(s,'dragonHunger')>=5||n(s,'dragonFavor')<0,['dragonHunger','dragonFavor','forestMonsters','defense'],['hungry or hostile dragon'],'Raids and defense');
+ add(n(s,'dragonHunger')>=(s.dragonConvoyStage?8:5)||n(s,'dragonFavor')<0,['dragonHunger','dragonFavor','forestMonsters','defense'],['hungry or hostile dragon'],'Raids and defense');
+ add(s.dragonConvoyStage==='outbound'&&n(s,'dragonConvoyFood')>0&&(n(s,'forestMonsters')>0||n(s,'goblinFighters')>0),['dragonDeliveries','forestMonsters','goblinFighters'],['the dragon’s regular food convoy is traveling through dangerous woods'],'Keep the delivery safe');
+ add(n(s,'dragonCouriersMissing')>0,['dragonCouriersMissing','goblinFighters','forestMonsters'],['the dragon’s couriers were intercepted'],'Recover the missing villagers before the dragon grows hungry');
  if(s.loreVersion){
   const forestDanger=n(s,'forestMonsters')>=3||s.woodsControl==='goblins'||(s.goblinFront==='woods'&&n(s,'goblinFighters')>0);
   add(forestDanger&&n(s,'herbs')<12,['herbs','forestMonsters','woodsControl'],['the witch cannot safely forage for healing herbs'],'Healing potion production slows');
   add(forestDanger&&n(s,'elfMushrooms')<6&&n(s,'mooncaps')>0,['elfMushrooms','forestMonsters','woodsControl'],['High Elves are running low on glowing mushrooms'],'The witch loses her trade and the elves are harder to motivate');
   add(n(s,'goblinFighters')>0&&n(s,'elfMushrooms')>=2&&n(s,'elfAid')===0,['elfAid','goblinFighters','elfMushrooms'],['High Elves could provide military aid for mushrooms'],'Goblin raiding pressure');
-  add(n(s,'mage')>0&&n(s,'wizardReagents')<9&&(n(s,'salvage')>0||n(s,'dragonFavor')>=1||n(s,'dragonHunger')>0&&n(s,'food')>=8),['wizardReagents','goblinFighters','dragonHunger','dragonFavor'],['the wizard needs rare materials for his experiments and potions'],'Rare full-healing potion production');
+  add(n(s,'mage')>0&&n(s,'wizardReagents')<9&&(n(s,'salvage')>0||n(s,'dragonFavor')>=1),['wizardReagents','goblinFighters','dragonHunger','dragonFavor'],['the wizard needs rare materials for his experiments and potions'],'Rare full-healing potion production');
   add(n(s,'apprenticeMissing')>0,['apprenticeMissing','goblinFighters','mineControl'],['Torren’s apprentice has not returned from the battlefield near the mine'],'A young apprentice is in danger');
  }
  return out;
@@ -64,20 +66,21 @@ function transfer(s,from,to,amount){delta(s,from,-amount);delta(s,to,amount)}
 function updateAfter(s){if(n(s,'roadRaiders')===0&&n(s,'missingTravelers')>0)set(s,'missingTravelers',0);return geography(s)}
 function changes(before,after){return Object.fromEntries(Object.keys(after).filter(k=>typeof after[k]!=='object'&&before[k]!==after[k]).map(k=>[k,{before:before[k],after:after[k]}]))}
 // Parameterized action instances; their effects are derived from the state. Action labels are mechanical descriptions, not quests.
-export function legalActions(input,player,location='village'){
+export function legalActions(input,player,location='village',power){
  const s=geography(input),a=[],weather=s.weather==='storm'?2:0;
+ const hitsFor=(verb,k)=>power&&['fight','ambush','ward'].includes(verb)?Math.max(1,Math.floor((power-1)/3)+1+(verb==='fight'?1:0)+(player.party?.length||0)):k;
  const add=(verb,at,target,skill,dc,risk,meaning,fn)=>{
   if(distance(location,at)>3)return;const next={...s};fn(next);const after=updateAfter(next);const effect=changes(s,after);if(!Object.keys(effect).length)return;
-  a.push({id:[verb,at,target].join(':'),verb,at,target,skill,dc:cap(Math.round(dc)-(skill==='might'&&['fight','attack'].includes(verb)&&player.equipment?.includes('Tempered weapon')?1:0),4,20),risk:Math.max(0,risk-(risk>0&&player.equipment?.includes('Forged armor')?1:0)),meaning,effect,gearBonus:skill==='might'&&['fight','attack'].includes(verb)&&player.equipment?.includes('Tempered weapon')?1:0,...(target==='goblinFighters'?{localCount:localGoblins(s,at)}:{})});
+  a.push({id:[verb,at,target].join(':'),verb,at,target,skill,dc:cap(Math.round(dc)-(skill==='might'&&['fight','attack'].includes(verb)&&player.equipment?.includes('Tempered weapon')?1:0),4,20),risk:Math.max(0,risk-(player.party?.some(x=>x.id==='guards'||x.id==='witch')?1:0)-(risk>0&&player.equipment?.includes('Forged armor')?1:0)),meaning,effect,gearBonus:skill==='might'&&['fight','attack'].includes(verb)&&player.equipment?.includes('Tempered weapon')?1:0,...(target==='goblinFighters'?{localCount:localGoblins(s,at)}:{})});
  };
  // Reusable combat/stealth against actual groups. Effect sizes are bounded by their population.
  for(const [at,field,group] of [['woods','forestMonsters','forest monsters'],['road','roadRaiders','raiders']]){
   const count=n(s,field);if(count<1)continue;
   for(const [verb,skill,k,risk] of [['fight','might',3,4],['ambush','wits',2,2],['intimidate','presence',count<=3?count:Math.ceil(count/2),3]]){
 
-   add(verb,at,field,skill,8+Math.ceil(count/3)+weather+(verb==='intimidate'?3:verb==='ambush'?-2:3),risk,verb+' '+group,x=>delta(x,field,-k));
+   add(verb,at,field,skill,8+Math.ceil(count/3)+weather+(verb==='intimidate'?3:verb==='ambush'?-2:3),risk,verb+' '+group,x=>delta(x,field,-hitsFor(verb,k)));
   }
-  if(s.mage>0&&n(s,'mana')>=2&&at==='woods')add('ward',at,field,'wits',8+Math.ceil(count/4),0,'Drive creatures off with a magical ward',x=>{delta(x,'mana',-2);delta(x,field,-4)});
+  if(s.mage>0&&n(s,'mana')>=2&&at==='woods'&&(player.className==='Mage'||player.party?.some(p=>p.id==='wizard')||!s.dragonConvoyStage))add('ward',at,field,'wits',8+Math.ceil(count/4),0,'Drive creatures off with a magical ward',x=>{delta(x,'mana',-2);delta(x,field,-4)});
  }
  for(const [at,key] of Object.entries(controlKey)){
   if(at==='village'||s[key]!=='goblins'||s.control!=='villagers')continue;
@@ -112,7 +115,7 @@ export function legalActions(input,player,location='village'){
  // Goblins are hostile raiders, never treaty partners. The player can drive off actual fighters.
  for(const at of new Set(['camp',s.goblinFront])){
   const count=localGoblins(s,at);if(count<1)continue;
-  for(const [verb,skill,hits,risk] of [['fight','might',3,4],['ambush','wits',2,3],['intimidate','presence',count<=3?count:Math.ceil(count/2),3]])add(verb,at,'goblinFighters',skill,9+Math.ceil(count/3)+weather+(verb==='ambush'?-3:verb==='intimidate'?2:3),risk,verb+' goblin raiders at '+names[at],x=>{const hit=Math.min(count,hits);removeGoblins(x,at,hit);if(verb==='intimidate'){delta(x,'goblinWorkers',hit)}else{delta(x,'goblinInjured',Math.max(0,hit-1));x.goblins=n(x,'goblins')-Math.min(1,hit)}});
+  for(const [verb,skill,hits,risk] of [['fight','might',3,4],['ambush','wits',2,3],['intimidate','presence',count<=3?count:Math.ceil(count/2),3]])add(verb,at,'goblinFighters',skill,9+Math.ceil(count/3)+weather+(verb==='ambush'?-3:verb==='intimidate'?2:3),risk,verb+' goblin raiders at '+names[at],x=>{const hit=Math.min(count,hitsFor(verb,hits));removeGoblins(x,at,hit);if(verb==='intimidate'){delta(x,'goblinWorkers',hit)}else{delta(x,'goblinInjured',Math.max(0,hit-1));x.goblins=n(x,'goblins')-Math.min(1,hit)}});
  }
  if(s.control==='goblins'&&n(s,'goblinFighters')<=n(s,'warriors')+2)add('attack','village','control','might',12+Math.ceil(n(s,'goblinFighters')/2),4,'Drive the occupying goblins out of Briarwatch',x=>{set(x,'control','villagers');set(x,'farmControl','villagers');set(x,'mineControl','villagers');set(x,'woodsControl','shared');set(x,'relations','uneasy');set(x,'phase','preparing');set(x,'goblinFront','camp')});
  if(s.loreVersion){
@@ -129,17 +132,24 @@ export function legalActions(input,player,location='village'){
   if(n(s,'mage')>0&&n(s,'wizardReagents')<9){
    const site=n(s,'goblinFighters')>0?(s.goblinFront==='village'?'camp':s.goblinFront):'mine';
    if(n(s,'salvage')>0)add('recover',site,'wizardReagents','wits',8+localDanger(s,site),localDanger(s,site)>0?3:1,'Search the old battlefield for enchanted salvage',x=>{const k=Math.min(3,n(x,'salvage'));delta(x,'salvage',-k);delta(x,'wizardReagents',k)});
-   if(n(s,'dragonFavor')>=1)add('request','peak','wizardReagents','presence',9+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/3),2,'Ask the dragon for a shed scale',x=>{delta(x,'wizardReagents',2);delta(x,'dragonFavor',-1)});
-   if(n(s,'dragonHunger')>0&&n(s,'food')>=8)add('trade','peak','wizardReagents','presence',7+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/3),1,'Offer the dragon a meal in exchange for a scale',x=>{delta(x,'food',-8);delta(x,'dragonHunger',-3);delta(x,'wizardReagents',3);delta(x,'dragonFavor',1)});
+   if(n(s,'dragonFavor')>=1&&(!s.dragonConvoyStage||n(s,'dragonHunger')<=5))add('request','peak','wizardReagents','presence',9+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/3),2,'Ask the dragon for a shed scale',x=>{delta(x,'wizardReagents',2);delta(x,'dragonFavor',-1)});
+
   }
   if(n(s,'apprenticeMissing')>0){
    add('rescue','mine','apprenticeMissing','wits',10+localGoblins(s,'mine'),3,'Find Torren’s missing apprentice and guide him home',x=>delta(x,'apprenticeMissing',-1));
    add('escort','mine','apprenticeMissing','might',11+localGoblins(s,'mine'),4,'Lead a guard patrol to bring Torren’s apprentice home',x=>delta(x,'apprenticeMissing',-1));
   }
  }
+ if(s.dragonConvoyStage==='outbound'&&n(s,'dragonConvoyFood')>0&&(n(s,'forestMonsters')>0||n(s,'goblinFighters')>0)){
+  for(const [verb,skill,risk,label] of [['escort','might',3,'Protect the dragon’s food convoy'],['survey','wits',2,'Scout a safe route for the dragon’s food convoy']])add(verb,'woods','dragonDeliveries',skill,8+localDanger(s,'woods'),risk,label,x=>{delta(x,'dragonDeliveries',1);set(x,'dragonHunger',0);delta(x,'dragonFavor',1);Object.assign(x,{dragonConvoyStage:'idle',dragonConvoyFood:0,dragonConvoyGuards:0,dragonConvoyDue:0,dragonConvoyCaptor:'',dragonTarget:'none'});});
+ }
+ if(n(s,'dragonCouriersMissing')>0){
+  const at=s.dragonConvoyCaptor==='goblins'?'camp':'woods';
+  for(const [verb,skill,risk,label] of [['rescue','wits',3,'Find the missing dragon couriers'],['escort','might',4,'Lead the rescue party to the missing couriers']])add(verb,at,'dragonCouriersMissing',skill,8+localDanger(s,at),risk,label,x=>Object.assign(x,{dragonCouriersMissing:0,dragonConvoyStage:'idle',dragonConvoyFood:0,dragonConvoyGuards:0,dragonConvoyDue:0,dragonConvoyCaptor:''}));
+ }
  if(n(s,'dragonHunger')>0||n(s,'dragonFavor')<0){
-  if(n(s,'dragonHunger')>0&&n(s,'food')>=8)add('offer','peak','food','presence',9+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/3),3,'Negotiate food tribute with the dragon',x=>{delta(x,'food',-8);delta(x,'dragonHunger',-3);delta(x,'dragonFavor',1)});
-  if(n(s,'forestMonsters')>=3&&n(s,'dragonHunger')>0)add('persuade','peak','forestMonsters','presence',12+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/2),4,'Persuade the dragon to hunt the monster pack',x=>{delta(x,'forestMonsters',-n(x,'forestMonsters'));delta(x,'dragonHunger',-3);delta(x,'dragonFavor',1)});
+  if(n(s,'dragonHunger')>=(s.dragonConvoyStage?8:1)&&n(s,'food')>=8&&(s.dragonConvoyStage!=='outbound'||n(s,'dragonHunger')>=12))add('offer','peak','food','presence',9+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/3),3,'Negotiate food tribute with the dragon',x=>{delta(x,'food',-8);delta(x,'dragonHunger',s.dragonConvoyStage?-12:-3);delta(x,'dragonFavor',1)});
+  if(n(s,'forestMonsters')>=3&&n(s,'dragonHunger')>0)add('persuade','peak','forestMonsters','presence',12+Math.floor(n(s,'dragonHunger')/3)-Math.floor(n(s,'dragonFavor')/2),4,'Persuade the dragon to hunt the monster pack',x=>{const prey=n(x,'forestMonsters');delta(x,'forestMonsters',-prey);delta(x,'dragonHunger',s.dragonConvoyStage?-Math.min(12,prey*2):-3);delta(x,'dragonFavor',1)});
   if(n(s,'dragonFavor')<0&&n(s,'dragonHunger')<=4&&n(s,'gold')>=3)add('offer','peak','gold','presence',9-n(s,'dragonFavor'),2,'Offer treasure for safe passage',x=>{transfer(x,'gold','dragonHoard',3);delta(x,'dragonFavor',2)});
  }
  return a;
@@ -205,9 +215,11 @@ export function viableActions(s,p,q,location='village'){
 const storyNumber=n=>({0:'none',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten'})[n]||String(n);
 function resultLine(before,after,a){
  const f=a.target,k=a.verb,count=(key)=>Math.max(0,n(before,key)-n(after,key));
+ if(f==='dragonDeliveries')return 'You lead the couriers safely to the mountain. The dragon eats her fill, and the delivery party returns unharmed.';
+ if(f==='dragonCouriersMissing')return 'You find the missing couriers and bring them safely home.';
  if(f==='apprenticeMissing')return 'You find Torren’s apprentice and guide him safely back to the village.';
  if(f==='elfAid')return 'The High Elves agree to help. Their arrows scatter the goblin fighters.';
- if(f==='elfMushrooms')return 'The glowing mushrooms reach the High Elves. They are delighted.';
+ if(f==='elfMushrooms')return k==='protect'?'You keep watch while the witch gathers the glowing mushrooms. Together you deliver them to the delighted High Elves.':'You gather the glowing mushrooms and deliver them to the delighted High Elves.';
  if(f==='herbs')return 'The witch makes it back with the herbs she needs for her potions.';
  if(f==='wizardReagents')return k==='request'?'The dragon lets you take a shed scale. The wizard is delighted with what you bring him.':k==='trade'?'The dragon accepts your meal and gives you a shed scale in return.':'You find enchanted salvage among the wreckage and bring it back to the wizard.';
  if(f==='goblinFighters')return (k==='intimidate'?'The goblins scatter and give up fighting.':'You drive back the goblin fighters.')+' '+(localGoblins(after,a.at)?'The rest hold their ground.':'The immediate area is clear.')+(n(after,f)&&!localGoblins(after,a.at)?' Other goblin fighters remain elsewhere.':'');
@@ -231,10 +243,15 @@ function resultLine(before,after,a){
  return 'Your attempt succeeds.';
 }
 export function checkFor(player,action){
- const main=player.mainSkill||Object.keys(player.skills||{}).sort((a,b)=>n(player.skills,b)-n(player.skills,a))[0],levelBonus=action.skill===main?Math.min(3,Math.floor((player.level-1)/2)):0;const modifier=cap(n(player.skills,action.skill)+levelBonus,0,8),dc=action.dc;
+ const main=player.mainSkill||Object.keys(player.skills||{}).sort((a,b)=>n(player.skills,b)-n(player.skills,a))[0],levelBonus=action.skill===main?Math.min(3,Math.floor((player.level-1)/2)):0;const modifier=cap(n(player.skills,action.skill)+levelBonus+(player.party||[]).filter(x=>x.skills.includes(action.skill)).length,0,10),dc=action.dc;
  return {modifier,gearBonus:action.gearBonus||0,levelBonus:Math.max(0,modifier-n(player.skills,action.skill)),dc,target:cap(dc-modifier,2,20),skill:action.skill,risk:action.risk};
 }
-export function resolveAction(input,player,quest,actionId,roll,location='village',lockedCheck){
+export function damageDieFor(player,action){
+ if(!['fight','ambush','ward','attack'].includes(action.verb))return null;
+ const die=player.className==='Mage'?12:player.className==='Warrior'?10:player.className==='Ranger'?(player.ammo>0?8:4):player.className==='Rogue'?6:4;
+ return player.equipment?.includes('Tempered weapon')?Math.min(12,die+2):die;
+}
+export function resolveAction(input,player,quest,actionId,roll,location='village',lockedCheck,randomDie){
 
  const s=geography(input),p=clone(player),q=clone(quest);if(q.status!=='active')throw Error('This adventure has ended.');
  if(actionId==='abandon'){q.status='abandoned';return {state:s,player:p,quest:q,location:'village',outcome:{message:location==='village'?'You decline the assignment. Mara nods and lets you go.':'You pull back and return to Mara without completing the objective.',abandoned:true,declined:location==='village',dice:null,changes:{}}}}
@@ -243,12 +260,18 @@ export function resolveAction(input,player,quest,actionId,roll,location='village
  if(!Number.isInteger(roll)||roll<1||roll>20)throw Error('Choose a valid D20 result.');
  const check=lockedCheck?.id===a.id&&lockedCheck.rollCheck?lockedCheck.rollCheck:checkFor(p,lockedCheck?.id===a.id?lockedCheck:a),mod=check.modifier,success=roll!==1&&(roll===20||roll+mod>=check.dc);
  let next=s,message;q.turn++;
- if(success){next=simulate(s,a);message=resultLine(s,next,a);
+ const damageDie=damageDieFor(p,a);
+ const combat=!!damageDie;
+ const power=success&&combat&&randomDie?randomDie(damageDie):null;
+ const resolved=power?legalActions(s,p,location,power).find(x=>x.id===a.id)||a:a;
+ if(combat&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
+
+ if(success){next=simulate(s,resolved);message=resultLine(s,next,a);
   const repairs=finishSafeRoad(next,a,q.conditions);if(repairs>0){message+=' With the danger gone, the crew finishes '+(met(next,q.conditions.find(c=>c.field==='roadDamage'))?'the agreed repairs.':'what repairs they can with the available timber.');}
- }else{p.hp=Math.max(0,p.hp-check.risk);message=({request:'The dragon refuses your request.',trade:'The dragon refuses the exchange.',recover:'You cannot recover the materials safely this time.',rescue:'You cannot reach the apprentice safely yet.',enlist:'The elves laugh off your request for now.',fight:'The enemy holds its ground and strikes back.',ambush:'The enemy spots your approach and strikes back.',intimidate:'The enemy refuses to back down and attacks.',ward:'The shield protects you, but the creatures refuse to retreat.',protect:'The threat breaks past you; the workers cannot finish their task.',escort:'The convoy cannot get through the danger.',liberate:'The guards stop your rescue attempt.',bargain:'The raiders refuse your offer.',offer:'The dragon refuses your offer.',persuade:'The dragon refuses to hunt.',bind:'The magic resists the crystals.',disrupt:'The magical anchors hold.',unweave:'The runes flare before you can undo them.',survey:'The crew cannot safely follow the route you found.',attack:'The hostile forces hold their position.',infiltrate:'The hostile forces spot you.'}[a.verb]||'Your attempt does not work.')+(check.risk?' You are hurt.':'')}
+ }else{const injury=check.risk&&randomDie?Math.min(check.risk,randomDie(check.risk<=4?4:6)):check.risk;p.hp=Math.max(0,p.hp-injury);message=({request:'The dragon refuses your request.',trade:'The dragon refuses the exchange.',recover:'You cannot recover the materials safely this time.',rescue:'You cannot reach the apprentice safely yet.',enlist:'The elves laugh off your request for now.',fight:'The enemy holds its ground and strikes back.',ambush:'The enemy spots your approach and strikes back.',intimidate:'The enemy refuses to back down and attacks.',ward:'The shield protects you, but the creatures refuse to retreat.',protect:'The threat breaks past you; the workers cannot finish their task.',escort:'The convoy cannot get through the danger.',liberate:'The guards stop your rescue attempt.',bargain:'The raiders refuse your offer.',offer:'The dragon refuses your offer.',persuade:'The dragon refuses to hunt.',bind:'The magic resists the crystals.',disrupt:'The magical anchors hold.',unweave:'The runes flare before you can undo them.',survey:'The crew cannot safely follow the route you found.',attack:'The hostile forces hold their position.',infiltrate:'The hostile forces spot you.'}[a.verb]||'Your attempt does not work.')+(check.risk?' You are hurt.':'')}
  const climax=success?message:null;let knockedOut=false,goldLost=0,payout=null;
  if(p.hp===0){q.status='failed';knockedOut=true;goldLost=Math.ceil(p.gold/2);p.gold-=goldLost;if(goldLost){if(a.target==='roadRaiders'||a.target==='missingTravelers')delta(next,'raiderLoot',goldLost);else if(a.target==='goblinFighters'||a.target.endsWith('Control')||a.target==='control')delta(next,'goblinGold',goldLost);else if(a.at==='peak')delta(next,'dragonHoard',goldLost);}message+=' You collapse and are brought back to Briarwatch. '+(goldLost?'You lose '+goldLost+' gold during the defeat.':'You have no gold to lose.');}
  else if(achieved(next,q)){q.status='completed';const pay=Math.max(8,q.reward||0);if(!q.rewardReserved)delta(next,'gold',-Math.min(pay,n(next,'gold')));payout={promised:pay,paid:pay};p.gold+=pay;p.xp+=q.xpReward+Math.min(50,q.history.filter(h=>h.success).length*10);const oldLevel=p.level;p.level=1+Math.floor(p.xp/100);if(p.level>oldLevel){const gain=2*(p.level-oldLevel);p.maxHp+=gain;p.hp=Math.min(p.maxHp,p.hp+gain);}message+=' You return to Mara. The objective is complete. Mara rewards you for your help.';}
  q.history.push({action:a.id,success,changes:changes(s,next)});
- return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,climax:q.status==='completed'?climax:null,dice:{roll,modifier:mod,dc:check.dc,target:check.target,success},knockedOut,goldLost,payout,encounter:a.target==='goblinFighters'?{before:localGoblins(s,a.at),removed:localGoblins(s,a.at)-localGoblins(geography(next),a.at),remaining:localGoblins(geography(next),a.at),total:n(next,'goblinFighters')}:(['roadRaiders','forestMonsters'].includes(a.target)?{before:n(s,a.target),removed:n(s,a.target)-n(next,a.target),remaining:n(next,a.target)}:undefined),changes:changes(s,next)}};
+ return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,climax:q.status==='completed'?climax:null,damageDice:power?{die:damageDie,roll:power}:undefined,dice:{roll,modifier:mod,dc:check.dc,target:check.target,success},knockedOut,goldLost,payout,encounter:a.target==='goblinFighters'?{before:localGoblins(s,a.at),removed:localGoblins(s,a.at)-localGoblins(geography(next),a.at),remaining:localGoblins(geography(next),a.at),total:n(next,'goblinFighters')}:(['roadRaiders','forestMonsters'].includes(a.target)?{before:n(s,a.target),removed:n(s,a.target)-n(next,a.target),remaining:n(next,a.target)}:undefined),changes:changes(s,next)}};
 }

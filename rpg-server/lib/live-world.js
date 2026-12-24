@@ -1,3 +1,4 @@
+import {syncParty,renewParty,releaseParty} from './party.js';
 import {open} from './engine.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {beginProcedural,migrateProcedural,proceduralTransition,proceduralScene} from './procedural-living.js';
@@ -11,11 +12,12 @@ async function database(){
  return pool;
 }
 const sessionId=(existing,token)=>existing?.liveId|| (existing?createHash('sha256').update(token).digest('hex'):randomUUID());
-export function rebaseLive(existing,input,snapshot){
+export function rebaseLive(existing,input,snapshot,random){
  const s=structuredClone(existing);
  // Replace private snapshot with current authoritative state. Never replay past test rewards/effects.
  s.world=geography(snapshot.state);s.snapshotTick=snapshot.tick;s.worldDay=snapshot.worldDay;s.worldHour=snapshot.worldHour;s.nextWorldAt=snapshot.nextAt;
  if(!s.procedural)return migrateProcedural(s);
+ if(syncParty(s)&&s.pending?.type==='roll'){s.location=s.pending.origin||'village';s.pending=null;return {state:s,context:{event:'result',outcome:{message:'Your companions have returned to their duties. Choose a new approach.',changes:{}}}};}
  const active=s.quest?.status==='active'&&s.pending.type!=='end';
  if(active&&achieved(s.world,s.quest)){
   s.quest.status='resolved';s.location='village';s.pending={type:'end',outcome:'The world resolved the objective',canReturn:true};
@@ -29,9 +31,9 @@ export function rebaseLive(existing,input,snapshot){
    return {state:s,context:{event:'result',outcome:{message:'The situation has changed while you were away. That approach is no longer available. Choose what to do next.',changes:{}}}};
   }
  }
- return proceduralTransition(s,input);
+ return proceduralTransition(s,input,random);
 }
-export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,render=proceduralScene}={}){
+export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,render=proceduralScene,random}={}){
  const p=db||await database(),id=sessionId(existing,token),turn=existing?.turn??0;
  const client=await p.connect();let record;
  try{
@@ -44,7 +46,7 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
    let changed=false;
    const getEscrow=async key=>(await client.query('SELECT amount FROM world.quest_escrows WHERE session_id=$1',[key])).rows[0]?.amount;
    const release=async(key,amount,world)=>{if(amount===undefined)return;await client.query('DELETE FROM world.quest_escrows WHERE session_id=$1',[key]);world.gold+=amount;changed=true;};
-   if(!existing&&replaceToken){const old=open(replaceToken);if(old.liveId&&old.kind==='living-preview')await release(old.liveId,await getEscrow(old.liveId),snap.state);}
+   if(!existing&&replaceToken){const old=open(replaceToken);if(old.liveId&&old.kind==='living-preview'){await release(old.liveId,await getEscrow(old.liveId),snap.state);if(snap.state.expeditionParties?.[old.liveId]){delete snap.state.expeditionParties[old.liveId];changed=true;}}}
    let held=await getEscrow(id);
    if(existing?.quest?.status==='active'&&existing.pending?.type!=='end'){
     existing=structuredClone(existing);
@@ -56,8 +58,9 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
     if(held===undefined)throw Error('This adventure is no longer active. Resume your latest save.');
     existing.quest.reward=8;existing.quest.rewardReserved=true;
    }
-   const result=existing?rebaseLive(existing,input,snap):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap}));
+   const result=existing?rebaseLive(existing,input,snap,random):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap}));
    result.state.liveId=id;result.state.live=true;
+   if(result.state.quest?.status!=='active'){if(releaseParty(result.state))changed=true;}else if(renewParty(result.state))changed=true;
    if(result.context.event==='arrival'){
     await release(id,held,result.state.world);
     const w=result.state.world,amount=Math.min(8,w.gold);

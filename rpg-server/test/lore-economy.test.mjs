@@ -33,10 +33,23 @@ test('carried potion can be used before a locked roll without replacing it',()=>
 });
 
 test('wizard has real noncombat requests even when the valley has no goblin fighters',()=>{
- const calm=geography({...world,mage:1,goblinFighters:0,forestMonsters:0,dragonFavor:8,dragonHunger:6,wizardReagents:0,salvage:1,food:100});
+ const calm=geography({...world,mage:1,goblinFighters:0,forestMonsters:0,dragonFavor:8,dragonHunger:2,wizardReagents:0,salvage:1,food:100});
  const choices=legalActions(calm,player).filter(a=>a.target==='wizardReagents');
- assert(choices.some(a=>a.verb==='recover'));assert(choices.some(a=>a.verb==='request'));assert(choices.some(a=>a.verb==='trade'));
- const q=validateQuest(calm,player,{title:'A favor for the wizard',premise:'Ask the dragon for magical materials.',conditions:[{field:'wizardReagents',op:'gte',value:3}]});
- const win=resolveAction(calm,player,q,'trade:peak:wizardReagents',20);
- assert.equal(win.quest.status,'completed');assert.equal(win.state.wizardReagents,3);assert.equal(win.state.food,92);assert.equal(win.state.dragonHunger,3);assert.equal(win.state.goblinFighters,0);
+ assert(choices.some(a=>a.verb==='recover'));assert(choices.some(a=>a.verb==='request'));assert(!choices.some(a=>a.verb==='trade'));
+ const q=validateQuest(calm,player,{title:'A favor for the wizard',premise:'Ask the dragon for magical materials.',conditions:[{field:'wizardReagents',op:'gte',value:2}]});
+ const win=resolveAction(calm,player,q,'request:peak:wizardReagents',20);
+ assert.equal(win.quest.status,'completed');assert.equal(win.state.wizardReagents,2);assert.equal(win.state.food,100);assert.equal(win.state.dragonHunger,2);assert.equal(win.state.goblinFighters,0);
+});
+test('a real intercepted convoy generates rescue opportunities, not another scale exchange',()=>{
+ const w=geography({...world,dragonConvoyStage:'captured',dragonConvoyCaptor:'goblins',dragonCouriersMissing:2,dragonDeliveries:3,dragonHunger:7,dragonFavor:3});
+ const actions=legalActions(w,player);assert(!actions.some(a=>a.verb==='trade'||a.id==='offer:peak:food'));
+ const q=validateQuest(w,player,{title:'Missing couriers',premise:'Bring the couriers home',conditions:[{field:'dragonCouriersMissing',op:'lte',value:0}]});
+ const r=resolveAction(w,player,q,'rescue:camp:dragonCouriersMissing',20);
+ assert.equal(r.state.dragonCouriersMissing,0);assert.equal(r.state.dragonConvoyStage,'idle');
+});
+test('food convoy success feeds the dragon without buying a second meal',()=>{
+ const w=geography({...world,dragonConvoyStage:'outbound',dragonConvoyFood:8,dragonDeliveries:3,dragonHunger:7});
+ const q=validateQuest(w,player,{title:'Guard the delivery',premise:'Lead couriers to the peak',conditions:[{field:'dragonDeliveries',op:'gte',value:4}]});
+ const r=resolveAction(w,player,q,'escort:woods:dragonDeliveries',20);
+ assert.equal(r.state.dragonHunger,0);assert.equal(r.state.dragonDeliveries,4);assert.equal(r.state.food,w.food);assert.equal(r.state.dragonConvoyStage,'idle');
 });

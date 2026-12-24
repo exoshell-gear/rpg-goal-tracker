@@ -10,10 +10,10 @@ export function playerLabel(label){return typeof label==='string'?label.replace(
 export function playerScene(scene){
  const {worldFeedback,...view}=scene;const a=view.action;
  if(a?.type==='choice')view.action={type:'choice',options:(a.options||[]).map(({id,label})=>({id,label:playerLabel(label)}))};
- if(a?.type==='roll')view.action={type:'roll',die:a.die,reason:playerLabel(a.reason),target:a.target,risk:a.risk};
+ if(a?.type==='roll')view.action={type:'roll',die:a.die,...(a.damageDie?{damageDie:a.damageDie}:{}),reason:playerLabel(a.reason)};
  const result=view;
  if(result.questReward)result.questReward={...result.questReward,gold:8};
- if(result.lastRoll){const {die,roll,target,success}=result.lastRoll;result.lastRoll={die,roll,target,success};}
+ if(result.lastRoll){const {die,roll,target,success}=result.lastRoll;result.lastRoll={die,roll,success};}
  if(result.town?.shop)result.town={...result.town,shop:result.town.shop.map(g=>({...g,stock:g.stock?1:0}))};
  return {...result,objective:playerLabel(result.objective),narration:(scene.narration||[]).map(playerText)};
 }
