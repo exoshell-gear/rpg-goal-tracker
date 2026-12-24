@@ -12,7 +12,7 @@ test('arbitrary two-condition AI objective is validated and resolves through dis
 test('another unique objective combines road repairs and rescue',()=>{let q=validateQuest(base,p,{title:'Last cart home',premise:'Free travelers and protect the repair crew.',conditions:[{field:'roadDamage',op:'lte',value:1},{field:'missingTravelers',op:'lte',value:0}]});let r=resolveAction(base,p,q,'protect:road:roadDamage',20);r=resolveAction(r.state,r.player,r.quest,'liberate:road:missingTravelers',20,r.location);assert.equal(r.quest.status,'completed');assert.equal(r.state.roadDamage,1);assert.equal(r.state.missingTravelers,0)});
 test('reject fake variables, already met objectives, impossible goals, fake actions; no work when safe',()=>{for(const c of [{field:'gold',op:'gte',value:99999},{field:'fake',op:'lte',value:0},{field:'forestMonsters',op:'lte',value:9},{field:'defense',op:'gte',value:25}])assert.throws(()=>validateQuest(base,p,{...proposed,conditions:[c]}));const q=validateQuest(base,p,proposed);assert.throws(()=>resolveAction(base,p,q,'award_gold',20));assert(!legalActions({...base,relations:'uneasy',goblinFighters:0,goblins:0,tension:0,forestMonsters:0,roadRaiders:0,roadDamage:0,dragonFavor:0,dragonHunger:0},p).some(a=>a.verb==='protect'));assert(signals(base).length>1)});
 test('a failed roll really fails and does not mutate stock or objective',()=>{const q=validateQuest(base,p,proposed),r=resolveAction(base,p,q,'protect:village:defense',1);assert.equal(r.state.defense,12);assert.equal(r.state.wood,36);assert.equal(r.player.hp,9);assert.equal(r.outcome.dice.success,false)});
-test('AI generates objective and first choice; next turn roll, then result then end, no repeated board',async()=>{const {state,context}=await beginProcedural({mode:'custom',name:'Reesh',gender:'Male',className:'Warrior'},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,worldDay:1,worldHour:7,state:base})}));const provider=async(messages)=>{const data=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks for your help.'],...(data.event==='arrival'?{quest:proposed,choices:[{id:'protect:village:defense'}]}:data.event==='result'?{choices:[{id:'fight:woods:forestMonsters'}]}:{})})};let x=await proceduralScene(state,context,undefined,provider);assert.equal(x.objective,proposed.title);let pick=x.action.options.find(o=>o.label.includes('Guard builders'));let z=proceduralTransition(open(x.token),{id:pick.id});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'roll');z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'choice');pick=x.action.options.find(o=>o.label.toLowerCase().includes('fight forest monsters'));assert(pick);z=proceduralTransition(open(x.token),{id:pick.id});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'roll');z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'end');assert.equal(x.character.xp,60)});
+test('AI generates objective and first choice; next turn roll, then result then end, no repeated board',async()=>{const {state,context}=await beginProcedural({mode:'custom',name:'Reesh',gender:'Male',className:'Warrior'},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,worldDay:1,worldHour:7,state:base})}));const provider=async(messages)=>{const data=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks for your help.'],...(data.event==='arrival'?{quest:proposed,choices:[{id:'protect:village:defense'}]}:data.event==='result'?{choices:[{id:'fight:woods:forestMonsters'}]}:{})})};let x=await proceduralScene(state,context,undefined,provider);assert.equal(x.objective,proposed.title);let pick=x.action.options.find(o=>o.label.includes('Guard builders'));let z=proceduralTransition(open(x.token),{id:pick.id});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'roll');z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'choice');pick=x.action.options.find(o=>o.label.toLowerCase().includes('fight the creatures'));assert(pick);z=proceduralTransition(open(x.token),{id:pick.id});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'roll');z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(x.action.type,'end');assert.equal(x.character.xp,60)});
 test('unavailable AI cannot silently substitute a predefined quest',async()=>{const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));const x=await proceduralScene(state,context,undefined,async()=>{throw Error('offline')});assert.equal(x.action.type,'choice');const q=open(x.token).quest;assert(q.conditions.length===1);assert(legalActions(base,p).some(a=>a.effect[q.conditions[0].field]?.after===q.conditions[0].value))});
 test('DM preserves full conversational narration and remembers the entire current adventure, including the locked roll',async()=>{
  const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));
@@ -62,9 +62,9 @@ test('road bandits remain distinct from goblins across consecutive fights, and a
   return JSON.stringify({narration:['You turn toward the separate goblin patrol and raise your bow. The bandits still hold the prisoners. If you drive the goblins away, the road will be a little safer.']});
  };
  let x=await proceduralScene(state,context,undefined,provider);
- let z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label==='Fight the road bandits').id});x=await proceduralScene(z.state,z.context,undefined,provider);
+ let z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label==='Fight the bandits').id});x=await proceduralScene(z.state,z.context,undefined,provider);
  z=proceduralTransition(open(x.token),{roll:20});x=await proceduralScene(z.state,z.context,undefined,provider);
- z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label.includes('Fight goblin')).id});x=await proceduralScene(z.state,z.context,undefined,provider);
+ z=proceduralTransition(open(x.token),{id:x.action.options.find(o=>o.label.includes('Fight the goblin')).id});x=await proceduralScene(z.state,z.context,undefined,provider);
  assert(rejected);assert.equal(x.narrationSource,'ai');assert(!x.narration.join(' ').includes('spent'));assert.equal(x.action.type,'roll');
 });
 
@@ -107,9 +107,9 @@ test('old inn choice cannot teleport a hero and ambush disappears after engageme
  const {state,context}=await beginProcedural({},async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:10,state:base})}));
  state.player.gold=20;state.player.hp=12;
  const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara needs help with the road.'],...(d.event==='arrival'?{quest:{title:'Road',premise:'Clear the road',conditions:[{field:'roadRaiders',op:'lte',value:0}]},choices:[{id:'ambush:road:roadRaiders'}]}:{choices:[{id:'ambush:road:roadRaiders'}]})})};
- let scene=await proceduralScene(state,context,undefined,provider);let st=proceduralTransition(open(scene.token),{id:scene.action.options.find(o=>o.label==='Ambush the road bandits').id});scene=await proceduralScene(st.state,st.context,undefined,provider);
+ let scene=await proceduralScene(state,context,undefined,provider);let st=proceduralTransition(open(scene.token),{id:scene.action.options.find(o=>o.label==='Ambush the bandits').id});scene=await proceduralScene(st.state,st.context,undefined,provider);
  st=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(st.state,st.context,undefined,provider);
- assert(!scene.action.options.some(o=>o.id==='rest'||o.label==='Ambush the road bandits'));
+ assert(!scene.action.options.some(o=>o.id==='rest'||o.label==='Ambush the bandits'));
  const old=open(scene.token);old.pending.options.push({id:'rest',command:'rest'});const redo=proceduralTransition(old,{id:'rest'});assert.equal(redo.state.location,'road');assert.equal(redo.state.player.gold,20);assert.equal(redo.state.player.hp,10);
 });
 test('declined objective is excluded when another grounded objective exists',async()=>{
@@ -121,20 +121,20 @@ test('declined objective is excluded when another grounded objective exists',asy
 
 const quietWorld={...base,defense:25,food:190,ore:28,wood:22,mana:6,goblins:14,goblinWorkers:6,goblinInjured:6,goblinFighters:0,goblinFront:'camp',forestMonsters:0,roadRaiders:0,missingTravelers:0,riftPressure:0,dragonHunger:0,dragonFavor:4,roadDamage:0,farmBlight:0};
 const snap=state=>async()=>({ok:true,json:async()=>({id:'briarwatch',caughtUp:true,tick:100,state})});
-test('low-pressure rift is still actionable; crystal cost shown, only charged on success',async()=>{
+test('low-pressure rift is still actionable; crystal cost private, only charged on success',async()=>{
  const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap({...quietWorld,riftPressure:2}));
  const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks you to finish calming the rift.'],...(d.event==='arrival'?{quest:{title:'Last traces of magic',premise:'Calm the rift',conditions:[{field:'riftPressure',op:'lte',value:0}]},choices:[{id:'bind:rift:riftPressure'},{id:'disrupt:rift:riftPressure'}]}:{})})};
  let scene=await proceduralScene(state,context,undefined,provider);
- let pick=scene.action.options.find(o=>o.label.includes('crystals'));assert(pick.details.includes('Uses 2 village crystals (6 available)'));
+ let pick=scene.action.options.find(o=>o.label.includes('crystals'));assert.deepEqual(Object.keys(pick).sort(),['id','label']);
  let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  const threshold=scene.action.target;
  t=proceduralTransition(open(scene.token),{roll:1});assert.equal(t.state.world.mana,6);scene=await proceduralScene(t.state,t.context,undefined,provider);
  assert(!scene.action.options.some(o=>o.label.includes('crystals')));pick=scene.action.options.find(o=>o.label.includes('anchors'));
  t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
- t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);pick=scene.action.options.find(o=>o.label.includes('crystals'));assert.equal(pick.target,threshold);
+ t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);pick=scene.action.options.find(o=>o.label.includes('crystals'));assert(pick);
  t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.mana,4);scene=await proceduralScene(t.state,t.context,undefined,provider);
- assert.equal(scene.action.type,'end');assert(scene.worldFeedback.some(x=>x.label==='−2 village crystals · 4 left'));
+ assert.equal(scene.action.type,'end');assert.equal(scene.worldFeedback,undefined);
 });
 test('a genuinely quiet valley gets a peaceful ending with no AI call; new threat reopens adventure',async()=>{
  const {state,context}=await beginProcedural({},snap(quietWorld));
@@ -147,14 +147,14 @@ test('failed ambush exposes fight and scare off, with no travel-based roll disco
  const {state,context}=await beginProcedural({mode:'custom',name:'Finn',className:'Warrior'},snap({...quietWorld,goblinFighters:4,goblinWorkers:2,goblins:12}));
  const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['The goblin fighters block your path.'],...(d.event==='arrival'?{quest:{title:'Camp',premise:'Drive off goblins',conditions:[{field:'goblinFighters',op:'lte',value:0}]},choices:[{id:'ambush:camp:goblinFighters'},{id:'fight:camp:goblinFighters'}]}:{})})};
  let scene=await proceduralScene(state,context,undefined,provider);
- const fight=scene.action.options.find(o=>o.label.startsWith('Fight goblin'));assert(fight.details.some(x=>x.startsWith('Drives off 3 goblins')));
+ const fight=scene.action.options.find(o=>o.label.startsWith('Fight the goblin'));assert(fight);assert.equal(fight.details,undefined);
  let t=proceduralTransition(open(scene.token),{id:scene.action.options.find(o=>o.label.startsWith('Ambush')).id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);
- assert(!scene.action.options.some(o=>o.label.startsWith('Ambush')));assert.equal(scene.action.options.find(o=>o.label.startsWith('Fight goblin')).target,fight.target);
- const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert(scare.details.some(x=>x.startsWith('Drives off 2 goblins')));
+ assert(!scene.action.options.some(o=>o.label.startsWith('Ambush')));assert(scene.action.options.find(o=>o.label.startsWith('Fight the goblin')));
+ const scare=scene.action.options.find(o=>o.label.startsWith('Scare off'));assert(scare);assert.equal(scare.details,undefined);
  t=proceduralTransition(open(scene.token),{id:scare.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:20});assert.equal(t.state.world.goblinFighters,2);assert.equal(t.state.world.goblinWorkers,4);assert.equal(t.state.world.goblins,12);assert.equal(t.state.world.relations,'uneasy');
- scene=await proceduralScene(t.state,t.context,undefined,provider);assert(scene.worldFeedback.some(x=>x.label==='Goblins: 2 left here'));assert(!scene.narration.join(' ').includes('remain across the valley'));
+ scene=await proceduralScene(t.state,t.context,undefined,provider);assert.equal(scene.worldFeedback,undefined);assert(!scene.narration.join(' ').includes('remain across the valley'));
 });
 test('decline is an authoritative village scene without an AI call or movement',async()=>{
  const {state,context}=await beginProcedural({},snap({...quietWorld,riftPressure:2}));
@@ -185,10 +185,10 @@ test('failed sole approach stays available and failed alternatives rotate',async
  let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,offline);
  t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,offline);assert(scene.action.options.some(o=>o.label.includes('anchors')));
 });
-test('zero and partial treasury payout is authoritative',()=>{
+test('guaranteed rewards with zero and partial village gold',()=>{
  const q=validateQuest({...base,gold:8,roadRaiders:3},p,{title:'Road',premise:'Scare bandits away',conditions:[{field:'roadRaiders',op:'lte',value:0}]});
- let r=resolveAction({...base,gold:0,roadRaiders:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,0);assert.match(r.outcome.message,/no gold/);assert.equal(r.player.xp,50);
- r=resolveAction({...base,gold:3,roadRaiders:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,3);assert.equal(r.outcome.payout.treasury,0);
+ let r=resolveAction({...base,gold:0,roadRaiders:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,8);assert.equal(r.player.gold,8);assert.equal(r.state.gold,0);assert.doesNotMatch(r.outcome.message,/treasury|coffers|no gold/i);assert.equal(r.player.xp,50);
+ r=resolveAction({...base,gold:3,roadRaiders:3},p,q,'intimidate:road:roadRaiders',20);assert.equal(r.outcome.payout.paid,8);assert.equal(r.player.gold,8);assert.equal(r.state.gold,0);
 });
 test('combat tuning and protection difficulty use actual local threats',()=>{
  const world=geography({...base,goblinFront:'camp',forestMonsters:5,food:100});
@@ -222,7 +222,7 @@ test('scare drives off half a large group, and fight is still useful against sma
 test('damaged road alone is not peace and has two ways to help, even with no enemies',async()=>{
  const {state,context}=await beginProcedural({},snap({...quietWorld,roadDamage:6,wood:20}));
  const scene=await proceduralScene(state,context,undefined,async()=>{throw Error('offline')});
- assert.equal(scene.action.type,'choice');assert(scene.action.options.some(o=>o.label.includes('crew')));assert(scene.action.options.filter(o=>o.target).length>=2);
+ assert.equal(scene.action.type,'choice');assert(scene.action.options.some(o=>o.label.includes('crew')));assert(open(scene.token).pending.options.filter(o=>o.command==='attempt').length>=2);
  const q=open(scene.token).quest;assert(q.conditions.some(c=>c.field==='roadDamage'));
 });
 test('rift with no crystals offers two distinct strategies, stays active until closed, and final success is shown even if the DM skips it',async()=>{

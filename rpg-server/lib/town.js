@@ -20,7 +20,7 @@ export function townAction(s,input){
   if(!services.shop||!g||!s.world[g.stock]||p.gold<g.price||g.kind==='gear'&&p.equipment.includes(g.name))throw Error('This item is not available to purchase.');
   const levy=Math.floor(g.price/5);s.world[g.stock]--;s.world.shopGold+=g.price-levy;s.world.gold+=levy;p.gold-=g.price;worldChanged=true;
   if(g.kind==='gear')p.equipment.push(g.name);else{p.consumables??={};p.consumables[g.id]=(p.consumables[g.id]||0)+1;}
-  message='The shopkeeper takes your gold and hands you '+(g.id==='armor'?'a suit of forged armor':'a '+g.name.toLowerCase())+'.'+(levy?' '+levy+' gold goes to the village treasury.':'');
+  message='The shopkeeper takes your gold and hands you '+(g.id==='armor'?'a suit of forged armor':'a '+g.name.toLowerCase())+'.';
  }else if(input.useItem){
   const g=services.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that item right now.');
   p.consumables[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?4:1));

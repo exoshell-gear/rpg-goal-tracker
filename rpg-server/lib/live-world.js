@@ -1,6 +1,7 @@
 import {open} from './engine.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {beginProcedural,migrateProcedural,proceduralTransition,proceduralScene} from './procedural-living.js';
+import {playerScene} from './player-view.js';
 import {achieved,geography,legalActions,conditionHints} from './adventure-rules.mjs';
 
 let pool;
@@ -48,11 +49,12 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
    if(existing?.quest?.status==='active'&&existing.pending?.type!=='end'){
     existing=structuredClone(existing);
     if(held===undefined&&!existing.quest.rewardReserved){
-     held=Math.min(existing.quest.reward,snap.state.gold);snap.state.gold-=held;changed=true;
+     held=Math.min(8,snap.state.gold);snap.state.gold-=held;changed=true;
      await client.query('INSERT INTO world.quest_escrows(session_id,amount) VALUES($1,$2)',[id,held]);
     }
-    // A replaced save cannot collect a second payment.
-    existing.quest.reward=held??0;existing.quest.rewardReserved=true;
+    // A retired save whose reservation was released cannot collect a second payment.
+    if(held===undefined)throw Error('This adventure is no longer active. Resume your latest save.');
+    existing.quest.reward=8;existing.quest.rewardReserved=true;
    }
    const result=existing?rebaseLive(existing,input,snap):await beginProcedural(identity,async()=>({ok:true,json:async()=>snap}));
    result.state.liveId=id;result.state.live=true;
@@ -63,7 +65,7 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
     if(conditionHints(w,legalActions(w,result.state.player)).length){
      held=amount;await client.query('INSERT INTO world.quest_escrows(session_id,amount) VALUES($1,$2)',[id,held]);changed=true;
     }else{w.gold+=amount;held=0;}
-    result.state.rewardEscrow=held;
+    result.state.rewardEscrow=8;
    }else if(result.state.quest?.status!=='active'){
     if(result.state.quest?.status==='completed'&&held!==undefined)await client.query('DELETE FROM world.quest_escrows WHERE session_id=$1',[id]);
     else await release(id,held,result.state.world);
@@ -84,6 +86,6 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
   // Concurrent retry narrations may differ: publish exactly one response and its sealed next token.
   scene=(await p.query('UPDATE world.live_turns SET scene=coalesce(scene,$3::jsonb) WHERE session_id=$1 AND turn=$2 RETURNING scene',[id,turn,JSON.stringify(candidate)])).rows[0].scene;
  }
- scene.narration.forEach((text,i)=>onNarration?.(text,i));
+ scene=playerScene(scene);scene.narration.forEach((text,i)=>onNarration?.(text,i));
  return scene;
 }

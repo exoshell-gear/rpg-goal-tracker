@@ -1,3 +1,4 @@
+import {playerText} from '../lib/player-view.js';
 import {acceptedOrigin,cors,rate,tokenKey,open} from '../lib/engine.js';
 
 // Only known model/voice pairs can be requested. User input never controls the model ID or instruction.
@@ -48,6 +49,7 @@ export default async function handler(req,res){
       if(!record||!Number.isInteger(idx)||idx<0||idx>=record.narration.length)throw Error('Invalid narration.');
       text=record.narration[idx];
     }
+    text=playerText(text);
     const headers={Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'};
     const started=Date.now();
     // The OpenAI-compatible speech endpoint is verified for Orpheus and Qwen.

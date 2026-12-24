@@ -182,7 +182,7 @@ export function validateQuest(s,p,proposal,location='village'){
  });
  if(new Set(conditions.map(c=>c.field)).size!==conditions.length)throw Error('Duplicate objectives.');
  if(!reachable(s,p,conditions,location,6))throw Error('Objective cannot be reached using current rules in six successful actions.');
- return {rulesVersion:3,title:proposal.title.trim().slice(0,100),premise:proposal.premise.trim().slice(0,240),conditions,status:'active',turn:0,limit:10,reward:Math.min(n(s,'gold'),8),xpReward:50,history:[]};
+ return {rulesVersion:3,title:proposal.title.trim().slice(0,100),premise:proposal.premise.trim().slice(0,240),conditions,status:'active',turn:0,limit:10,reward:8,xpReward:50,history:[]};
 }
 export function viableActions(s,p,q,location='village'){
  if(q.status!=='active'||achieved(s,q))return [];
@@ -221,7 +221,7 @@ function resultLine(before,after,a){
  if(k==='escort')return 'The merchant convoy reaches safety and delivers purchased food.';
 
  if(f==='control'||f.endsWith('Control'))return 'The hostile force withdraws from the location. The villagers regain access.';
- if(a.at==='peak')return 'The dragon accepts your offer. Her attitude toward Briarwatch improves. She has not agreed to hunt.';
+ if(a.at==='peak')return 'The dragon accepts your offer. She accepts the food and lets you leave unharmed.';
  return 'Your attempt succeeds.';
 }
 export function checkFor(player,action){
@@ -242,7 +242,7 @@ export function resolveAction(input,player,quest,actionId,roll,location='village
  }else{p.hp=Math.max(0,p.hp-check.risk);message=({recover:'You cannot get past the danger to recover the materials.',rescue:'You cannot reach the apprentice safely yet.',enlist:'The elves laugh off your request for now.',fight:'The enemy holds its ground and strikes back.',ambush:'The enemy spots your approach and strikes back.',intimidate:'The enemy refuses to back down and attacks.',ward:'The shield protects you, but the creatures refuse to retreat.',protect:'The threat breaks past you; the workers cannot finish their task.',escort:'The convoy cannot get through the danger.',liberate:'The guards stop your rescue attempt.',bargain:'The raiders refuse your offer.',offer:'The dragon refuses your offer.',persuade:'The dragon refuses to hunt.',bind:'The magic resists the crystals.',disrupt:'The magical anchors hold.',unweave:'The runes flare before you can undo them.',survey:'The crew cannot safely follow the route you found.',attack:'The hostile forces hold their position.',infiltrate:'The hostile forces spot you.'}[a.verb]||'Your attempt does not work.')+(check.risk?' You are hurt.':'')}
  const climax=success?message:null;let knockedOut=false,goldLost=0,payout=null;
  if(p.hp===0){q.status='failed';knockedOut=true;goldLost=Math.ceil(p.gold/2);p.gold-=goldLost;if(goldLost){if(a.target==='roadRaiders'||a.target==='missingTravelers')delta(next,'raiderLoot',goldLost);else if(a.target==='goblinFighters'||a.target.endsWith('Control')||a.target==='control')delta(next,'goblinGold',goldLost);else if(a.at==='peak')delta(next,'dragonHoard',goldLost);}message+=' You collapse and are brought back to Briarwatch. '+(goldLost?'You lose '+goldLost+' gold during the defeat.':'You have no gold to lose.');}
- else if(achieved(next,q)){q.status='completed';const pay=q.rewardReserved?q.reward:Math.min(q.reward,n(next,'gold'));if(!q.rewardReserved)delta(next,'gold',-pay);payout={promised:q.reward,paid:pay,treasury:n(next,'gold'),reserved:!!q.rewardReserved};p.gold+=pay;p.xp+=q.xpReward+Math.min(50,q.history.filter(h=>h.success).length*10);const oldLevel=p.level;p.level=1+Math.floor(p.xp/100);if(p.level>oldLevel){const gain=2*(p.level-oldLevel);p.maxHp+=gain;p.hp=Math.min(p.maxHp,p.hp+gain);}message+=' You return to Mara. The objective is complete. '+(pay===0?(q.reward===0?'Mara thanks you. No gold reward was promised.':'Mara has no gold to spare for a reward.'):pay<q.reward?'Mara pays what she can; the treasury is empty.':'Mara pays the agreed reward.');}
+ else if(achieved(next,q)){q.status='completed';const pay=Math.max(8,q.reward||0);if(!q.rewardReserved)delta(next,'gold',-Math.min(pay,n(next,'gold')));payout={promised:pay,paid:pay};p.gold+=pay;p.xp+=q.xpReward+Math.min(50,q.history.filter(h=>h.success).length*10);const oldLevel=p.level;p.level=1+Math.floor(p.xp/100);if(p.level>oldLevel){const gain=2*(p.level-oldLevel);p.maxHp+=gain;p.hp=Math.min(p.maxHp,p.hp+gain);}message+=' You return to Mara. The objective is complete. Mara rewards you for your help.';}
  q.history.push({action:a.id,success,changes:changes(s,next)});
  return {state:geography(next),player:p,quest:q,location:q.status==='active'?a.at:'village',outcome:{message,climax:q.status==='completed'?climax:null,dice:{roll,modifier:mod,dc:check.dc,target:check.target,success},knockedOut,goldLost,payout,encounter:a.target==='goblinFighters'?{before:localGoblins(s,a.at),removed:localGoblins(s,a.at)-localGoblins(geography(next),a.at),remaining:localGoblins(geography(next),a.at),total:n(next,'goblinFighters')}:(['roadRaiders','forestMonsters'].includes(a.target)?{before:n(s,a.target),removed:n(s,a.target)-n(next,a.target),remaining:n(next,a.target)}:undefined),changes:changes(s,next)}};
 }

@@ -62,7 +62,7 @@ test('escrow survives all spendable gold being spent, and independent offers can
  const db=fakeDb(),opts={db,render};db.changeWorld({gold:12});
  const a=await liveTurn({identity:{}},undefined,opts);
  const other=await liveTurn({identity:{}},undefined,opts);
- assert.equal(a.questReward.gold,8);assert.equal(other.questReward.gold,4);assert.equal(db.world.gold,0);
+ assert.equal(a.questReward.gold,8);assert.equal(other.questReward.gold,8);assert.equal(db.world.gold,0);
  const b=await liveTurn({existing:open(a.token),token:a.token,input:{id:a.action.options[0].id}},undefined,opts);
  const c=await liveTurn({existing:open(b.token),token:b.token,input:{roll:20}},undefined,opts);
  assert.equal(c.character.gold,8);assert.equal(db.world.gold,0);
