@@ -79,7 +79,7 @@ export function turn(s,input,w,random=rollDie){
  if(a.type==='roll')return act(s,w,random);
  if(input.id==='decline'&&!c.trouble){remember(s,c,'refused');s.recent.push({id:c.id,t:w.tick,wait:waits(c.id,c.tried.length?18:12)});if(!c.tried.length)return arrive(s,w,['You say no and walk on.']);return show(s,w,['You turn around and walk away. The problem is still there, and now everyone knows that you are not going to fix it.'],{end:'abandoned'});}
  if(input.id==='more'){c.page=(c.page||0)+1;return show(s,w,s.history.at(-1).narration.slice(-1),{again:true});}
- if(input.id==='power'){const p=power(s,w);if(!p)return show(s,w,['That is not possible right now.']);c.power=true;if(p.cost)s.player.gold-=p.cost;p.a.cost?.(s,w);s.pending=null;return act(s,w,random,p.a,[p.text,say(p.a.go,w,s,c)]);}
+ if(input.id==='power'){const p=power(s,w);if(!p)return show(s,w,['That is not possible right now.']);c.power=true;if(p.cost)s.player.gold-=p.cost;p.a.cost?.(s,w);s.pending=null;return act(s,w,random,p.a,[say(p.a.go,w,s,c),p.text]);}
  const pick=options(s,w).find(o=>o.id===input.id);if(!pick){if(!stageOf(s).some(o=>o.id===input.id))throw Error('Choose an available action.');return show(s,w,['Things have changed while you were thinking, and that is not possible anymore.']);}
  s.pending={type:'roll',act:pick.id};pick.cost?.(s,w);
  if(pick.sure){s.pending=null;const r=act(s,w,random,pick,[say(pick.go,w,s,c)]);return r;}
