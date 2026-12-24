@@ -9,7 +9,7 @@ import {newHero} from './player.js';
 import {playerScene,playerText,privateMoney} from './player-view.js';
 import {townServices,townAction} from './town.js';
 import {canonFor} from './canon.js';
-export const BUILD='B20',VERSION=5;
+export const BUILD='B21',VERSION=5;
 const copy=structuredClone;
 function sync(s,snap){s.live=true;s.world=geography(snap.state);s.snapshotTick=snap.tick;s.worldDay=snap.worldDay;s.worldHour=snap.worldHour;s.nextWorldAt=snap.nextAt;s.worldEvents=(snap.events||[]).slice(0,10).map(e=>e.summary);return s;}
 export function begin(input,snap){const h=newHero(input);return arrive(sync({kind:'living-preview',adventureId:'briarwatch-living',engineVersion:VERSION,turn:0,history:[],location:'village',deeds:[],bonds:{},passed:[],...h},snap));}
@@ -67,7 +67,7 @@ IDEAS: always return exactly 4, wildly different from each other in spirit: thin
 Each idea is {"label": what the button says, 4 to 11 words, starts with a verb, concrete, no poetry, "attempt": one vivid present-tense sentence of the hero starting to do it, ending on the edge of the outcome, max 24 words, "how": "might"|"wits"|"presence", "nerve": "careful"|"solid"|"bold", "place": place id, "changes": which fact it would change (one of "canChange") or "prepare" for scouting, allies or setting something up, "using": only if that fact lists "needs", one of those, "who": id from "canHelp" if that person comes along or is asked for help, otherwise "nobody"}. If a label names a person helping, who must be that person. At least 3 of the 4 must directly change the first fact in canChange or its alternative.`;
 const EVENTS={
  arrival:`TROUBLE FINDS THE HERO. Return {"title": 2 to 5 evocative words, "goal": the problem to solve in plain words, 4 to 9 words, never how to solve it, "who": id of the person it matters to most, from "people", "narration": [...], "ideas": [4]}. Pick up from where the hero is and what just happened; the hero is already in the village and is NOT arriving. Do not describe the village again. That person comes to the hero, or the trouble itself bursts in. By the end the player must know what is wrong, who it hurts and why it cannot wait. Vary how trouble arrives: never two alike. Prefer a different person than last time when it makes sense.`,
- result:`THE DIE HAS BEEN CAST. Return {"narration": [...], "ideas": [4]}. Show what the hero did and exactly what came of it, using result. legendary: people will tell this story for years. cursed: everything that could go wrong did. triumph: better than hoped. success: it works. costly success: it works and it hurts. setback: it fails, show how. disaster: it fails badly. If prepared is true, the hero gained an advantage, not the goal. Include the wound if hurt is not "no". The goal is NOT finished yet: end on what is still wrong or what changes now. The new ideas must grow out of this new moment.`,
+ result:`THE DIE HAS BEEN CAST. Return {"facts": "one plain sentence: what changed, what is STILL wrong according to stillTrue, and exactly who the enemy is", "narration": [...], "ideas": [4]}. Everything after "facts" must agree with it. Show what the hero did and exactly what came of it, using result. legendary: people will tell this story for years. cursed: everything that could go wrong did. triumph: better than hoped. success: it works. costly success: it works and it hurts. setback: it fails, show how. disaster: it fails badly. If prepared is true, the plan worked as an opening and nothing more: stillTrue has NOT changed. Show a real advantage won (a guard bribed, a weakness seen, a door left open, trust earned) and why the goal is still just out of reach. Nobody is freed, fed, healed or beaten yet. Include the wound if hurt is not "no". The goal is NOT finished yet: end on what is still wrong or what changes now. The new ideas must grow out of this new moment.`,
  ideas:`Return {"ideas": [4]} only: four new ways, different in spirit from every one in alreadyTried and alreadyOffered.`,
  end:`THE ADVENTURE ENDS. Return {"narration": [...]} only, 40 to 70 words. status completed: show the deciding moment as a direct consequence of the hero's own idea, then what is different now for the people it hurt, with one line of dialogue true to who they are. This must feel earned and satisfying. failed: the hero falls; someone drags them out alive; the trouble is worse. abandoned: the hero walks away; show honestly what that leaves behind. resolved: it was settled by others before the hero could act; show who or how in a sentence.`
 };
@@ -77,6 +77,7 @@ function brief(s,ctx){
  return {event:ctx.event,firstEver:s.turn===0||undefined,
   hero:{name:s.identity.name,gender:s.identity.gender,calling:s.identity.className,past:s.identity.backstory||undefined,level:s.player.level,condition:s.player.hp<=s.player.maxHp/4?'badly wounded':s.player.hp<s.player.maxHp*.7?'wounded':'healthy',carries:s.player.equipment},
   problem:{now:say(w,q.fact,t),why:f.about,at:f.at,severity:q.severity>1?'desperate':q.severity>.6?'serious':'growing'},
+  stillTrue:ctx.event==='end'?undefined:[say(w,q.fact,t),...(FACTS[q.fact].truth?[FACTS[q.fact].truth]:[])],
   quest:q.title?{title:q.title,goal:q.goal,who:q.who}:undefined,
   result:o?{idea:ctx.idea.label,attempt:ctx.idea.attempt,helper:ctx.idea.who||undefined,grade:o.grade,legendary:o.legendary,cursed:o.cursed,prepared:o.prepared||undefined,whatChanged:o.changed.map(c=>c.before+' → '+c.after),nothingChanged:o.changed.length?undefined:true,hurt:!o.hurt?'no':o.badlyHurt?'badly':'a little',madeWorse:o.extra.length?true:undefined,status:q.status}:ctx.event==='end'?{status:q.status}:undefined,
   heroWasJust:ctx.after?{outcome:ctx.after,...(ctx.declined?{refused:ctx.declined}:{lastDeed:(s.deeds||[]).at(-1)})}:undefined,
@@ -88,6 +89,16 @@ function brief(s,ctx){
   pastDeeds:(s.deeds||[]).slice(-5),storySoFar:(s.history||[]).slice(-5).flatMap(h=>h.narration||[]).slice(-6)};
 }
 const FIRST=` This is the very first moment of the whole game and the player knows nothing. Within the scene, make it natural that this is ${NAMES.village}, a small village at the edge of the wild, at war with goblins and forced to feed a dragon on the mountain, and that the hero has just arrived looking for adventure. Up to 75 words.`;
+// The few mistakes a storyteller makes that would break the world for the player.
+function truthful(s,ctx,text){const q=s.quest,w=s.world,t=text.join(' ');
+ if(['roadRaiders','missingTravelers'].includes(q.fact)&&/\bgoblins?\b/i.test(t)&&w.goblinFront!=='road')throw Error('The raiders on the East Road are human bandits. There are no goblins in this scene.');
+ if(/^goblin|Held$/.test(q.fact)&&/\b(?:bandits?|raiders? (?:from|on) the East Road)\b/i.test(t))throw Error('The enemy here is goblins, not bandits.');
+ if(q.status==='active'&&ctx.event==='result'&&read(w,q.fact,s.snapshotTick)>0){
+  if(/^(?:missingTravelers|dragonCouriersMissing|apprenticeMissing)$/.test(q.fact)&&!ctx.outcome.changed.length&&/\b(?:(?:is|are|now) (?:free|safe)|sets? (?:him|her|them) free|(?:shoves?|hands?|pushes|releases?|lets?|gives?|frees?|frees) (?:over )?(?:the |him|her|them|your )(?:traveler|prisoner|captive|courier|boy|apprentice)?s?\b[^.]{0,30}\b(?:toward|to you|go|over|free)|you (?:lead|carry|pull|drag|bring|guide) (?:him|her|them|the (?:traveler|prisoner|captive|courier|boy|apprentice)s?)\b[^.]{0,30}\b(?:out|away|home|back|free|safety))/i.test(t))throw Error('Nobody has been freed yet: '+say(w,q.fact,s.snapshotTick)+'. The hero only gained an opening.');
+  if(q.fact==='riftPressure'&&!ctx.outcome.changed.length&&/\brift (?:closes|seals|is (?:closed|sealed|gone))\b/i.test(t))throw Error('The rift is not closed yet.');}
+ return text;}
+const words=x=>new Set(x.toLowerCase().replace(/[^a-z ]/g,'').split(' ').filter(y=>y.length>3));
+const alike=(a,b)=>{const x=words(a),y=words(b),k=[...x].filter(z=>y.has(z)).length;return k/Math.max(1,Math.min(x.size,y.size))>=.75&&k>=2;};
 const balanced=p=>(p.match(/["“”]/g)||[]).length%2===0;
 function prose(raw,max){const a=raw?.narration;if(!Array.isArray(a)||!a.length||a.length>3||a.some(x=>typeof x!=='string'||!x.trim()))throw Error('narration must be a list of 1 or 2 paragraphs.');
  const out=a.map(x=>x.replace(/\s+/g,' ').trim()),count=()=>out.join(' ').split(' ').length;while(count()>max){const last=out.at(-1),cut=last.split(/(?<=[.!?…][”"’']?)\s+/);if(cut.length>1){cut.pop();out[out.length-1]=cut.join(' ');}else if(out.length>1)out.pop();else break;}if(count()>max+30)throw Error('Too long. Write at most 55 words.');
@@ -96,7 +107,7 @@ function prose(raw,max){const a=raw?.narration;if(!Array.isArray(a)||!a.length||
  return out.map(playerText);}
 function ideas(s,raw,spare=[],loose=false){
  const list=Array.isArray(raw?.ideas)?raw.ideas:[],good=[],why=[],seen=new Set(loose?[]:[...(s.quest.tried||[]),...(s.quest.offered||[])].map(x=>x.toLowerCase()));
- for(const r of [...list,...spare]){try{const o=r.compiled||compileIdea(s,r);if(seen.has(o.label.toLowerCase()))throw Error('Already used: '+o.label);if(!direct(s,o)&&good.filter(x=>!direct(s,x)).length>=1)throw Error('At least 3 ideas must directly change '+s.quest.fact+(FACTS[s.quest.fact].or?' or '+FACTS[s.quest.fact].or:'')+'.');seen.add(o.label.toLowerCase());good.push(o);if(good.length===4)break;}catch(e){why.push(e.message);}}
+ for(const r of [...list,...spare]){try{const o=r.compiled||compileIdea(s,r);if(seen.has(o.label.toLowerCase())||!loose&&[...seen].some(x=>alike(x,o.label)))throw Error('Already used: '+o.label);if(!direct(s,o)&&good.filter(x=>!direct(s,x)).length>=1)throw Error('At least 3 ideas must directly change '+s.quest.fact+(FACTS[s.quest.fact].or?' or '+FACTS[s.quest.fact].or:'')+'.');seen.add(o.label.toLowerCase());good.push(o);if(good.length===4)break;}catch(e){why.push(e.message);}}
  return {good,why};}
 // Only used if the storyteller is unreachable, so a player is never stuck.
 function plain(s){const q=s.quest,f=FACTS[q.fact],at=PLACES[f.at],alt=f.or&&!sourcesFor(s.world,q.fact).length?f.or:q.fact,using=sourcesFor(s.world,alt)[0],m=q.beats.length;
@@ -125,7 +136,7 @@ export async function tell(s,ctx,onNarration,provider=callDM){
   const wantsProse=ctx.event!=='ideas';
   const r=await ask(s,ctx,provider,(raw,best)=>{
    if(ctx.event==='arrival'){const title=String(raw.title||'').trim(),goal=String(raw.goal||'').trim();if(!title||!goal||goal.length>90)throw Error('Give a short title and goal.');if(!PEOPLE[raw.who])throw Error('who must be one of: '+Object.keys(PEOPLE).join(', '));q.title=title.slice(0,60);q.goal=goal.replace(/\.$/,'');q.who=raw.who;}
-   const text=wantsProse?prose(raw,s.turn===0?95:80):null,{good,why}=ideas(s,raw,(best?.good||[]).map(compiled=>({compiled})));
+   const text=wantsProse?truthful(s,ctx,prose(raw,s.turn===0?95:80)):null,{good,why}=ideas(s,raw,(best?.good||[]).map(compiled=>({compiled})));
    return {done:good.length>=4,narration:text,good,why:'Only '+good.length+' ideas were usable. '+[...new Set(why)].slice(0,3).join(' ')};
   });
   narration=r?.narration;
