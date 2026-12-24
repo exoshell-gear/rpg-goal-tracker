@@ -89,6 +89,5 @@ export function opportunities(s,feasible=()=>true){
  const fresh=eligible.filter(o=>!recentIds.has(o.id));
  const last=recent.at(-1);
  const pool=fresh.length?fresh:eligible;
- const noncombat=pool.filter(o=>o.kind!=='hostile');
- return last?.kinds?.includes('hostile')&&noncombat.length?noncombat:pool;
+ return pool;
 }
