@@ -154,7 +154,7 @@ function makeOptions(s,offered,proposed=[]){
  if(options.length<minimum)for(const a of offered){if(used.has(a.id))continue;used.add(a.id);options.push(choice(String.fromCharCode(97+options.length),playerChoiceLabel(a),'attempt',a.id));if(options.length>=minimum)break}
  const useful=offered.find(a=>a.progress>0);
  if(useful&&!options.some(o=>byId.get(o.value)?.progress>0)){if(options.length===4)options.pop();options.unshift(choice('a',playerChoiceLabel(useful),'attempt',useful.id));options.forEach((o,i)=>o.id=String.fromCharCode(97+i))}
- const fight=offered.find(a=>a.verb==='fight'&&(a.progress>0||offered.some(b=>b.progress>0&&b.at===a.at)));
+ const fight=offered.find(a=>a.verb==='fight'&&a.progress>0);
  if(fight&&!options.some(o=>o.value===fight.id)){if(options.length===4)options.pop();options.push(choice(String.fromCharCode(97+options.length),playerChoiceLabel(fight),'attempt',fight.id));}
  const progressChoices=offered.filter(a=>a.progress>0);
  for(const a of progressChoices.slice(0,2)){if(options.some(o=>o.value===a.id))continue;const nonProgress=options.findLastIndex(o=>!(byId.get(o.value)?.progress>0));if(options.length>=4&&nonProgress>=0)options.splice(nonProgress,1);if(options.length<4)options.push(choice('',playerChoiceLabel(a),'attempt',a.id));}
@@ -174,10 +174,15 @@ function hintsFor(s,all){
  const fresh=hints.filter(h=>!last.has(questTheme(h.field)));
  if(!fresh.length&&s.previousQuest?.status==='abandoned')return [];
  const pool=fresh.length?fresh:hints;
+ // An enemy count objective is still a fight even when the faction or location changes.
+ const enemyFields=new Set(['roadRaiders','goblinFighters','forestMonsters','control','farmControl','mineControl','woodsControl']);
+ const lastWasFighting=s.previousQuest?.conditions?.some(c=>enemyFields.has(c.field));
+ const differentWork=pool.filter(h=>!enemyFields.has(h.field)&&all.some(a=>a.target===h.field||Object.hasOwn(a.effect,h.field)&&!['fight','ambush','intimidate','attack'].includes(a.verb)));
+ const varied=lastWasFighting&&differentWork.length?differentWork:pool;
  // Prioritize available character-driven work after a run of generic fighting/repairs.
  const named=new Set(['elves','witch','wizard','apprentice','dragon']);
- const characterWork=pool.filter(h=>named.has(questTheme(h.field))&&age(questTheme(h.field))>=3);
- const selected=characterWork.length?characterWork:pool;
+ const characterWork=varied.filter(h=>named.has(questTheme(h.field))&&(lastWasFighting||(!recent.length&&s.world.loreVersion)||age(questTheme(h.field))>=3));
+ const selected=characterWork.length?characterWork:varied;
  const maxAge=Math.max(...selected.map(h=>age(questTheme(h.field))));
  return selected.filter(h=>age(questTheme(h.field))===maxAge);
 }

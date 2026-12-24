@@ -258,3 +258,13 @@ test('short rest after a completed quest restores four health, not after a decli
  const rested=proceduralTransition(state,{id:'return'});assert.equal(rested.state.player.hp,7);assert.equal(rested.state.player.gold,8);
  state.quest.status='abandoned';assert.equal(proceduralTransition(state,{id:'return'}).state.player.hp,3);
 });
+test('after a bandit fight another enemy group is not substituted when the wizard needs help',async()=>{
+ const {state,context}=await beginProcedural({},snap({...quietWorld,roadRaiders:6,forestMonsters:9,riftPressure:4,mana:6}));
+ state.previousQuest={status:'completed',conditions:[{field:'roadRaiders'}]};state.recentQuests=[state.previousQuest];
+ const scene=await proceduralScene(state,context,undefined,async messages=>{
+  const d=JSON.parse(messages[1].content);
+  assert(!d.validPredicateExamples.some(h=>['roadRaiders','forestMonsters','goblinFighters'].includes(h.field)));
+  return JSON.stringify({narration:['The wizard asks you to close the tear.'],quest:{title:'Seal the rift',premise:'Close the tear.',conditions:[{field:'riftPressure',op:'lte',value:0}]},choices:[]});
+ });
+ assert.equal(open(scene.token).quest.conditions[0].field,'riftPressure');
+});
