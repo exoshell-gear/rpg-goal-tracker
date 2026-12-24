@@ -57,7 +57,7 @@ function phaseLabel(s,o,method){
  if(o.kind==='work'&&stage==='secure')return method==='scout'?'Scout the repair site for danger':'Secure the repair site for the builders';
  if(o.kind==='work'&&stage==='protect')return method==='scout'?'Watch the approaches while the builders work':'Guard the builders while they finish the repairs';
  if(o.kind==='resource'&&stage==='secure'&&method!=='stealth')return method==='scout'?'Scout a safe route to '+resourceName(o):'Secure a path for the gathering party';
- if(o.kind==='resource'&&stage==='protect'&&method==='scout'&&encounterState(s,o).secured)return 'Guide the gathering party back with '+resourceName(o);
+ if(o.kind==='resource'&&stage==='protect'&&method==='scout'&&encounterState(s,o).secured)return 'Protect the gatherers as they collect and return with '+resourceName(o);
  if(o.kind==='convoy'&&stage==='secure')return method==='scout'?'Scout the convoy route through the woods':'Secure the convoy’s route through the woods';
  return actionLabel(o,method);
 }
@@ -292,7 +292,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
   if(!Number.isInteger(die)||die<1||die>20)fail('Enter a D20 result between 1 and 20.');
   success=die!==1&&(die===20||die+check.modifier>=check.dc);
   if(a.verb==='act'&&a.damageDie&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
-  if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;}
+  if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;if(a.verb==='act'&&['force','ambush','magic'].includes(a.method)&&outcome.encounter?.remaining>0){injury=Math.min(p.hp,Math.max(1,Math.min(3,Math.ceil(outcome.encounter.remaining/3))));p.hp-=injury;outcome.message+=' The remaining enemies counterattack.';}}
   else{
    if(check.risk>0){injury=Math.min(p.hp,check.risk,random(Math.max(4,check.risk)));p.hp-=injury;}
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
