@@ -27,17 +27,17 @@ export function compileIdea(s,raw){
  const label=text(raw?.label,90),attempt=text(raw?.attempt,240);
  if(label.length<6||!attempt)fail('Each idea needs a label and an attempt line.');
  if(LEAK.test(label+' '+attempt))fail('Never mention dice, odds or risk to the player.');
- if(!['might','wits','presence'].includes(raw.how))fail('how must be might, wits or presence.');
- const tier=RISKS.indexOf(raw.nerve);if(tier<0)fail('nerve must be careful, solid or bold.');
+ // A sloppy tag is not worth making the player wait for.
+ const how=['might','wits','presence'].find(x=>String(raw.how).toLowerCase().includes(x))||'wits',tier=Math.max(0,RISKS.includes(raw.nerve)?RISKS.indexOf(raw.nerve):1);
  const place=PLACES[raw.place]?raw.place:FACTS[q.fact].at;
- let changes=raw.changes;if(changes==='prepare')return {label,attempt,how:raw.how,tier,place,changes:null,who:helper(s,raw.who,fail)};
+ let changes=raw.changes;if(changes==='prepare')return {label,attempt,how,tier,place,changes:null,who:helper(s,raw.who,fail)};
  const f=FACTS[q.fact],allowed=new Set([q.fact,f.or,...troubles(w,t).map(x=>x.fact)].filter(Boolean));
  if(!allowed.has(changes))fail('changes must be one of: '+[...allowed].join(', ')+', prepare. Got "'+String(changes).slice(0,30)+'".');
  let source=null;const from=FACTS[changes].from;
  if(from){const ok=sourcesFor(w,changes);source=ok.includes(raw.using)?raw.using:null;
   if(!source&&changes==='dragonHunger')fail('Feeding the dragon needs using: '+(ok.join(' or ')||'nothing is available, so use changes: dragonAway')+'.');
   if(!source)source=ok[0];if(!source)fail('There is nothing to provide that right now.');}
- return {label,attempt,how:raw.how,tier,place,changes,source,who:helper(s,raw.who,fail)};
+ return {label,attempt,how,tier,place,changes,source,who:helper(s,raw.who,fail)};
 }
 function helper(s,who,fail){if(!who||who==='nobody')return null;if(!HELP[who])return null;if(!HELP[who].ok(s.world))fail((NAMES[who]||who)+' cannot help right now'+(who==='elves'?'; they want glowing mushrooms and there are none':'')+'.');return who;}
 export const direct=(s,o)=>!!o.changes&&(o.changes===s.quest.fact||o.changes===FACTS[s.quest.fact].or);

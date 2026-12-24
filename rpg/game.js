@@ -155,7 +155,7 @@ function finishNarration(scene,full=true){hideLoading();if(full)storyParagraphs(
 function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent=voiceName(voice)+' could not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{chooseVoice('off');stopAudio();finishNarration(scene,true)}}
 async function narrate(scene){
   stopAudio();const v=playVersion;activeScene=scene;$('actionArea').classList.add('hidden');$('voiceNotice').classList.add('hidden');
-  if(voice==='off'||scene.action?.type==='roll'){finishNarration(scene,true);return}
+  if(voice==='off'){finishNarration(scene,true);return}
   const selected=voice,useDevice=selected==='browser';
   playing=true;loadingAudio('Preparing '+voiceName(useDevice?'browser':selected)+'…');$('pause').classList.remove('hidden');$('skip').classList.remove('hidden');
   const prefetch=useDevice?[]:scene.narration.map((_,i)=>getAudio(scene,i,selected).then(url=>({url}),error=>({error})));
@@ -165,8 +165,8 @@ async function narrate(scene){
     try{
       if(!useDevice){a=await prefetch[i];if(v!==playVersion)return;if(a.error)throw a.error}
       while(speechPaused&&v===playVersion)await sleep(100);if(v!==playVersion)return;
-      const onStart=()=>{if(v===playVersion)progressText(text,0)};
-      const onProgress=ratio=>{if(v===playVersion)progressText(text,ratio)};
+      // Show the whole paragraph being read, with what came before it still on the page.
+      const onStart=()=>{if(v===playVersion){hideLoading();storyParagraphs(scene,i)}},onProgress=()=>{};
       if(useDevice)await speakDevice(text,v,onStart,onProgress);else await playUrl(a.url,v,text,onStart,onProgress);
     }catch(e){if(v!==playVersion)return;narrationError(scene,e);return}
     if(v!==playVersion)return;
@@ -174,14 +174,27 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,false)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=scene.location;$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));goals.classList.toggle('hidden',!scene.objectives?.length);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');$('location').textContent=scene.location;$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));goals.classList.toggle('hidden',!scene.objectives?.length);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(play)narrate(scene);else finishNarration(scene)}
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
 function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'),el('strong','Roll the dice'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
-let tumble=0;
+let tumble=0,prepared=null;
+// While the player reads what they are about to do, the server throws the die and the story of it gets written.
+function readyRoll(scene){
+  if(scene.action?.type!=='roll'||prepared?.token===scene.token)return prepared;
+  const p={token:scene.token,roll:0,waiting:[]};
+  p.known=new Promise(resolve=>{p.request=gameRequest({token:scene.token,input:{auto:true}},roll=>{p.roll=roll;resolve(roll)}).then(x=>{resolve(x.lastRoll?.roll||0);return x})});
+  p.request.catch(()=>{if(prepared===p)prepared=null});
+  return prepared=p;
+}
 function startTumble(){const area=$('actionArea');area.classList.remove('hidden');const d=dieFace('?','tumbling');area.replaceChildren(d);$('thinking').classList.add('hidden');clearInterval(tumble);tumble=setInterval(()=>{d.querySelector('.die-number').textContent=1+Math.floor(Math.random()*20)},90)}
-async function landDie(roll){clearInterval(tumble);if(!roll)return;const area=$('actionArea');const d=dieFace(String(roll),'landed'+(roll===20?' best':roll===1?' worst':''));d.setAttribute('role','status');d.setAttribute('aria-label','You rolled '+roll);area.replaceChildren(d);await sleep(1300);area.classList.add('hidden')}
+async function landDie(roll){clearInterval(tumble);if(!roll)return;const area=$('actionArea');const d=dieFace(String(roll),'landed'+(roll===20?' best':roll===1?' worst':''));d.setAttribute('role','status');d.setAttribute('aria-label','You rolled '+roll);area.replaceChildren(d);await sleep(1100)}
+async function rollRequest(body){
+  const p=readyRoll(game),started=Date.now();
+  try{const roll=await Promise.race([p.known,p.request.then(x=>x.lastRoll?.roll||0)]);await sleep(Math.max(0,800-(Date.now()-started)));await landDie(roll);return await p.request}
+  catch{prepared=null;const scene=await gameRequest(body);await landDie(scene.lastRoll?.roll);return scene}
+}
 function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Quest completed','victory-tag'),el('h3',v.title),el('p',v.goal,'victory-goal'));
  const change=el('div',null,'victory-change');change.append(el('span',v.before,'was'),el('span','→','arrow'),el('span',v.after,'now'));c.append(change);
  const gains=el('div',null,'victory-gains');if(v.gold)gains.append(el('strong','+'+v.gold+' gold'));gains.append(el('strong','+'+v.xp+' XP'));c.append(gains);
@@ -215,7 +228,7 @@ function openShop(){
  for(const g of game.town.shop||[]){const item=el('div',null,'shop-item');const info=el('div');info.append(el('strong',g.name),el('small',g.description));
  const b=el('button',g.kind==='gear'&&g.owned?'Owned':g.stock?g.price+' gold':'Sold out','secondary');b.disabled=!g.stock||game.character.gold<g.price||g.kind==='gear'&&!!g.owned;b.onclick=()=>{$('panel').close();advance({shop:g.id})};item.append(info,b);p.append(item);}
 }
-async function gameRequest(body){
+async function gameRequest(body,onRoll){
   const selectedVoice=voice;
   const r=await fetch(API+'/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true})});
   if(!r.ok){let data;try{data=await r.json()}catch{}throw Error(data?.error||'The game could not continue.')}
@@ -228,6 +241,7 @@ async function gameRequest(body){
   const handle=line=>{
     if(!line.trim())return;let e;try{e=JSON.parse(line)}catch{return}
     if(e.type==='error')throw Error(e.error);
+    if(e.type==='roll')onRoll?.(e.roll);
     if(e.type==='turn')scene=e.scene;
     if(e.type==='narration'&&selectedVoice!=='off'&&selectedVoice!=='browser'){
       const narration=[];narration[e.index]=e.text;
@@ -239,7 +253,7 @@ async function gameRequest(body){
   if(!scene)throw Error('The narrator did not finish the turn. Please retry.');return scene;
 }
 function record(scene){cleanScene(scene);if(!(scene.action?.quiet&&game?.action?.quiet))journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=await gameRequest(body);if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);if(rolling)await landDie(scene.lastRoll?.roll);renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=await(rolling?rollRequest(body):gameRequest(body));if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);prepared=null;renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
 function advance(input,rolling=false){if(busy||playing)return;dispatch({token:game.token,input},false,rolling)}
 function setupAdventure(){if(busy)return;$('setupAdventure').textContent='Briarwatch · Living world';$('setupError').textContent=livingSaved?.game?'Starting a new character will replace your saved Briarwatch journey.':'';show('setup')}
 $('startBtn').onclick=setupAdventure;$('backHome').onclick=()=>{if(busy)return;stopAudio();show('home')};

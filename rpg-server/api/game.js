@@ -18,7 +18,7 @@ export default async function handler(req,res){
     streaming=true;res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
     const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
     send({type:'start'});
-    const scene=await liveTurn(args,(text,index)=>send({type:'narration',turn:(existing?.turn??0)+1,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+120000})}));
+    const scene=await liveTurn(args,(text,index)=>send({type:'narration',turn:(existing?.turn??0)+1,index,text,ticket:seal({kind:'voice',text,expires:Date.now()+300000})}),{onRoll:roll=>send({type:'roll',roll})});
     send({type:'turn',scene});return res.end();
   }catch(e){console.error('RPG turn error',e.message);if(streaming){if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',error:e.message||'Could not continue the adventure.'})+'\n');return res.end()}return}return res.status(400).json({error:e.message||'Could not continue the adventure.'})}
 }

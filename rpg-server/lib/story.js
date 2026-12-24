@@ -9,7 +9,7 @@ import {newHero} from './player.js';
 import {playerScene,playerText,privateMoney} from './player-view.js';
 import {townServices,townAction} from './town.js';
 import {canonFor} from './canon.js';
-export const BUILD='B24',VERSION=5;
+export const BUILD='B25',VERSION=5;
 const copy=structuredClone;
 function sync(s,snap){s.live=true;s.world=geography(snap.state);s.snapshotTick=snap.tick;s.worldDay=snap.worldDay;s.worldHour=snap.worldHour;s.nextWorldAt=snap.nextAt;s.worldEvents=(snap.events||[]).slice(0,10).map(e=>e.summary);return s;}
 export function begin(input,snap){const h=newHero(input);return arrive(sync({kind:'living-preview',adventureId:'briarwatch-living',engineVersion:VERSION,turn:0,history:[],location:'village',deeds:[],bonds:{},passed:[],...h},snap));}
@@ -59,17 +59,17 @@ export function turn(existing,input,snap,random=rollDie){
 }
 const RULES=`You are the storyteller of ${NAMES.world}, an interactive fantasy adventure for someone who has never played an RPG. The world below is a real simulation. Your job is to make the player feel it and to offer clever ways to act on it.
 VOICE: second person, present tense. Plain spoken English, like a gifted friend telling a story by a fire. Short sentences. Concrete, specific, sensory. Every sentence must earn its place: something happens, someone reveals who they are, or the stakes rise. No filler, no scenery lists, no recap, no "the air is thick with". Swearing is fine only where a character would, kept mild.
-LENGTH: narration is 30 to 55 words in total, in 1 or 2 paragraphs. This is a hard limit. Shorter is better.
+LENGTH: the player is listening, so be brief. Never more than 45 words in total, in 1 or 2 short paragraphs. Every extra word loses them.
 TRUTH: "world" and "result" are facts. Never contradict them, never invent armies, disasters, deaths, items or numbers that are not there. Only groups listed in the world exist: if there are no creatures, goblins or raiders, nobody mentions them attacking or coming. Small human details are yours to invent. Never mention game terms, dice, rolls, odds, risk, points, gold rewards or XP. Never tell the player what they could do: the ideas are shown separately.
 PEOPLE: "canon" is the author's own description of the characters. It is for you, never to be read out or summarized to the player. Play each person by it: how they talk, what they want, what they are afraid of. Their past shows in what they do, not in speeches. "trust" says how well each knows the hero. Only a character with trust 4 or more may let ONE small personal truth slip, and only when the moment earns it. Nobody explains the friendship between the wizard and the dragon; nobody knows. Use the given names or, without one, what they are ("the witch"). Do not invent new named characters.
 THE HERO is a hero. Never an errand boy.
 IDEAS: always return exactly 5 (the weakest is thrown away), wildly different from each other in spirit: think of what a bold fighter, a trickster, a talker and a dreamer would each try. Specific to this exact moment, place and these people. At least one must make the player grin or say "wait, I can do that?", using something unexpected that is really in this world. A grandmother who has never played a game must be able to picture exactly what the hero does and why it might work, from the button alone. Name the real thing, person, place or trick. Good: "Lure the raiders into the flooded ditch", "Offer the dragon a goblin feast instead", "Dress as a trader and let them rob you". Bad, never write like this: "Channel the storm’s fury", "Bargain with the beyond", "Study the patterns", "Ask for help", "Guard the edge". Each must plainly be a way to deal with the goal. Use what the world really has: enemies' weaknesses, other troubles turned into tools, people's wants. Never repeat anything in "alreadyTried". At most one may be "prepare".
 Each idea is {"label": what the button says, 4 to 11 words, starts with a verb, concrete, no poetry, "attempt": one vivid present-tense sentence of the hero starting to do it, ending on the edge of the outcome, max 24 words, "how": "might"|"wits"|"presence", "nerve": "careful"|"solid"|"bold", "place": place id, "changes": which fact it would change (one of "canChange") or "prepare" for scouting, allies or setting something up, "using": only if that fact lists "needs", one of those, "who": id from "canHelp" if that person comes along or is asked for help, otherwise "nobody"}. If a label names a person helping, who must be that person. At least 4 of the 5 must directly change the first fact in canChange or its alternative.`;
 const EVENTS={
- arrival:`TROUBLE FINDS THE HERO. Return {"title": 2 to 5 evocative words, "goal": the problem to solve in plain words, 4 to 9 words, never how to solve it, "who": id of the person it matters to most, from "people", "narration": [...], "ideas": [5]}. Pick up from where the hero is and what just happened; the hero is already in the village and is NOT arriving. Do not describe the village again. That person comes to the hero, or the trouble itself bursts in. By the end the player must know what is wrong, who it hurts and why it cannot wait. Vary how trouble arrives: never two alike. Prefer a different person than last time when it makes sense.`,
+ arrival:`TROUBLE FINDS THE HERO. The narration is only 20 to 35 words: who comes, what is wrong, why now. Return {"title": 2 to 5 evocative words, "goal": the problem to solve in plain words, 4 to 9 words, never how to solve it, "who": id of the person it matters to most, from "people", "narration": [...], "ideas": [5]}. Pick up from where the hero is and what just happened; the hero is already in the village and is NOT arriving. Do not describe the village again. That person comes to the hero, or the trouble itself bursts in. By the end the player must know what is wrong, who it hurts and why it cannot wait. Vary how trouble arrives: never two alike. Prefer a different person than last time when it makes sense.`,
  result:`THE DIE HAS BEEN CAST. Return {"facts": "one plain sentence: what changed, what is STILL wrong according to stillTrue, and exactly who the enemy is", "narration": [...], "ideas": [5]}. Everything after "facts" must agree with it. Show what the hero did and exactly what came of it, using result. legendary: people will tell this story for years. cursed: everything that could go wrong did. triumph: better than hoped. success: it works. costly success: it works and it hurts. setback: it fails, show how. disaster: it fails badly. If prepared is true, the plan worked as an opening and nothing more: stillTrue has NOT changed. Show a real advantage won (a guard bribed, a weakness seen, a door left open, trust earned) and why the goal is still just out of reach. Nobody is freed, fed, healed or beaten yet. Include the wound if hurt is not "no". The goal is NOT finished yet: end on what is still wrong or what changes now. The new ideas must grow out of this new moment.`,
  ideas:`Return {"ideas": [5]} only: five new ways, different in spirit from every one in alreadyTried and alreadyOffered.`,
- end:`THE ADVENTURE ENDS. Return {"narration": [...]} only, 40 to 70 words. status completed: show the deciding moment as a direct consequence of the hero's own idea, then what is different now for the people it hurt, with one line of dialogue true to who they are. This must feel earned and satisfying. failed: the hero falls; someone drags them out alive; the trouble is worse. abandoned: the hero walks away; show honestly what that leaves behind. resolved: it was settled by others before the hero could act; show who or how in a sentence.`
+ end:`THE ADVENTURE ENDS. Return {"narration": [...]} only, 30 to 50 words. status completed: show the deciding moment as a direct consequence of the hero's own idea, then what is different now for the people it hurt, with one line of dialogue true to who they are. This must feel earned and satisfying. failed: the hero falls; someone drags them out alive; the trouble is worse. abandoned: the hero walks away; show honestly what that leaves behind. resolved: it was settled by others before the hero could act; show who or how in a sentence.`
 };
 function brief(s,ctx){
  const w=s.world,t=s.snapshotTick||0,q=s.quest,f=FACTS[q.fact],trouble=troubles(w,t),can=[q.fact,f.or,...trouble.map(x=>x.fact)].filter((k,i,a)=>k&&a.indexOf(k)===i).slice(0,7);
@@ -88,8 +88,7 @@ function brief(s,ctx){
   canon:canonFor(['dragon','elves','smith','witch','wizard','shop','tavern']),
   pastDeeds:(s.deeds||[]).slice(-5),storySoFar:(s.history||[]).slice(-5).flatMap(h=>h.narration||[]).slice(-6)};
 }
-const PROLOGUE=`This is ${NAMES.village}, a small village at the edge of the wild. Goblins want it burned. The dragon on the mountain lets it live, as long as it feeds her. You arrived last night, looking for adventure.`;
-const FIRST=` This is the very first scene of the game. The player has just read: "${PROLOGUE}" Do not repeat any of it. Start right after, with the trouble arriving.`;
+const FIRST=` This is the very first scene of the game. The hero arrived last night and knows nobody. Do not explain the village, the war or the dragon: get straight to the trouble, in words a newcomer understands.`;
 // The few mistakes a storyteller makes that would break the world for the player.
 function truthful(s,ctx,text){const q=s.quest,w=s.world,t=text.join(' ');counted(s,t,ctx.outcome?.changed.length?0:undefined);
  if(['roadRaiders','missingTravelers'].includes(q.fact)&&/\bgoblins?\b/i.test(t)&&w.goblinFront!=='road')throw Error('The raiders on the East Road are human bandits. There are no goblins in this scene.');
@@ -103,8 +102,8 @@ function counted(s,t,v=read(s.world,s.quest.fact,s.snapshotTick)){if(v===1&&s.qu
 const words=x=>new Set(x.toLowerCase().replace(/[^a-z ]/g,'').split(' ').filter(y=>y.length>3));
 const alike=(a,b)=>{const x=words(a),y=words(b),k=[...x].filter(z=>y.has(z)).length;return k/Math.max(1,Math.min(x.size,y.size))>=.75&&k>=2;};
 const balanced=p=>(p.match(/["“”]/g)||[]).length%2===0;
-function prose(raw,max){const a=raw?.narration;if(!Array.isArray(a)||!a.length||a.length>3||a.some(x=>typeof x!=='string'||!x.trim()))throw Error('narration must be a list of 1 or 2 paragraphs.');
- const out=a.map(x=>x.replace(/\s+/g,' ').trim()),count=()=>out.join(' ').split(' ').length;while(count()>max){const last=out.at(-1),cut=last.split(/(?<=[.!?…][”"’']?)\s+/);if(cut.length>1){cut.pop();out[out.length-1]=cut.join(' ');}else if(out.length>1)out.pop();else break;}if(count()>max+30)throw Error('Too long. Write at most 55 words.');
+function prose(raw,max){let a=raw?.narration;if(typeof a==='string')a=a.split(/\n+/);if(Array.isArray(a)){a=a.filter(x=>typeof x==='string'&&x.trim());if(a.length>2)a=[a[0],a.slice(1).join(' ')];}if(!Array.isArray(a)||!a.length||a.length>3||a.some(x=>typeof x!=='string'||!x.trim()))throw Error('narration must be a list of 1 or 2 paragraphs.');
+ const out=a.map(x=>x.replace(/\s+/g,' ').trim()),count=()=>out.join(' ').split(' ').length;while(count()>max){const last=out.at(-1),cut=last.split(/(?<=[.!?…][”"’']?)\s+/);if(cut.length>1){cut.pop();out[out.length-1]=cut.join(' ');}else if(out.length>1)out.pop();else break;}if(count()>max+30)throw Error('Too long. Write at most 40 words.');
  if(out.some(p=>!/[.!?…]["”’']?$/.test(p)||!balanced(p)))throw Error('Finish every sentence and close every quotation.');
  if(/\b(?:dice|d20|roll of|XP|experience points|difficulty class|hit points)\b/i.test(out.join(' '))||out.some(x=>privateMoney.test(x)))throw Error('No game terms and no talk of village money.');
  return out.map(playerText);}
@@ -133,14 +132,14 @@ export async function tell(s,ctx,onNarration,provider=callDM){
  else if(ctx.event==='service'){narration=[ctx.outcome.message];source='rules';if(!s.pending)s.pending={type:'end',status:'quiet'};}
  else if(ctx.event==='attempt'){narration=[ctx.idea.attempt];source='rules';}
  else if(ctx.event==='end'){
-  const r=await ask(s,ctx,provider,raw=>({done:true,narration:prose(raw,105)}));
+  const r=await ask(s,ctx,provider,raw=>({done:true,narration:prose(raw,65)}));
   if(r)narration=r.narration;else{source='rules';narration=[{completed:'It works. '+lower(say(s.world,q.fact,t))+'. People who had given up this morning are looking at you like they might make it after all.',failed:'Your legs give out. The last thing you feel is someone dragging you away from the danger.',abandoned:'You walk away. Behind you, nothing has changed.',resolved:'By the time you act, it is already over. Others got there first.'}[q.status]];}
  }else{
   const wantsProse=ctx.event!=='ideas';
   const r=await ask(s,ctx,provider,(raw,best)=>{
    if(ctx.event==='arrival'){const title=String(raw.title||'').trim(),goal=String(raw.goal||'').trim();if(!title||!goal||goal.length>90)throw Error('Give a short title and goal.');if(!PEOPLE[raw.who])throw Error('who must be one of: '+Object.keys(PEOPLE).join(', '));q.title=title.slice(0,60);q.goal=goal.replace(/\.$/,'');q.who=raw.who;}
-   const text=wantsProse?truthful(s,ctx,prose(raw,80)):null,{good,why}=ideas(s,raw,(best?.good||[]).map(compiled=>({compiled})));
-   return {done:good.length>=4,narration:text,good,why:'Only '+good.length+' ideas were usable. '+[...new Set(why)].slice(0,3).join(' ')};
+   const text=wantsProse?truthful(s,ctx,prose(raw,ctx.event==='arrival'?48:60)):null,{good,why}=ideas(s,raw,(best?.good||[]).map(compiled=>({compiled})));
+   return {done:good.length>=3,narration:text,good,why:'Only '+good.length+' ideas were usable. '+[...new Set(why)].slice(0,3).join(' ')};
   });
   narration=r?.narration;
   if(!q.title){q.title='Trouble in '+NAMES.village;q.goal='Deal with this: '+say(s.world,q.fact,t);q.who='leader';}
@@ -149,7 +148,6 @@ export async function tell(s,ctx,onNarration,provider=callDM){
   setChoices(s,list,ctx.event==='ideas'?(s.pending?.rerolls||0)+1:0);
   if(!wantsProse)narration=(s.history||[]).at(-1)?.narration||['You think it over again.'];
  }
- if(ctx.event==='arrival'&&s.turn===0)narration=[PROLOGUE,...narration];
  const scene=publicScene(s,ctx,narration,source);scene.narration.forEach((x,i)=>onNarration?.(x,i));return scene;
 }
 const inventory=p=>[...p.equipment,...(p.className==='Ranger'&&p.ammo?['Arrows × '+p.ammo]:[]),...Object.entries(p.consumables||{}).filter(([,v])=>v>0).map(([k,v])=>({minor:'Healing potion',greater:'Wizard’s superior potion',ration:'Travel ration'}[k]||k)+' × '+v)];

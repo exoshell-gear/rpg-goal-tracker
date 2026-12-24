@@ -11,7 +11,7 @@ async function database(){
  return pool;
 }
 const sessionId=(existing,token)=>existing?.liveId||(existing?createHash('sha256').update(token).digest('hex'):randomUUID());
-export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,random,provider}={}){
+export async function liveTurn({existing,token,input={},identity,replaceToken},onNarration,{db,random,provider,onRoll}={}){
  const p=db||await database(),id=sessionId(existing,token),number=existing?.turn??0;
  await loadCanon(p);
  const client=await p.connect();let record;
@@ -35,12 +35,13 @@ export async function liveTurn({existing,token,input={},identity,replaceToken},o
   }
   await client.query('COMMIT');
  }catch(err){await client.query('ROLLBACK').catch(()=>{});throw err;}finally{client.release()}
+ const roll=record.transition.context?.lastRoll?.roll;if(roll)onRoll?.(roll);
  let scene=record.scene;
  if(!scene){
   const {state,context}=structuredClone(record.transition),candidate=await tell(state,context,undefined,provider);
   // Concurrent retries may tell it differently: publish exactly one version.
   scene=(await p.query('UPDATE world.live_turns SET scene=coalesce(scene,$3::jsonb) WHERE session_id=$1 AND turn=$2 RETURNING scene',[id,number,JSON.stringify(candidate)])).rows[0].scene;
  }
- scene=playerScene(scene);if(scene.action?.type!=='roll')scene.narration.forEach((text,i)=>onNarration?.(text,i));
+ scene=playerScene(scene);scene.narration.forEach((text,i)=>onNarration?.(text,i));
  return scene;
 }
