@@ -8,7 +8,7 @@ import {MOMENTS} from './more.js';
 import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B35',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B36',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -40,10 +40,10 @@ export function turn(s,input,w,random=rollDie){
  s.mem??={};
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
  if(s.fork&&s.pending?.type==='fork'&&!input.shop&&!input.useItem&&!input.heal){const f=s.fork;s.fork=null;
-  if(input.id==='decline'){for(const id of f){s.recent.push({id,t:w.tick,wait:12});remember(s,{id},'refused');}return arrive(s,w,['You shake your head. For a moment, they are both too surprised to say anything.'],true);}
+  if(input.id==='decline'){for(const id of f){s.recent.push({id,t:w.tick,wait:12});remember(s,{id},'refused');}return arrive(s,w,['You shake your head. They both walk away to look for somebody else.'],true);}
   if(!f.includes(input.id))throw Error('Choose an available action.');const other=f.find(x=>x!==input.id);remember(s,{id:other},'refused');
   if(!QUESTS[input.id].when(w,s))return arrive(s,w,['Things have changed while you were thinking.'],true);
-  return arrive(s,w,['You have to choose, and somebody has to hear “not now”. You will not forget that look.'],input.id);}
+  return arrive(s,w,['You tell the other person that you cannot help them right now.'],input.id);}
  if(s.quest&&!stageOf(s))return arrive(s,w,[]);
  if(input.shop||input.useItem||input.heal)return service(s,input,w);
  const a=s.pending;
@@ -127,7 +127,7 @@ function show(s,w,narration,x={}){
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}
  else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);
- if(!x.again)explain(s,action,narration,!q?.tried?.length);else explain(s,action,narration=[...narration],false);
+ if(!x.again)explain(s,action,narration,s.pending?.type==='end'?'quiet':!q?.tried?.length);else explain(s,action,narration=[...narration],false);
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn,narration};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.roll?.at||x.place||(s.quest?.tried.length&&!status?s.place:null)||'Briarwatch';s.place=place;

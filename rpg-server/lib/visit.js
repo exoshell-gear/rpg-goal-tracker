@@ -2,58 +2,58 @@
 import {foodDays,orcDays,witchGone} from './sim.js';
 const m=(s,k)=>s.mem?.[k]||{helped:0,refused:0};
 export const VISITS={
- smith:{label:'Visit the blacksmith',ok:w=>true,lines:[
-  [(w,s)=>w.boy.at!=='forge','The old man is standing at the door and looking at the road. The fire behind him is out. You stand next to him for a while. He lets you.'],
-  [(w,s)=>w.smith.idle,'He is sitting in front of a cold fire and cleaning tools that are already clean. “No iron,” he says. It is the longest conversation you have today.'],
-  [(w,s)=>m(s,'smith').teach,'The boy and the old man are fighting with wooden swords. “You are late,” the old man says to you, and he throws you a third one. You lose against both of them.'],
-  [(w,s)=>m(s,'smith').trust,'He puts a second chair next to the fire. He has never done that before. “I was a captain once,” he says after a while. “I was good at it.” He does not say more, and you do not ask.'],
-  [(w,s)=>m(s,'boy').cover,'“You are a bad liar,” he says, without looking up from his work. Then he gives you something to drink. “But he came home. So.”'],
-  [(w,s)=>m(s,'smith').refused>m(s,'smith').helped,'He sees you and keeps hammering. You wait. He keeps hammering. After a while, you understand, and you go.'],
-  [(w,s)=>m(s,'smith').helped>0,'“Your sword is not sharp,” he says, before you can say hello. He takes it, he fixes it, and he gives it back. That is how he says that he likes you.'],
-  [()=>true,'He looks at your hands first and then at your face. “You have done some fighting,” he says. “Do not start to like it.” Then he goes back to work.'],
-  [()=>true,'He is making a very small horseshoe. You ask him who it is for. “The boy found a hurt goat,” he says, and he sighs.']]},
- wolf:{label:'Pet the wolf',ok:w=>w.boy.at==='forge',heal:1,lines:[
-  [(w,s)=>m(s,'boy').trust,'The wolf sees you from the other end of the street. You have about two seconds. Then you are lying on your back, and it is licking your whole head. The boy is laughing so much that he cannot help you.'],
-  [(w,s)=>w.weather==='storm'||w.weather==='rain','The wolf is wet. It waits until you are standing right next to it, and then it shakes itself. You could not be more wet if you had fallen into the river.'],
-  [()=>true,'You scratch the wolf behind the ear, and you need both hands for one ear. Its back leg starts to kick, and a barrel falls over.'],
-  [()=>true,'The wolf puts its head on your shoulder. It is like carrying a small tree. You stay like that for a while, and nothing hurts as much as before.'],
-  [()=>true,'“You can sit on it, if it likes you,” says the boy. You sit on it. It likes you. You go once around the village, and people bow, because they are not sure what else to do.']]},
- witch:{label:'Visit the witch',ok:w=>!witchGone(w)&&w.witch.at==='home',lines:[
-  [(w,s)=>m(s,'witch').promise&&!s.gift,'“Wait,” she says, and she runs back into the house. She comes back with a small bottle. “I made too many,” she says. She did not make too many. She made one, and it has your name on it.',s=>{s.gift=true;s.player.items.minor++;}],
-  [(w,s)=>m(s,'witch').truth,'She opens the door, sees that it is you, and stops smiling. It is a good sign. “I am so tired today,” she says. You sit down in her kitchen, and nobody has to be nice for an hour.'],
-  [(w,s)=>w.witch.wary>0,'“Come in, come in! I am very well!” she says. All of the windows are closed, and there is a chair in front of the back door. You drink your tea and do not say anything about the chair.'],
-  [(w,s)=>w.witch.afraid,'She talks to you through the window. “I would love to let you in, but it is so messy,” she says. Behind her, everything is perfectly clean.'],
-  [(w,s)=>orcDays(w)<1.6,'You ask her if the woods are safe today. “Oh, you will be fine!” she says. Then she gives you a bandage. Then she gives you another one.'],
-  [(w,s)=>m(s,'witch').helped>0,'She tells everybody in the street that you saved her life. When they are gone, she says, “I almost had it under control, you know.” You both know.'],
-  [()=>true,'“You look wonderful,” she says. You have mud in your hair and one shoe. You like her, but you decide not to ask her for advice about clothes.'],
-  [()=>true,'She is talking to her plants in a language that you do not know. When she sees you, she stops and says that it is only a recipe. It did not sound like a recipe. It sounded like a song.']]},
- mara:{label:'See how Mara is doing',ok:()=>true,lines:[
-  [(w,s)=>w.dragon.full<40,'She is looking at the mountain. “Do you know what I ask myself every morning?” she says. “If she is hungry. I do not ask how I slept. I ask if she is hungry.”'],
-  [(w,s)=>w.orcs.n>=38,'There is a map on her table with small stones on it. The stones are orcs. She needs a second bag of stones, and she does not think that it is funny.'],
-  [(w,s)=>foodDays(w)<2,'She offers you half of her bread. You say that you are not hungry. She says that she is not hungry either. The bread lies on the table between you.'],
-  [(w,s)=>w.warriors<10,'She is putting on armor. It does not fit her. “It belonged to somebody taller,” she says. “We are running out of tall people.”'],
-  [(w,s)=>m(s,'mara').helped>=3,'“Sit,” she says. “Eat something.” For ten minutes she does not talk about orcs. She talks about a dog she had when she was little. Then somebody knocks, and she is Mara again.'],
-  [(w,s)=>m(s,'mara').refused>m(s,'mara').helped,'She is friendly, but she does not put down her pen. “If you ever want to help, you know where I am,” she says.'],
-  [(w,s)=>w.mood>=70,'She is standing in the street and doing nothing at all. “Listen,” she says. Somebody is laughing in a house nearby. “That is all I wanted,” she says.'],
-  [()=>true,'She is counting. She is always counting: people, bread, arrows. “One more,” she says when she sees you. It takes you a moment to understand that this was a kind thing to say.']]},
- wizard:{label:'Knock on the wizard’s door',ok:w=>w.wizard.home,lines:[
-  [(w,s)=>w.dragon.full<30,'He opens the door with his coat already on and a big bag of meat in his hand. “Not now,” he says. “She has not eaten.” You have never seen him worry about anything before.'],
-  [(w,s)=>!!w.wizard.need,'“Are you here about the job?” he asks. You say no. “Then you are here about nothing,” he says, and he closes the door. After a second he opens it again. “It pays well,” he says.'],
-  [(w,s)=>m(s,'wizard').helped>=2,'He shows you his newest potion. It is blue, and it hums. “What does it do?” you ask. “I am three hundred years old,” he says, “and I have absolutely no idea.” He has never looked happier.'],
-  [()=>true,'You ask him how he became friends with a dragon. He looks out of the window at the mountain and smiles. “She started it,” he says. That is all you get.'],
-  [()=>true,'The door opens by itself. “Do not step on the third stone!” he shouts from the cellar. You are standing on the third stone. For the rest of the day, everything tastes like apples.'],
-  [()=>true,'“Good, hold this,” he says, and he gives you a rope. He goes into the next room. An hour later you understand that he has forgotten you. You never find out what the rope was for.']]},
- elves:{label:'Sit down with the high elves',ok:()=>true,lines:[
-  [(w,s)=>w.elves.mushrooms<=0,'“Go away,” says the high elf. “Everything is real today.” He pulls a blanket over his head. They must be out of mushrooms.'],
+ smith:{label:'Visit the blacksmith',go:'You go to see the old blacksmith.',ok:w=>true,lines:[
+  [(w,s)=>w.boy.at!=='forge','He is standing at the door and looking at the road. His helper, the boy, is not home yet, and he is worried.'],
+  [(w,s)=>w.smith.idle,'His fire is out. “I have no iron, so I cannot work,” he says. He does not want to talk today.'],
+  [(w,s)=>m(s,'smith').teach,'He is teaching the boy to fight with a wooden sword, like you asked him to. He gives you one too. You fight against both of them, and you lose.'],
+  [(w,s)=>m(s,'smith').trust,'He trusts you now, and he asks you to sit down by the fire. “I was a captain in the army once,” he says. “I was good at it.” Then he is quiet again.'],
+  [(w,s)=>m(s,'boy').cover,'“I know that you lied to me about the boy,” he says. “But you brought him home, so I am not angry.” He gives you something to drink.'],
+  [(w,s)=>m(s,'smith').refused>m(s,'smith').helped,'He asked you for help before, and you said no. He has not forgotten it. He keeps working and does not talk to you.'],
+  [(w,s)=>m(s,'smith').helped>0,'He is happy to see you, because you helped him before. He takes your weapon, makes it sharp again, and does not want any money for it.'],
+  [()=>true,'He looks at the scars on your hands. “You have been in a few fights,” he says. “Be careful out there.” Then he goes back to work.'],
+  [()=>true,'He is making a very small horseshoe. “The boy found a hurt goat,” he explains. “Now he wants shoes for it.” He shakes his head, but he keeps working on it.']]},
+ wolf:{label:'Pet the wolf',go:'You go to the smithy to pet the giant wolf.',ok:w=>w.boy.at==='forge',heal:1,lines:[
+  [(w,s)=>m(s,'boy').trust,'The wolf knows you well now. It runs to you, knocks you over, and licks your whole face. The boy laughs so much that he cannot help you.'],
+  [(w,s)=>w.weather==='storm'||w.weather==='rain','It is raining, and the wolf is very wet. When you are standing right next to it, it shakes itself. Now you are very wet too.'],
+  [()=>true,'You scratch it behind the ear. It likes that so much that it kicks with its back leg and knocks over a barrel.'],
+  [()=>true,'It puts its heavy head on your shoulder. You stand there together for a while, and you feel a little better.'],
+  [()=>true,'“You can ride it if you want,” says the boy. You climb onto its back and ride around the village once. People stop and wave at you.']]},
+ witch:{label:'Visit the witch',go:'You go to the witch’s house and knock on the door.',ok:w=>!witchGone(w)&&w.witch.at==='home',lines:[
+  [(w,s)=>m(s,'witch').promise&&!s.gift,'She is happy that you promised to go into the woods with her. “I made something for you,” she says, and she gives you a healing potion.',s=>{s.gift=true;s.player.items.minor++;}],
+  [(w,s)=>m(s,'witch').truth,'She smiles at everybody, even when she is sad. But she told you the truth once, so with you she does not have to pretend. “I am tired today,” she says. You drink tea in her kitchen and talk.'],
+  [(w,s)=>w.witch.wary>0,'“Come in! I am very well!” she says. But she has locked all of her windows, and there is a chair in front of the back door. She is still scared after what happened in the woods.'],
+  [(w,s)=>w.witch.afraid,'She does not open. “I cannot let you in, my house is a mess,” she calls through the window. The house looks clean. You think that she is afraid of the orcs.'],
+  [(w,s)=>orcDays(w)<1.6,'You ask her if the woods are safe today. “Oh yes, you will be fine!” she says. Then she gives you a bandage to take with you, so maybe it is not that safe.'],
+  [(w,s)=>m(s,'witch').helped>0,'She has told the whole street how you helped her. “Thank you again,” she says, and she makes you a cup of tea.'],
+  [()=>true,'She opens and smiles at you. “You look wonderful today,” she says. There is mud all over your face. She is just being nice.'],
+  [()=>true,'Nobody opens, so you look into the garden. She is singing to her plants. “It helps them grow,” she says, and her face turns a little red.']]},
+ mara:{label:'See how Mara is doing',go:'You go to see Mara.',ok:()=>true,lines:[
+  [(w,s)=>w.dragon.full<40,'She is looking at the mountain. “The dragon is getting hungry again,” she says. “When she is too hungry, she comes down here. I think about that every morning.”'],
+  [(w,s)=>w.orcs.n>=38,'There is a map on her table, and every small stone on it is an orc. “I am running out of stones,” she says. She looks worried.'],
+  [(w,s)=>foodDays(w)<2,'There is not much food left in the village. She still offers you half of her bread. You tell her that you are not hungry, so that she will eat it.'],
+  [(w,s)=>w.warriors<10,'She is putting on armor. “We do not have enough warriors,” she says. “So tonight I am going to stand on the wall too.”'],
+  [(w,s)=>m(s,'mara').helped>=3,'“You have helped us so much,” she says. “Sit down and eat with me.” She tells you about the dog she had when she was little. For a few minutes, she does not think about orcs.'],
+  [(w,s)=>m(s,'mara').refused>m(s,'mara').helped,'She is friendly, but she has a lot of work. “If you ever want to help us, you know where I am,” she says.'],
+  [(w,s)=>w.mood>=70,'She is standing in the street and listening. Somebody is laughing in a house nearby. “I have not heard that in a long time,” she says, and she smiles.'],
+  [()=>true,'She is counting how much food and how many arrows the village has left. “It is enough for now,” she says. “But I count again every day.”']]},
+ wizard:{label:'Knock on the wizard’s door',go:'You go to the wizard’s house and knock on the door.',ok:w=>w.wizard.home,lines:[
+  [(w,s)=>w.dragon.full<30,'He comes out with a big bag of meat. “I have no time for you,” he says. “The dragon is my friend, and she is hungry.”'],
+  [(w,s)=>!!w.wizard.need,'“Do you want to work for me?” he asks. You tell him that you only came to say hello. “Then come back when you want to work,” he says, and he closes the door.'],
+  [(w,s)=>m(s,'wizard').helped>=2,'You have helped him a few times, so he lets you in and shows you his newest potion. It is bright blue. “What does it do?” you ask. “I have no idea!” he says. He looks very happy.'],
+  [()=>true,'He is friends with the dragon on the mountain, and you ask him how that happened. He only smiles. “That is a long story,” he says, and he does not tell it.'],
+  [()=>true,'“Do not touch anything!” he shouts from inside. It is too late. You have already touched the door, and for the rest of the day everything you eat tastes like apples.'],
+  [()=>true,'“Good, you can help me. Hold this,” he says, and he gives you a rope. Then he goes into the next room. After an hour you understand that he has forgotten you, and you go home.']]},
+ elves:{label:'Sit down with the high elves',go:'You walk into the woods and sit down with the high elves.',ok:()=>true,lines:[
+  [(w,s)=>w.elves.mushrooms<=0,'They have no glowing mushrooms left, and they are in a bad mood. “Go away,” one of them says. “Everything looks real today.”'],
   [(w,s)=>(s.turn||0)>60,'“You have been here for more than sixty turns,” one of them says to you. “Drink some water.” The others nod. You are actually thirsty.'],
   [(w,s)=>w.tick%24<6||w.tick%24>20,'They are looking at the stars. “They only make the ones that you can see from here,” one of them explains. “It saves work.”'],
   [()=>true,'You ask one of them what the meaning of life is. He thinks about it for a long time. “Up, up, down, down,” he says.'],
-  [()=>true,'“The old man with the hammer,” one of them says, “has the saddest story. Somebody was not kind when they wrote that.” For a moment, none of them laughs.'],
-  [()=>true,'“If you walk into that wall for long enough, you can get through,” one of them says. You do not try it. Later that night you do try it. It does not work, but you hear somebody giggle.']]}
+  [()=>true,'“The old blacksmith has the saddest story of all,” one of them says. “Somebody was not kind when they wrote that.” For a moment, none of them laughs.'],
+  [()=>true,'“If you walk into that rock for long enough, you can get through it,” one of them says. You try it. It does not work, and all of them laugh.']]}
 };
 export function visitOptions(s,w){return Object.entries(VISITS).filter(([id,v])=>v.ok(w)&&!(s.visited||[]).includes(id)).map(([id,v])=>({id:'v:'+id,label:v.label}));}
 export function visit(s,w,id){
  const v=VISITS[id],heard=s.heard??=[];(s.visited??=[]).push(id);
  const l=v.lines.map((x,i)=>[x,id+i]).filter(([x])=>x[0](w,s)),fresh=l.filter(([,k])=>!heard.includes(k)),[x,k]=(fresh.length?fresh:l)[fresh.length?0:Math.floor(Math.random()*l.length)];
- heard.push(k);if(heard.length>30)heard.shift();x[2]?.(s,w);if(v.heal)s.player.hp=Math.min(s.player.maxHp,s.player.hp+v.heal);return x[1];
+ heard.push(k);if(heard.length>30)heard.shift();x[2]?.(s,w);if(v.heal)s.player.hp=Math.min(s.player.maxHp,s.player.hp+v.heal);return v.go+' '+x[1];
 }

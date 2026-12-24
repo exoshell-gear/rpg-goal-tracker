@@ -5,7 +5,7 @@ export const FACTS={
  boy:[/(?<!little |Little )\bboy\b(?! with a wooden)/i,'The blacksmith has a helper, a young boy.'],
  wolf:[/(?<!like a |right )\bwolf\b/i,'The blacksmith’s boy has a magical wolf that is as tall as a cow, and the two of them go everywhere together.'],
  witch:[/\bwitch\b/i,'The village has a witch, a young woman who makes healing potions.'],
- wizard:[/\bwizard\b/i,'A wizard lives here too. He looks young, but he is over 300 years old.'],
+ wizard:[/\bwizard\b/i,'A wizard lives in this village. He looks young, but he is over 300 years old.'],
  elves:[/\bel(?:f|ves)\b/i,'High elves live in the woods. They eat glowing mushrooms all day, and everyone thinks they are crazy.'],
  dragon:[/\bdragon\b/i,'A dragon lives on the mountain. She leaves the village alone as long as it feeds her.'],
  shop:[/\bshopkeeper\b/i,'There is only one shop here, and everybody knows the shopkeeper.'],
@@ -35,5 +35,5 @@ export function explain(s,action,narration,asking){
  for(const o of action.options){const u=unknown(s,o.label).filter(k=>!teachNow.includes(k)),cost=u.includes('boy')&&u.includes('wolf')?u.length-1-(u.includes('smith')?1:0):u.length;
   if(!cost)keep.push(o);else if(cost<=room&&!(long&&keep.length>=3)){room-=cost;teachNow.push(...u);keep.push(o);}else if(keep.filter(x=>x.id!=='decline'&&x.id!=='more').length<2){teachNow.push(...u);room=0;keep.push(o);}}
  action.options=keep;
- if(teachNow.length){const lines=teach(s,teachNow);narration.push((asking?(s.asked?'You ask around. ':'You are new here, so you ask around. '):'')+lines.join(' '));if(asking)s.asked=true;}
+ if(teachNow.length){const lines=teach(s,teachNow);narration.push((asking==='quiet'?['You talk to a few people in the village, and you learn something new. ','Later, somebody tells you more about this place. ','You keep walking around, and you hear about somebody you have not met yet. '][(s.heardOf=(s.heardOf||0)+1)%3]:asking?(s.asked?'You ask around. ':'You are new here, so you ask around. '):'')+lines.join(' '));if(asking===true)s.asked=true;}
 }

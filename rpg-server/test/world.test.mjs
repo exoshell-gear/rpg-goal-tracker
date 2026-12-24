@@ -58,3 +58,8 @@ test('a brand new player is never told about anyone who has not been introduced'
  lens.sort((a,b)=>a-b);console.log('new players',players,'first screen words: median',lens[lens.length>>1],'longest',lens.at(-1));
  for(const [k,v] of Object.entries(bad))console.log('NOT INTRODUCED',k,v.length,v.slice(0,2));assert.deepEqual(Object.keys(bad),[]);
 });
+
+test('every visit says who you are visiting, and every failed try says where things stand',async()=>{const {VISITS}=await import('../lib/visit.js'),{bridge}=await import('../lib/trouble.js');
+ for(const [id,v] of Object.entries(VISITS))assert(({smith:/blacksmith/,wolf:/wolf/,witch:/witch/,mara:/Mara/,wizard:/wizard/,elves:/elves/})[id].test(v.go),id);
+ for(const [id,q] of Object.entries(QUESTS))for(const st of Object.keys(q.stages)){if(['0','search','talk'].includes(st))continue;assert(!/You still have to (find|get back)/.test(bridge({id,stage:st,seed:1,rolls:0,goal:q.goal instanceof Function?'x':q.goal},false)),id+':'+st);}
+});
