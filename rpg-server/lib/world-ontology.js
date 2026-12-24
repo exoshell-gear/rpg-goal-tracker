@@ -56,8 +56,8 @@ export function readAmount(w,o){if(o.local&&o.field==='goblinFighters')return ge
 export function goalMet(w,g){const v=readAmount(w,g);return g.goal.op==='eq'?v===g.goal.value:g.goal.op==='lte'?Number(v||0)<=g.goal.value:Number(v||0)>=g.goal.value;}
 export const goalsMet=(w,q)=>!!q?.goals?.length&&q.goals.every(g=>goalMet(w,g));
 export const targetById=(s,id)=>worldObjects(s.world).find(o=>o.id===id);
-export function opportunities(s){
- const all=worldObjects(s.world).filter(o=>o.goal&&!goalMet(s.world,o));
+export function opportunities(s,feasible=()=>true){
+ const all=worldObjects(s.world).filter(o=>o.goal&&!goalMet(s.world,o)&&feasible(o));
  const rejects=new Set((s.rejected||[]).filter(r=>r.tick===(s.snapshotTick||0)).flatMap(r=>r.ids));
  const completed=new Set((s.recentQuests||[]).filter(q=>q.status==='completed'&&(s.snapshotTick||0)-(q.tick||0)<3).flatMap(q=>q.goalIds||[]));
  const eligible=all.filter(o=>!rejects.has(o.id)&&(!completed.has(o.id)||o.kind==='captives'||o.id==='dragon-hunger'));
