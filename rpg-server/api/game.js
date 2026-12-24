@@ -4,7 +4,7 @@ import {LIVING_ID,livingTransition,livingScene} from '../lib/living.js';
 import {acceptedOrigin,cors,rate,tokenKey,open,seal,MODEL} from '../lib/engine.js';
 export default async function handler(req,res){
   cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:false,build:"B14",adventures:[LIVING_ID]});
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:false,build:"B15",adventures:[LIVING_ID]});
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet.'});
   
   let streaming=false;

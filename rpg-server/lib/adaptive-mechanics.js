@@ -187,7 +187,7 @@ export function compileAction(s,raw){
  if(w.weather==='storm')dc++;
  if(s.failed?.target===target&&s.failed?.method===method)dc+=2;
  if(obj.kind==='work'&&danger===0)dc-=2;
- if(encounterState(s,obj).scouted)dc-=2;
+ if(encounterState(s,obj).scouted)dc-=3;
  if(stage==='handover'||stage==='protect'&&!danger)dc-=2;
  const risk=Math.max(0,(danger||obj.kind==='magic'?m.risk+(method==='force'?Math.min(2,Math.floor(danger/4)):0):0)-(p.equipment?.includes('Forged armor')?1:0)-(p.party?.some(x=>['guards','witch'].includes(x.id))?1:0));
  if(method==='force'&&p.equipment?.includes('Tempered weapon'))dc--;
@@ -297,8 +297,10 @@ export function executeAdaptive(s,raw,random=rollDefault){
    if(check.risk>0){injury=Math.min(p.hp,check.risk,random(Math.max(4,check.risk)));p.hp-=injury;}
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
    s.failed={target:a.target,method:a.method};
-   const failure=({force:'Your attack is beaten back.',ambush:'Your ambush is spotted before you can take advantage.',distract:'The diversion fails to draw the opposition away.',trap:'The rope fails to hold; the enemies break free.',intimidate:'The raiders refuse to back down.',stealth:'Your cover is blown before you can finish.',study:'The unstable magic resists your attempt.',magic:'Your spell fails to take hold.',ransom:'The captors reject your offer.',guard:'You cannot secure the area.',scout:'You cannot find a safe route.',escort:'You cannot get the convoy through.'})[a.method]||'Your approach fails.';
-   outcome={message:(a.verb==='recruit'?a.name+(['elves','guards'].includes(a.target)?' refuse':' refuses')+' these terms.':a.verb==='dragon'?'The dragon refuses your request.':failure)+(start.hp>p.hp?' You are hurt.':'')};
+   const obj=targetById(s,a.target),stage=obj&&phase(s,obj);
+   const protectionFailure=obj?.kind==='resource'&&stage==='protect'&&['guard','scout'].includes(a.method)?(a.method==='guard'?'The monsters interrupt the gathering. The party has to stop and shelter; no supplies have reached Briarwatch.':'The route back is not safe. The gathering party has to wait; the supplies have not reached Briarwatch.'):obj?.kind==='work'&&stage==='protect'?'The repair crew cannot continue under the danger. They stop work and wait for cover.':obj?.kind==='convoy'&&stage==='escort'?'The couriers are forced to halt before reaching the dragon. The food remains undelivered.':null;
+   const failure=protectionFailure||({force:'Your attack is beaten back.',ambush:'Your ambush is spotted before you can take advantage.',distract:'The diversion fails to draw the opposition away.',trap:'The rope fails to hold; the enemies break free.',intimidate:'The raiders refuse to back down.',stealth:'Your cover is blown before you can finish.',study:'The unstable magic resists your attempt.',magic:'Your spell fails to take hold.',ransom:'The captors reject your offer.',guard:'You cannot secure the area.',scout:'You cannot find a safe route.',escort:'You cannot get the convoy through.'})[a.method]||'Your approach fails.';
+   outcome={message:(a.verb==='recruit'?a.name+(['elves','guards'].includes(a.target)?' refuse':' refuses')+' these terms.':a.verb==='dragon'?'The dragon refuses your request.':failure)};
   }
   if(a.verb==='act'&&['hostile','captives','occupation'].includes(targetById({world:before},a.target)?.kind)){s.alerted??=[];if(!s.alerted.includes(a.target))s.alerted.push(a.target);}
   if(success)s.failed=null;

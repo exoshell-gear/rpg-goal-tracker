@@ -161,11 +161,21 @@ function validateOptions(s,raw){
  keep(preferred);
  for(const a of offers.slice(0,2))keep(a);
  keep(progress||route);keep(favor);
- const field=selected.find(a=>a.verb==='act')||proposed.find(a=>a.verb==='act');
+ // Prioritize a second way to achieve the actual objective, not merely a
+ // different attack on an incidental obstacle. A failed guard must never
+ // crowd out the scouting/escort method.
+ if(route?.verb==='act'){
+  const o=worldObjects(s.world).find(o=>o.id===route.target)||s.quest.goals.find(g=>g.id===route.target);
+  const methods=(METHODS[o?.kind]||[]).filter(m=>m!==route.method);
+  if(o?.kind==='resource')methods.sort((a,b)=>Number(a==='stealth')-Number(b==='stealth'));
+  const alternate=methods.map(method=>compile({verb:'act',target:route.target,method,label:'Try an alternate approach'})).filter(Boolean).find(a=>!failed(a)&&!selectedKeys.has(actionKey(a)));
+  keep(alternate);
+ }
+ const field=route?.verb==='act'?route:selected.find(a=>a.verb==='act')||proposed.find(a=>a.verb==='act');
  if(field){
   const obj=worldObjects(s.world).find(x=>x.id===field.target)||s.quest.goals.find(g=>g.id===field.target);
   const candidates=[...proposed.filter(a=>a.verb==='act'&&a.target===field.target),...(METHODS[obj?.kind]||[]).map(method=>compile({verb:'act',target:field.target,method,label:'Alternative approach'})).filter(Boolean)];
-  if(!selected.some(a=>a.verb==='act'&&actionKey(a)!==actionKey(field)))keep(candidates.find(a=>!failed(a)&&actionKey(a)!==actionKey(field)));
+  if(!selected.some(a=>a.verb==='act'&&a.target===field.target&&actionKey(a)!==actionKey(field)))keep(candidates.find(a=>!failed(a)&&actionKey(a)!==actionKey(field)));
  }
  if(s.location!=='village'){
   keep(compile({verb:'travel',target:'village',label:'Return to town'}));
@@ -183,7 +193,7 @@ function currentCharacter(s){const p=s.player;return {...s.identity,hp:p.hp,maxH
 function publicScene(s,ctx,narration,source){
  s.turn++;s.history??=[];s.history.push({turn:s.turn,location:location(s),objective:s.quest?.title||'Briarwatch',event:ctx.event,action:ctx.attempt?.label||ctx.attempt?.verb,outcome:ctx.outcome?.message,narration});s.history=s.history.slice(-80);
  const a=s.pending;const action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label})=>({id,label}))}:a.type==='roll'?{type:'roll'}:{type:'end',outcome:a.outcome,canReturn:true,quiet:a.quiet,nextWorldAt:s.nextWorldAt,returnLabel:a.type==='retry'?'Try again':s.location==='village'?'Find another adventure':'Return to Briarwatch',...(a.type==='end'&&s.location==='village'&&s.player.hp<s.player.maxHp&&s.player.gold>=4?{rest:{label:'Rest at the inn (4 gold)'}}:{})};
- return playerScene({token:seal(s),adventureId:'briarwatch-living',title:'Briarwatch',location:location(s),objective:s.quest?.title||'Briarwatch',objectives:questObjectives(s),narration,character:currentCharacter(s),action,turn:s.turn,narrationSource:source,town:townServices(s),engineVersion:4,build:'B14'});
+ return playerScene({token:seal(s),adventureId:'briarwatch-living',title:'Briarwatch',location:location(s),objective:s.quest?.title||'Briarwatch',objectives:questObjectives(s),narration,character:currentCharacter(s),action,turn:s.turn,narrationSource:source,town:townServices(s),engineVersion:4,build:'B15'});
 }
 function failureScene(s,ctx){
  if(ctx.event==='attempt')return ['You prepare to '+ctx.attempt.label.charAt(0).toLowerCase()+ctx.attempt.label.slice(1)+'.'];

@@ -358,3 +358,15 @@ test('rolled narrative cannot publish a fragment of a multi-sentence quote; a gr
  const end=await adaptiveScene(s,r.context,undefined,planner([],[],["The traveler smiles through tears. 'Thank you.'"]));
  assert.match(end.narration.join(' '),/Thank you/);assert.match(end.narration.join(' '),/experience/);
 });
+
+test('after repeated protection failures the hero always gets the safer escort alternative, even when AI suggests combat',async()=>{
+ const s=await hero();q(s,['mushrooms']);s.location='woods';
+ executeAdaptive(s,proposal('act','mushrooms','Scout',{method:'scout'}),max);
+ const r=executeAdaptive(s,proposal('act','mushrooms','Protect',{method:'guard'}),()=>1);
+ const scene=await adaptiveScene(s,r.context,undefined,planner([],[
+  proposal('act','monsters','Attack',{method:'force'}),proposal('act','monsters','Lure',{method:'distract'}),proposal('act','mushrooms','Gather',{method:'stealth'})
+ ],['The witch waits beside the mushrooms.']));
+ assert(scene.action.options.some(o=>o.label==='Guide the gathering party back with glowing mushrooms'));
+ assert.match(scene.narration.join(' '),/has to stop and shelter/);
+ assert.equal(s.quest.status,'active');
+});
