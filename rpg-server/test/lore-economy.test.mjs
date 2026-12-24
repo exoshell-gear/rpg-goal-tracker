@@ -31,3 +31,12 @@ test('carried potion can be used before a locked roll without replacing it',()=>
  assert.equal(townServices(s).shop,null);assert.equal(townServices(s).consumables[0].id,'minor');
  townAction(s,{useItem:'minor'});assert.equal(s.player.hp,9);assert.equal(s.player.consumables.minor,0);assert.deepEqual(s.pending,locked);
 });
+
+test('wizard has real noncombat requests even when the valley has no goblin fighters',()=>{
+ const calm=geography({...world,mage:1,goblinFighters:0,forestMonsters:0,dragonFavor:8,dragonHunger:6,wizardReagents:0,salvage:1,food:100});
+ const choices=legalActions(calm,player).filter(a=>a.target==='wizardReagents');
+ assert(choices.some(a=>a.verb==='recover'));assert(choices.some(a=>a.verb==='request'));assert(choices.some(a=>a.verb==='trade'));
+ const q=validateQuest(calm,player,{title:'A favor for the wizard',premise:'Ask the dragon for magical materials.',conditions:[{field:'wizardReagents',op:'gte',value:3}]});
+ const win=resolveAction(calm,player,q,'trade:peak:wizardReagents',20);
+ assert.equal(win.quest.status,'completed');assert.equal(win.state.wizardReagents,3);assert.equal(win.state.food,92);assert.equal(win.state.dragonHunger,3);assert.equal(win.state.goblinFighters,0);
+});

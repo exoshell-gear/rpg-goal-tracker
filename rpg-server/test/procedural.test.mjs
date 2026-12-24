@@ -268,3 +268,14 @@ test('after a bandit fight another enemy group is not substituted when the wizar
  });
  assert.equal(open(scene.token).quest.conditions[0].field,'riftPressure');
 });
+
+test('after declining the only road fight, available road rescue or repair is not suppressed',async()=>{
+ const {state,context}=await beginProcedural({},snap({...quietWorld,roadRaiders:6,roadDamage:4,wood:20,missingTravelers:2}));
+ state.previousQuest={status:'abandoned',conditions:[{field:'roadRaiders'}]};state.recentQuests=[state.previousQuest];
+ const scene=await proceduralScene(state,context,undefined,async messages=>{
+  const d=JSON.parse(messages[1].content);
+  assert(!d.validPredicateExamples.some(h=>h.field==='roadRaiders'));
+  return JSON.stringify({narration:['A traveler begs for your help rescuing their family.'],quest:{title:'Bring them home',premise:'Free the captives.',conditions:[{field:'missingTravelers',op:'lte',value:0}]},choices:[]});
+ });
+ assert.equal(scene.action.type,'choice');assert.equal(open(scene.token).quest.conditions[0].field,'missingTravelers');
+});
