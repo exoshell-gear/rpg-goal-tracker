@@ -9,7 +9,7 @@ import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
 import {pages} from './pages.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B41',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B42',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -18,18 +18,27 @@ function outfit(s){const p=s.player;p.items={minor:0,greater:0,ration:0,...(p.co
 // A character saved by the old game keeps everything they earned.
 export function upgrade(s){if(s.engine===ENGINE)return s;const n={kind:s.kind,adventureId:ID,engine:ENGINE,turn:s.turn,history:s.history||[],met:[],recent:[],identity:s.identity,player:s.player,liveId:s.liveId,moved:true};if(n.player.hp<=0)n.player.hp=n.player.maxHp;outfit(n);return n;}
 function arrive(s,w,before,only){
- const list=Object.entries(QUESTS).filter(([id,q])=>q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)).sort((a,b)=>b[1].weight(w)-a[1].weight(w));
+ before=before.map(t=>introduce(s,t)); // whatever comes first on the screen gets explained first
+ const list=Object.entries(QUESTS).filter(([id,q])=>q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)).map(e=>[e,e[1].weight(w)-((s.played||[]).includes(e[0])?3:0)]).sort((a,b)=>b[1]-a[1]).map(([e])=>e);
  if(!list.length)return quiet(s,w,before);
  // Two people need you at once, and you can only help one of them now.
  const both=only?[]:list.filter(([,q])=>q.ask&&q.weight(w)>=6).slice(0,2);
  if(both.length===2&&!(w.tick-s.forkAt<40)){s.forkAt=w.tick;s.quest=null;s.fork=both.map(([id])=>id);return show(s,w,[...before,'Two people get to you at the same time, and both of them are out of breath. '+both.map(([,q])=>q.ask[1]).join(' ')+' They look at each other, and then at you.'],{fork:true});}
- const [id,q]=list.find(([id])=>id===only)||list[0],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
+ s.sinceQuiet=(s.sinceQuiet||0)+1;const [id,q]=list.find(([id])=>id===only)||list[0],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
  const who=q.start?c.who:q.who,open=q.open(w,s,c);
  return show(s,w,[...before,(who?meet(s,who)+' ':'')+(Array.isArray(open)?open[0]:open)],{fresh:true});
 }
 const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
 const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the giant wolf is asleep in the sun. Children are using it as a pillow.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
-function quiet(s,w,before){s.quest=null;return show(s,w,[...before,moment(s,w)||CALM[(s.calm||0)%CALM.length]],{end:'quiet'});}
+// How long until the same job may come back, in game hours. Small jobs stay away much longer.
+const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:60,griffin:72};
+const waits=(id,least=12)=>Math.max(least,['patrol','wizard','herbs','family'].includes(id)?WAIT[id]:0);
+const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
+const DAYS=h=>h<20?'A few hours go by.':h<36?'A day goes by.':h<60?'Two days go by.':'A few days go by.';
+function quiet(s,w,before){
+ // A quiet day is nice once in a while. Most of the time, the story moves on to the next real problem.
+ s.sinceQuiet??=0;if(s.sinceQuiet<5){let h=0;while(h<240&&!(h>=3&&REAL(s,w))){pass(w,1);h++;}if(REAL(s,w))return arrive(s,w,[...before,[DAYS(h),moment(s,w)].filter(Boolean).join(' ')]);}
+ s.sinceQuiet=0;s.quest=null;return show(s,w,[...before,moment(s,w)||CALM[(s.calm||0)%CALM.length]],{end:'quiet'});}
 function moment(s,w){const seen=s.seen??=[],l=MOMENTS.map((m,i)=>[m,i]).filter(([m,i])=>m[0](w)&&!seen.includes(i));if(!l.length)return '';const [m,i]=l[Math.floor(Math.random()*l.length)];seen.push(i);if(seen.length>7)seen.shift();return m[1];}
 const stageOf=s=>s.quest.trouble?TROUBLE:QUESTS[s.quest.id].stages[s.quest.stage];
 function options(s,w){
@@ -41,7 +50,7 @@ export function turn(s,input,w,random=rollDie){
  s.mem??={};
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
  if(s.fork&&s.pending?.type==='fork'&&!input.shop&&!input.useItem&&!input.heal){const f=s.fork;s.fork=null;
-  if(input.id==='decline'){for(const id of f){s.recent.push({id,t:w.tick,wait:12});remember(s,{id},'refused');}return arrive(s,w,['You shake your head. They both walk away to look for somebody else.'],true);}
+  if(input.id==='decline'){for(const id of f){s.recent.push({id,t:w.tick,wait:waits(id)});remember(s,{id},'refused');}return arrive(s,w,['You shake your head. They both walk away to look for somebody else.'],true);}
   if(!f.includes(input.id))throw Error('Choose an available action.');const other=f.find(x=>x!==input.id);remember(s,{id:other},'refused');
   if(!QUESTS[input.id].when(w,s))return arrive(s,w,['Things have changed while you were thinking.'],true);
   return arrive(s,w,['You tell the other person that you cannot help them right now.'],input.id);}
@@ -53,7 +62,7 @@ export function turn(s,input,w,random=rollDie){
   if(a.status==='quiet'&&input.id==='decline')input={id:'return'};
   if(input.id!=='return')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
-  if(a.status==='quiet'){s.visited=[];for(let i=0;i<240;i++){pass(w,1);if(i>=3&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}s.calm=(s.calm||0)+1;return arrive(s,w,s.calm%3===1?[ELVES[Math.floor(s.calm/3)%ELVES.length]]:[moment(s,w)].filter(Boolean));}
+  if(a.status==='quiet'){s.visited=[];for(let i=0;i<240;i++){pass(w,1);if(i>=3&&REAL(s,w))break;}s.calm=(s.calm||0)+1;return arrive(s,w,s.calm%3===1?[ELVES[Math.floor(s.calm/3)%ELVES.length]]:[moment(s,w)].filter(Boolean));}
   pass(w,3);return arrive(s,w,[]);
  }
  if(a.type==='roll'&&!stageOf(s)?.some(o=>o.id===a.act))return arrive(s,w,[]);
@@ -61,7 +70,7 @@ export function turn(s,input,w,random=rollDie){
  // The world moves on without the player.
  if(q.still?!q.still(w,s,c):!q.when(w,s)&&!(a.type==='roll'&&c.stage>0)&&!c.meal){s.recent.push({id:c.id,t:w.tick,wait:6});return show(s,w,[say(q.over,w,s,c)],{end:'resolved'});}
  if(a.type==='roll')return act(s,w,random);
- if(input.id==='decline'&&!c.trouble){remember(s,c,'refused');s.recent.push({id:c.id,t:w.tick,wait:c.tried.length?18:12});if(!c.tried.length)return arrive(s,w,['You say no and walk on.']);return show(s,w,['You turn around and walk away. The problem is still there, and now everyone knows that you are not going to fix it.'],{end:'abandoned'});}
+ if(input.id==='decline'&&!c.trouble){remember(s,c,'refused');s.recent.push({id:c.id,t:w.tick,wait:waits(c.id,c.tried.length?18:12)});if(!c.tried.length)return arrive(s,w,['You say no and walk on.']);return show(s,w,['You turn around and walk away. The problem is still there, and now everyone knows that you are not going to fix it.'],{end:'abandoned'});}
  if(input.id==='more'){c.page=(c.page||0)+1;return show(s,w,s.history.at(-1).narration.slice(-1),{again:true});}
  const pick=options(s,w).find(o=>o.id===input.id);if(!pick){if(!stageOf(s).some(o=>o.id===input.id))throw Error('Choose an available action.');return show(s,w,['Things have changed while you were thinking, and that is not possible anymore.']);}
  s.pending={type:'roll',act:pick.id};pick.cost?.(s,w);
@@ -100,7 +109,7 @@ function trouble(s,w,a,won,random,x){
 function remember(s,c,what){const who=c.who||QUESTS[c.id].who;if(!who)return;const m=(s.mem??={})[who]??={helped:0,refused:0};m[what]=(m[what]||0)+1;}
 function complete(s,w,text,x){
  const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped');const gold=(c.gold??q.gold)+(x.best?10:0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
- s.recent=s.recent.filter(r=>w.tick-r.t<100);s.recent.push({id:s.quest.id,t:w.tick,wait:{patrol:96,wizard:30,witch:3,hope:96,undead:60,griffin:48,stormy:140,horde:72,recruits:72,family:48}[s.quest.id]||8});
+ s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:WAIT[s.quest.id]||8});
  return show(s,w,[...text,say(q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp,level:up?p.level:undefined}});
 }
 function wake(s,w){
