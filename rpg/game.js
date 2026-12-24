@@ -172,7 +172,7 @@ async function narrate(scene){
     if(v!==playVersion)return;
     if(i<scene.narration.length-1){await sleep(650);if(v!==playVersion)return}
   }
-  if(v===playVersion)finishNarration(scene,false)
+  if(v===playVersion)finishNarration(scene,true)
 }
 function renderGame(scene,play=true){show('game');$('location').textContent=scene.location;$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));goals.classList.toggle('hidden',!scene.objectives?.length);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(play)narrate(scene);else finishNarration(scene)}
 // The player rolls. The server decides where the die lands, and the story says what it meant.

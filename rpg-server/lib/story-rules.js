@@ -54,7 +54,7 @@ export function resolve(s,o,random=rollDie){
  const extra=[];
  if(won){
   // Serious trouble is never over in one move: an early win opens the way instead of ending the story.
-  const depth=q.severity>.9?3:q.severity>.45?2:1,wins=q.beats.filter(b=>b.won).length+1,after=structuredClone(w),tier=Math.min(2,o.tier+(grade==='triumph'?1:0));
+  const depth=q.severity>.9?3:read(w,q.fact,t)===1&&q.severity<.5?1:2,wins=q.beats.filter(b=>b.won).length+1,after=structuredClone(w),tier=Math.min(2,o.tier+(grade==='triumph'?1:0));
   if(o.changes)change(after,o.changes,tier,t,o.source,direct(s,o)?1:.7);
   const early=direct(s,o)&&die!==20&&wins<depth&&solved(after,q,t);
   if(!early)Object.assign(w,after);
