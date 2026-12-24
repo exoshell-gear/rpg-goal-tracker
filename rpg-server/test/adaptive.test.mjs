@@ -169,3 +169,14 @@ test('magic objective cannot be presented as nonexistent material collection',as
  });
  assert.equal(calls,2);assert.equal(open(scene.token).quest.title,'Seal the tear');
 });
+
+test('field scene preserves returning to town and a second mechanically distinct approach',async()=>{
+ const s=await hero();q(s,['monsters']);s.location='woods';
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],[
+  proposal('investigate','monsters','Study the tracks'),
+  proposal('act','monsters','Lure the pack out',{method:'distract'})
+ ],['The pack is near.']));
+ const options=open(scene.token).pending.options.map(x=>x.proposal);
+ assert(options.some(x=>x.verb==='travel'&&x.target==='village'));
+ assert(options.filter(x=>x.verb==='act'&&x.target==='monsters').length>=2);
+});
