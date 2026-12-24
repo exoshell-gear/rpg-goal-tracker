@@ -19,14 +19,14 @@ function arrive(s,w,before){
  if(q.captive)s.quest.captive=q.captive;
  return show(s,w,[...before,meet(s,q.who)+' '+q.open(w)[0]],{fresh:true});
 }
-const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “Six hours, just like that. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
+const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
 const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the wolf is asleep in the sun.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
 function quiet(s,w,before){s.quest=null;s.calm=(s.calm||0)+1;return show(s,w,[...before,s.calm%4===2?ELVES[Math.floor(s.calm/4)%ELVES.length]:CALM[s.calm%CALM.length]],{end:'quiet'});}
 const stageOf=s=>QUESTS[s.quest.id].stages[s.quest.stage];
 function options(s,w){
  const c=s.quest,open=stageOf(s).filter(a=>!c.tried.includes(c.stage+a.id)&&(!a.ok||a.ok(w,s,c)));return open;
 }
-export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[8,11,14][a.tier]-(p.skills[a.how]||0)-Math.min(4,Math.floor(p.level/5))-(a.how==='might'&&p.gear.weapon?2:0)-(s.quest.escort?2:0)));}
+export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[9,12,15][a.tier]-(p.skills[a.how]||0)-Math.min(4,Math.floor(p.level/5))-(a.how==='might'&&p.gear.weapon?2:0)-(s.quest.escort?2:0)));}
 export function turn(s,input,w,random=rollDie){
  s=upgrade(s);
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
@@ -35,7 +35,7 @@ export function turn(s,input,w,random=rollDie){
  if(a.type==='end'){
   if(input.id!=='return')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
-  if(a.status==='quiet'){pass(w,6);return arrive(s,w,[]);}
+  if(a.status==='quiet'){for(let i=0;i<24;i++){pass(w,1);if(i>=5&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}return arrive(s,w,[]);}
   pass(w,3);return arrive(s,w,[]);
  }
  const q=QUESTS[s.quest.id],c=s.quest;
@@ -61,14 +61,14 @@ function act(s,w,random,sure,lead=[]){
   return complete(s,w,text,{lastRoll,best:die===20});
  }
  text.push(say(a.lose,w,s,c));
- const harm=a.harm??(die===1?4+random(3):1+random(3));if(harm)s.player.hp=Math.max(0,s.player.hp-Math.max(1,harm-(s.player.gear.armor?1:0)));
+ const harm=a.harm??(die===1?5+random(3):2+random(3));if(harm)s.player.hp=Math.max(0,s.player.hp-Math.max(1,harm-(s.player.gear.armor?1:0)));
  if(s.player.hp<=0){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,[...text,'You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{lastRoll,place,end:'failed'});}
  if(!options(s,w).length){s.recent.push({id:c.id,t:w.tick,wait:24});return show(s,w,[...text,'You have tried everything you can think of. This time you have to go back with empty hands.'],{lastRoll,place,end:'abandoned'});}
  return show(s,w,text,{lastRoll,place});
 }
 function complete(s,w,text,x){
  const q=QUESTS[s.quest.id],p=s.player;q.done(w,s);const gold=q.gold+(x.best?10:0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
- s.recent=s.recent.filter(r=>w.tick-r.t<60);s.recent.push({id:s.quest.id,t:w.tick,wait:8});
+ s.recent=s.recent.filter(r=>w.tick-r.t<100);s.recent.push({id:s.quest.id,t:w.tick,wait:{patrol:96,wizard:30}[s.quest.id]||8});
  return show(s,w,[...text,say(q.end,w,s)],{...x,end:'completed',victory:{title:q.title,goal:s.quest.goal,before:q.before,after:q.after,gold,xp,level:up?p.level:undefined}});
 }
 function wake(s,w){
@@ -84,7 +84,7 @@ export function town(s,w){
 }
 function service(s,input,w){
  const t=town(s,w),p=s.player;if(!t)throw Error('Finish what you are doing first.');let text;
- if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)throw Error('You cannot buy that right now.');p.gold-=g.price;w.shop[k]--;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]++;text=`The shopkeeper takes ${g.price} gold and puts it on the counter for you: ${g.name.toLowerCase()}.${w.shop[k]<=0?' It was the last one he had.':''}`;}
+ if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,['The shopkeeper shakes his head. Someone else was faster, or it costs more now.'],{keep:true});p.gold-=g.price;w.shop[k]--;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]++;text=`The shopkeeper takes ${g.price} gold and puts it on the counter for you: ${g.name.toLowerCase()}.${w.shop[k]<=0?' It was the last one he had.':''}`;}
  else if(input.useItem){const g=t.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that right now.');p.items[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?6:2));text=g.id==='greater'?'You drink the wizard’s potion. A second later, it is as if you were never hurt.':g.id==='minor'?'You drink the witch’s potion. It tastes like grass, but you feel better.':'You sit down and eat something. It helps a little.';}
  else{if(!t.heal||p.gold<t.heal.price)throw Error('You cannot do that right now.');p.gold-=t.heal.price;p.hp=p.maxHp;pass(w,3);text='You lie down in the healing house. The healers clean your wounds and make you rest for a few hours. When you get up, you feel like new.';}
  return show(s,w,[text],{keep:true});
@@ -101,7 +101,7 @@ function show(s,w,narration,x={}){
  return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,objective:q&&status!=='quiet'?q.title:'Briarwatch',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
   character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s)},action,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
 }
-const endAction=status=>({type:'end',status,quiet:status==='quiet',outcome:{failed:'You have fallen',abandoned:'You walked away',resolved:'Others got there first',quiet:'A quiet moment',completed:'Quest completed'}[status],canReturn:true,returnLabel:status==='quiet'?'Wait a few hours':status==='failed'?'Wake up':'Continue'});
+const endAction=status=>({type:'end',status,quiet:status==='quiet',outcome:{failed:'You have fallen',abandoned:'You walked away',resolved:'Others got there first',quiet:'A quiet moment',completed:'Quest completed'}[status],canReturn:true,returnLabel:status==='quiet'?'Wait until something happens':status==='failed'?'Wake up':'Continue'});
 function choices(s,w){
  s.pending={type:'choice'};const all=options(s,w),n=all.length,start=n>4?((s.quest.page||0)*4)%n:0,list=n>4?Array.from({length:4},(_,i)=>all[(start+i)%n]):all;
  return {type:'choice',options:[...list.map(a=>({id:a.id,label:a.label})),...(n>4?[{id:'more',label:'Other ideas'}]:[]),{id:'decline',label:s.quest.tried.length?'Walk away':'Not my fight'}]};
