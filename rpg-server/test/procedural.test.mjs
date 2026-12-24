@@ -74,7 +74,7 @@ test('knockout costs half gold, not XP; recovering never restores full health fo
  const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['Mara asks for help.'],...(d.event==='arrival'?{quest:proposed,choices:[{id:'protect:village:defense'}]}:{})})};
  const a=await proceduralScene(state,context,undefined,provider);
  let z=proceduralTransition(open(a.token),{id:a.action.options[0].id});
- const b=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(b.action.type,'roll');assert.equal(b.action.target,undefined);assert.equal(b.action.risk,undefined);assert.equal(open(b.token).pending.check.rollCheck.risk,3);
+ const b=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(b.action.type,'roll');assert.equal(b.action.target,open(b.token).pending.check.rollCheck.target);assert.equal(b.action.risk,3);assert.equal(open(b.token).pending.check.rollCheck.risk,3);
  z=proceduralTransition(open(b.token),{roll:1});
  const c=await proceduralScene(z.state,z.context,undefined,provider);assert.equal(c.character.hp,0);assert.equal(c.character.gold,7);assert.equal(c.character.xp,50);assert.equal(c.playerChanges.knockedOut,true);assert.equal(c.action.outcome,'Knocked out');
  const recovered=proceduralTransition(open(c.token),{id:'return'});assert.equal(recovered.state.player.hp,3);

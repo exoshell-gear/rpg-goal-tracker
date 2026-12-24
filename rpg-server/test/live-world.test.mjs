@@ -94,7 +94,7 @@ test('adaptive transactions generate new plans and commit recruits and dice idem
  const provider=async messages=>{const x=JSON.parse(messages[1].content);let choices=[];
   if(x.event==='arrival')choices=[{verb:'talk',target:'guards',label:'Find help'},{verb:'travel',target:'road',label:'Go to the road'}];
   else if(x.event==='result')choices=x.world.contact==='guards'?[{verb:'recruit',target:'guards',term:'share',label:'Offer share'},{verb:'travel',target:'road',label:'Go alone'}]:[{verb:'travel',target:'road',label:'Go'}];
-  return JSON.stringify({narration:['The villagers need help.'],...(x.event==='arrival'?{quest:{title:'Roadside rescue',premise:'Help the travelers',goals:['travelers']}}:{}),choices});
+  return JSON.stringify({narration:['The villagers say, “We need help.”'],...(x.event==='arrival'?{quest:{title:'Roadside rescue',premise:'Help the travelers',goals:['travelers']}}:{}),choices});
  };
  const db=fakeDb(),opts={db,adaptive:true,render:(s,c)=>adaptiveScene(s,c,undefined,provider),random:s=>s};
  let a=await liveTurn({identity:{mode:'custom',className:'Warrior'}},undefined,opts);assert.equal(a.engineVersion,4);assert.equal(db.world.gold,80);

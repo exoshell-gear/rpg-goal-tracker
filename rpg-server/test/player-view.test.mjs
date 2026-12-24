@@ -6,7 +6,7 @@ test('new and cached scenes never expose world accounting or choice mechanics',(
  assert.equal(scene.token,'save');assert.deepEqual(scene.narration,['Mara smiles.','The goblins flee.']);assert.equal(scene.worldFeedback,undefined);assert.deepEqual(scene.action.options,[{id:'a',label:'Fight the goblins'}]);assert.equal(scene.questReward.gold,8);assert.equal(scene.town.shop[0].stock,1);
  assert.equal(playerText('The coffers are empty.'),'You take a moment to catch your breath.');
 });
-test('roll exposes only the die, purpose, not target or personal risk',()=>{
+test('roll exposes personal checks, but not hidden world details',()=>{
  const scene=playerScene({narration:[],action:{type:'roll',die:20,reason:'Fight the goblins',target:10,risk:4,modifier:3,details:['3 in valley']}});
- assert.deepEqual(scene.action,{type:'roll',die:20,reason:'Fight the goblins'});
+ assert.deepEqual(scene.action,{type:'roll',die:20,reason:'Fight the goblins',target:10,risk:4,modifier:3});
 });

@@ -175,8 +175,41 @@ async function narrate(scene){
   if(v===playVersion)finishNarration(scene,false)
 }
 function renderGame(scene,play=true){show('game');$('location').textContent=scene.location;$('quest').textContent=scene.objective;$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;if(play)narrate(scene);else finishNarration(scene)}
-function renderAction(){if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
-if(a.type==='choice'){area.append(el('p','What do you do?','action-title'));for(const o of a.options){if(o.id==='rest'||o.id==='supplies'){const b=el('button',o.label,'secondary inn-action');b.onclick=()=>advance({id:o.id});area.append(b);continue}const b=el('button',null,'choice');const label=el('span',o.label,'choice-label');b.append(el('span',o.id.length===1?o.id.toUpperCase():'↩','key'),label,el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}}else if(a.type==='roll'){const rollHead=el('div',null,'roll-heading');rollHead.append(el('h2',a.damageDie?'Roll a D'+a.die+' and D'+a.damageDie:'Roll a D'+a.die),el('p',a.reason));area.append(rollHead);const b=el('button',a.damageDie?'Roll the dice':'Roll D'+a.die,'primary');b.onclick=()=>advance({auto:true});area.append(b)}else if(a.type==='end'){area.append(el('p',a.outcome,'end-title'));if(a.rest){const b=el('button',a.rest.label,'secondary');b.onclick=()=>advance({id:'rest'});area.append(b)}if(a.quiet&&a.nextWorldAt){const countdown=el('p','','action-title');const update=()=>{if(!countdown.isConnected)return;const secs=Math.max(0,Math.ceil((Date.parse(a.nextWorldAt)-Date.now())/1000));countdown.textContent=secs?'Check again in '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'):'The world may have changed. Check again.';if(secs)setTimeout(update,1000)};area.append(countdown);update()}if(a.canReturn){const r=el('button',game.character.hp===0?'Recover and return to Mara':a.quiet?'Check for new adventures':a.returnLabel||'Return to Mara','primary');r.onclick=()=>advance({id:'return'});area.append(r)}const b=el('button','Return home','secondary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}renderServices(area)}
+function renderTurnFeedback(area){
+ const r=game.lastRoll,c=game.playerChanges;
+ if(r){
+  const summary=el('div',null,'turn-feedback '+(r.success?'success':'failure'));
+  summary.append(el('strong','Rolled '+r.roll+(r.target!=null?' · Needed '+r.target:'')+' · '+(r.success?'Success':'Failed')));
+  if(r.damage)summary.append(el('small','Combat D'+r.damage.die+': '+r.damage.roll));
+  if(r.injury>0)summary.append(el('small','−'+r.injury+' HP from the attempt'));
+  area.append(summary);
+ }
+ if(c){
+  const changes=[];
+  const healing=r?.injury? r.injury-(c.healthLost||0) : -(c.healthLost||0);
+  if(healing>0)changes.push('+'+healing+' HP'+(c.levelsGained?' from leveling up':' recovered'));
+  else if(!r?.injury&&c.healthLost>0)changes.push('−'+c.healthLost+' HP');
+  if(c.goldEarned)changes.push((c.goldEarned>0?'+':'−')+Math.abs(c.goldEarned)+' gold');
+  if(c.xpEarned)changes.push('+'+c.xpEarned+' XP');
+  if(c.levelsGained)changes.push('Level up! Level '+game.character.level);
+  if(changes.length){const box=el('div',null,'turn-feedback');for(const change of changes)box.append(el('strong',change));area.append(box)}
+ }
+}
+function renderDice(area,a){
+ const rollHead=el('div',null,'roll-heading');
+ rollHead.append(el('h2',a.damageDie?'Roll a D'+a.die+' and D'+a.damageDie:'Roll a D'+a.die),el('p',a.reason));
+ if(a.target!=null)rollHead.append(el('p','Need '+a.target+' or higher · '+({might:'Strength',wits:'Wits',presence:'Presence'}[a.skill]||a.skill||'Check')+' '+(a.modifier>=0?'+':'')+a.modifier+' · '+(a.risk?'Failure risks up to '+a.risk+' HP':'No HP risk'),'roll-instruction'));
+ if(a.damageDie)rollHead.append(el('p','The D'+a.damageDie+' determines combat impact on a successful check.','roll-instruction'));
+ area.append(rollHead);
+ const form=el('form',null,'manual-dice');
+ const field=(name,die)=>{const label=el('label',name);const input=el('input');input.type='number';input.min=1;input.max=die;input.step=1;input.required=true;input.inputMode='numeric';input.placeholder='1–'+die;label.append(input);form.append(label);return input};
+ const check=field('Your D20 result',a.die),damage=a.damageDie?field('Your D'+a.damageDie+' result',a.damageDie):null;
+ const submit=el('button','Use my dice','primary');submit.type='submit';form.append(submit);
+ form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())advance({roll:Number(check.value),...(damage?{damageRoll:Number(damage.value)}:{})})};area.append(form);
+ const b=el('button','Roll for me','secondary');b.onclick=()=>advance({auto:true});area.append(b);
+}
+function renderAction(){if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');renderTurnFeedback(area);
+if(a.type==='choice'){area.append(el('p','What do you do?','action-title'));for(const o of a.options){if(o.id==='rest'||o.id==='supplies'){const b=el('button',o.label,'secondary inn-action');b.onclick=()=>advance({id:o.id});area.append(b);continue}const b=el('button',null,'choice');const label=el('span',o.label,'choice-label');b.append(el('span',o.id.length===1?o.id.toUpperCase():'↩','key'),label,el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}}else if(a.type==='roll'){renderDice(area,a)}else if(a.type==='end'){area.append(el('p',a.outcome,'end-title'));if(a.rest){const b=el('button',a.rest.label,'secondary');b.onclick=()=>advance({id:'rest'});area.append(b)}if(a.quiet&&a.nextWorldAt){const countdown=el('p','','action-title');const update=()=>{if(!countdown.isConnected)return;const secs=Math.max(0,Math.ceil((Date.parse(a.nextWorldAt)-Date.now())/1000));countdown.textContent=secs?'Check again in '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'):'The world may have changed. Check again.';if(secs)setTimeout(update,1000)};area.append(countdown);update()}if(a.canReturn){const r=el('button',game.character.hp===0?'Recover and return to Mara':a.quiet?'Check for new adventures':a.returnLabel||'Return to Mara','primary');r.onclick=()=>advance({id:'return'});area.append(r)}const b=el('button','Return home','secondary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}renderServices(area)}
 function renderServices(area){
  const t=game?.town;if(!t)return;
  if(t.shop||t.tavern||t.consumables?.length||t.allies?.length){const row=el('div',null,'town-actions');

@@ -20,3 +20,8 @@
 .choice-label{display:flex;flex-direction:column;gap:4px;text-align:left}.choice-detail{display:block;font-size:.78em;line-height:1.35;font-weight:400;opacity:.82}
 
 .town-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.town-actions button{flex:1;font-size:14px}.shop-item{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}.shop-item small{display:block;color:var(--muted);margin-top:4px}.shop-item button{flex:none;padding:10px 14px}
+
+.turn-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#142219;color:var(--gold);font-size:14px}
+.turn-feedback.success{border-color:#3a7150;color:#bbf8ca}.turn-feedback.failure{border-color:#735050;color:#ffc0c0}.turn-feedback small{font-size:13px;color:inherit}
+.manual-dice{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;align-items:end}.manual-dice label{margin:0}.manual-dice input{margin-top:6px}.manual-dice button{grid-column:1/-1}
+@media(max-width:420px){.top{flex-wrap:wrap;align-items:center;gap:8px}.top-actions{flex:1 1 100%;max-width:none;flex-wrap:nowrap;justify-content:space-between}.top-actions button{white-space:nowrap;padding:7px 6px}.top-actions button:last-child{margin-left:auto}}

@@ -1,6 +1,6 @@
 // Universal verbs execute against typed world objects. The model never writes world fields.
 import {randomInt} from 'node:crypto';
-import {geography,damageDieFor} from './adventure-rules.mjs';
+import {geography,damageDieFor,checkFor} from './adventure-rules.mjs';
 import {worldObjects,goalMet,goalsMet,targetById,readAmount} from './world-ontology.js';
 import {partyOptions,recruit} from './party.js';
 import {townServices,townAction} from './town.js';
@@ -36,7 +36,7 @@ function relevant(s,o){
 const availableAllies=s=>partyOptions(s.quest?s:{...s,quest:{status:'active',conditions:[]}},[]); // actual shared-world availability
 export function actionContext(s){
  const objects=worldObjects(s.world),goals=activeGoals(s);
- return {location:s.location,contact:s.contact||null,party:s.player.party||[],availableAllies:availableAllies(s).map(x=>x.id),agreement:s.agreement||null,cargo:s.cargo||[],knownIntel:s.intel||[],alerted:s.alerted||[],goals:goals.map(g=>({id:g.id,done:goalMet(s.world,g)})),objects:objects.map(({field,source,cost,workers,...o})=>({...o,related:relevant(s,o),...(o.kind==='work'?{materialsReady:Object.entries(cost||{}).every(([k,v])=>count(s.world,k)>=v)}:{})})),shop:townServices(s)?.shop?.filter(g=>g.stock&&s.player.gold>=g.price).map(({id,name,price})=>({id,name,price}))||[],items:townServices(s)?.consumables?.map(({id,name})=>({id,name}))||[]};
+ return {location:s.location,contact:s.contact||null,party:s.player.party||[],availableAllies:availableAllies(s).map(x=>x.id),agreement:s.agreement||null,contactOffers:conversationOffers(s).map(({verb,target,term,favor,label})=>({verb,target,term,favor,label})),cargo:s.cargo||[],knownIntel:s.intel||[],alerted:s.alerted||[],goals:goals.map(g=>({id:g.id,done:goalMet(s.world,g)})),objects:objects.map(({field,source,cost,workers,...o})=>({...o,related:relevant(s,o),...(o.kind==='work'?{materialsReady:Object.entries(cost||{}).every(([k,v])=>count(s.world,k)>=v)}:{})})),shop:townServices(s)?.shop?.filter(g=>g.stock&&s.player.gold>=g.price).map(({id,name,price})=>({id,name,price}))||[],items:townServices(s)?.consumables?.map(({id,name})=>({id,name}))||[]};
 }
 const fail=(m)=>{throw Error(m)};
 function route(w,from,to){const seen=new Set([from]),q=[from];while(q.length){const a=q.shift();if(a===to)return true;for(const e of w.map.links){const b=e[0]===a?e[1]:e[1]===a?e[0]:null;if(b&&!seen.has(b)){seen.add(b);q.push(b)}}}return false;}
@@ -80,7 +80,7 @@ export function compileAction(s,raw){
   return {...a,roll:false,label:'Deliver '+cargo.name};
  }
  if(verb==='recruit'||verb==='claim'){
-  if(!local||obj?.kind!=='person'||s.contact!==target||!availableAllies(s).some(x=>x.id===target))fail('Companion unavailable, or speak to them first');
+  if(!local||obj?.kind!=='person'||s.contact!==target||(term!=='favor'||verb==='claim')&&!availableAllies(s).some(x=>x.id===target))fail('Companion unavailable, or speak to them first');
   if(verb==='claim'){
    if(s.agreement?.npc!==target||!s.agreement.fulfilled)fail('Favor is not fulfilled');
    return {...a,roll:false,label:'Ask '+obj.name+' to honor the agreement'};
@@ -89,12 +89,15 @@ export function compileAction(s,raw){
   if(term==='favor'){
    const f=targetById(s,favor);
    if(s.agreement||!f?.goal||!obj.interests.includes(favor)||goalMet(w,f)||gs.some(g=>g.id===favor))fail('Favor needs a real unmet NPC interest separate from the main goal');
+   if(!questRoute(s,[f]))fail('This favor is not currently achievable');
+   const promised=structuredClone(s);if(f.goal.op==='gte')promised.world[f.field]=Math.max(count(w,f.field),f.goal.value);
+   if(!availableAllies(promised).some(x=>x.id===target))fail('This favor would not make the requested help available');
    return {...a,roll:true,skill:'presence',risk:0,dc:8,name:obj.name,label:'Offer to help '+obj.name+' with '+f.name.toLowerCase()+' in exchange for aid'};
   }
   if(term==='share'&&p.party?.some(x=>x.id===target))fail('Already recruited');
-  if(term==='gift'&&count(w,'elfMushrooms')<2)fail('No mushrooms available');
+  if(term==='gift'&&(target!=='elves'||count(w,'elfMushrooms')<2))fail('No mushrooms available');
   const prior=(s.negotiationFailures||{})[target]||0;
-  return {...a,roll:true,skill:'presence',risk:0,dc:cap((term==='free'?12:8)+prior,4,18),name:obj.name,label:term==='share'?'Offer the guards a share of the reward':term==='gift'?'Offer glowing mushrooms in exchange for help':'Ask '+obj.name+' to join you'};
+  return {...a,roll:true,skill:'presence',risk:0,dc:cap((term==='free'?12:8)+prior,4,18),name:obj.name,label:term==='share'?'Offer the guards a share of the reward':term==='gift'?'Offer the available glowing mushrooms in exchange for help':'Ask '+obj.name+' to join you'};
  }
  if(verb==='investigate'){
   if(!obj||!local||!relevant(s,obj)||!['hostile','captives','magic','work','occupation','resource','convoy'].includes(obj.kind)||s.intel?.includes(target))fail('Nothing new to investigate here');
@@ -128,6 +131,20 @@ export function compileAction(s,raw){
  if(method==='force'&&p.equipment?.includes('Tempered weapon'))dc--;
  return {...a,roll:true,skill:m.skill,dc:cap(dc,4,20),risk,name:obj.name,damageDie:obj.kind==='hostile'&&['force','ambush','magic'].includes(method)?damageDieFor(p,{verb:m.verb}):null};
 }
+
+export function conversationOffers(s){
+ const npc=targetById(s,s.contact);
+ if(npc?.kind!=='person')return [];
+ const proposals=[];
+ if(s.agreement?.npc===npc.id&&s.agreement.fulfilled)proposals.push({verb:'claim',target:npc.id,label:'Claim agreed aid'});
+ for(const term of npc.terms||[]){
+  if(term==='favor'){
+   for(const favor of npc.interests||[])proposals.push({verb:'recruit',target:npc.id,term,favor,label:'Offer help in return'});
+  }else proposals.push({verb:'recruit',target:npc.id,term,label:'Request support'});
+ }
+ return proposals.flatMap(raw=>{try{return [compileAction(s,raw)]}catch{return []}});
+}
+
 function diff(before,after){return Object.fromEntries(Object.keys(after).filter(k=>typeof after[k]!=='object'&&before[k]!==after[k]).map(k=>[k,{before:before[k],after:after[k]}]));}
 function clearCourier(w){Object.assign(w,{dragonCouriersMissing:0,dragonConvoyStage:'idle',dragonConvoyFood:0,dragonConvoyGuards:0,dragonConvoyDue:0,dragonConvoyCaptor:''});}
 function removeHostile(w,o,amount,method){
@@ -175,16 +192,25 @@ function successful(s,a,random){
  }
  fail('Unsupported object');
 }
-export function executeAdaptive(s,raw,random=rollDefault){
+// Both physical and automatic dice use the same deterministic resolver. A submitted
+// physical roll is trusted as a tabletop result, but only for the sealed pending action.
+export function adaptiveCheck(s,a){
+ const c=checkFor(s.player,a);
+ return {skill:c.skill,modifier:c.modifier,dc:c.dc,target:c.target,risk:c.risk};
+}
+export function executeAdaptive(s,raw,random=rollDefault,submitted=null,locked=null){
  const a=compileAction(s,raw),w=s.world,p=s.player,before=structuredClone(w),start={hp:p.hp,gold:p.gold,xp:p.xp,level:p.level},from=s.location;
- let outcome={message:''},success=true,die=null;
+ let outcome={message:''},success=true,die=null,check=null,injury=0,damage=null;
  if(a.roll){
-  const main=p.mainSkill||'might',level=a.skill===main?Math.min(3,Math.floor((p.level-1)/2)):0,bonus=(p.skills?.[a.skill]||0)+level+(p.party||[]).filter(x=>x.skills?.includes(a.skill)).length;
-  die=random(20);success=die!==1&&(die===20||die+bonus>=a.dc);
+  check=locked||adaptiveCheck(s,a);
+  die=submitted?.roll??random(20);
+  if(!Number.isInteger(die)||die<1||die>20)fail('Enter a D20 result between 1 and 20.');
+  if(submitted&&a.damageDie&&(!Number.isInteger(submitted.damageRoll)||submitted.damageRoll<1||submitted.damageRoll>a.damageDie))fail('Enter a valid combat die result.');
+  success=die!==1&&(die===20||die+check.modifier>=check.dc);
   if(a.verb==='act'&&a.damageDie&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
-  if(success)outcome=successful(s,a,random);
+  if(success){outcome=successful(s,a,submitted&&a.damageDie?()=>submitted.damageRoll:random);damage=outcome.damageDice||null;}
   else{
-   if(a.risk>0)p.hp=Math.max(0,p.hp-Math.min(a.risk,random(4)));
+   if(check.risk>0){injury=Math.min(p.hp,check.risk,random(4));p.hp-=injury;}
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
    s.failed={target:a.target,method:a.method};outcome={message:a.verb==='recruit'?a.name+' refuses these terms.':a.verb==='dragon'?'The dragon refuses your request.':'Your approach fails.'+(start.hp>p.hp?' You are hurt.':'')};
   }
@@ -213,7 +239,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
    outcome.message+=' Your assignment is complete.';
   }
  }
- return {state:s,context:{event:s.quest?.status==='active'?'result':'end',attempt:a,outcome:{...outcome,dice:die===null?null:{roll:die,success},changes:diff(before,s.world)},from,worldChanged:true,playerChanges:{healthLost:start.hp-p.hp,goldEarned:p.gold-start.gold,xpEarned:p.xp-start.xp,levelsGained:p.level-start.level},lastRoll:die===null?null:{die:20,roll:die,success}}};
+ return {state:s,context:{event:s.quest?.status==='active'?'result':'end',attempt:a,outcome:{...outcome,dice:die===null?null:{roll:die,success},changes:diff(before,s.world)},from,worldChanged:true,playerChanges:{healthLost:start.hp-p.hp,goldEarned:p.gold-start.gold,xpEarned:p.xp-start.xp,levelsGained:p.level-start.level},lastRoll:die===null?null:{die:20,roll:die,success,...check,injury,damage}}};
 }
 
 // Prove a route using the actual compiler/resolver on a private copy. These are

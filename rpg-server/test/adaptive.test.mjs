@@ -61,10 +61,11 @@ test('model failure does not create a scripted substitute assignment',async()=>{
  const s=await hero(),scene=await adaptiveScene(s,{event:'arrival'},undefined,async()=>'{invalid');
  assert.equal(scene.narrationSource,'rules');assert.equal(open(scene.token).quest,null);assert.equal(open(scene.token).pending.type,'retry');
 });
-test('roll input cannot override server random and stale world changes never grant an unearned reward',async()=>{
+test('physical dice are honored and stale world changes never grant an unearned reward',async()=>{
  const s=await hero();q(s,['monsters']);s.location='woods';s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','monsters','Fight',{method:'force'})}]};
  let r=adaptiveTransition(s,{id:'a'},snap());assert.equal(r.state.pending.type,'roll');
- const failed=adaptiveTransition(r.state,{roll:20},snap(),()=>1);assert.equal(failed.context.lastRoll.roll,1);assert.equal(failed.context.lastRoll.success,false);
+ assert.throws(()=>adaptiveTransition(r.state,{roll:21,damageRoll:1},snap(),max),/D20/);
+ const failed=adaptiveTransition(r.state,{roll:1,damageRoll:1},snap(),max);assert.equal(failed.context.lastRoll.roll,1);assert.equal(failed.context.lastRoll.success,false);
  const stale=adaptiveTransition(r.state,{auto:true},snap({...base,forestMonsters:0}),max);assert.equal(stale.state.quest.status,'resolved');assert.equal(stale.state.player.gold,0);
 });
 
@@ -91,10 +92,10 @@ test('unreachable repair assignment is excluded before the AI sees it',async()=>
 test('regression: witch and wizard conversation loop cannot remove the route to Ashen Hollow',async()=>{
  const s=await hero(),offer=await adaptiveScene(s,{event:'arrival'},undefined,planner(['rift'],[proposal('travel','rift','Travel'),proposal('talk','witch','Ask the witch')]));
  let r=adaptiveTransition(open(offer.token),{id:'b'},snap());
- let scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('talk','wizard','Ask Auren'),proposal('talk','mara','Ask Mara')],['The witch senses unstable magic.']));
+ let scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('talk','wizard','Ask Auren'),proposal('talk','mara','Ask Mara')],['The witch says, “I sense unstable magic.”']));
  assert(scene.action.options.some(o=>o.label==='Travel to Ashen Hollow'));
  r=adaptiveTransition(open(scene.token),{id:'a'},snap());
- scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('talk','witch','Ask the witch')],['Auren studies the rift.']));
+ scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('talk','witch','Ask the witch')],['Auren says, “The rift needs careful study.”']));
  const departure=scene.action.options.find(o=>o.label==='Travel to Ashen Hollow');assert(departure);
  r=adaptiveTransition(open(scene.token),{id:departure.id},snap());
  assert.equal(r.state.location,'rift');
@@ -112,4 +113,59 @@ test('an accepted assignment remains playable if every narrator request fails',a
  assert.equal(scene.action.type,'choice');
  assert(scene.action.options.some(o=>o.label==='Travel to Ashen Hollow'));
  assert.equal(open(scene.token).quest.status,'active');
+});
+
+test('physical dice publish the exact locked check, actual impact and level-up rewards',async()=>{
+ const s=await hero();q(s,['monsters']);s.location='woods';s.world=geography({...s.world,forestMonsters:1});s.player.xp=90;
+ s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','monsters','Ambush the monster',{method:'ambush'})}]};
+ let r=adaptiveTransition(s,{id:'a'},snap(s.world));
+ const pending=await adaptiveScene(r.state,r.context,undefined,planner([],[],['You wait for the monster to pass the tree.']));
+ assert.equal(pending.action.target,r.state.pending.check.target);assert.equal(pending.action.skill,'wits');assert.equal(pending.action.damageDie,10);
+ const state=open(pending.token);
+ assert.throws(()=>adaptiveTransition(state,{roll:20,damageRoll:11},snap(s.world),max),/combat die/);
+ r=adaptiveTransition(state,{roll:20,damageRoll:6},snap(s.world),()=>1);
+ assert.equal(r.context.lastRoll.roll,20);assert.equal(r.context.lastRoll.damage.roll,6);assert.equal(r.context.lastRoll.target,pending.action.target);
+ const ending=await adaptiveScene(r.state,r.context,undefined,planner([],[],['The monster falls, and the woods are safe.']));
+ assert.equal(ending.lastRoll.success,true);assert.equal(ending.lastRoll.damage.roll,6);assert.equal(ending.lastRoll.target,pending.action.target);
+ assert.equal(ending.playerChanges.goldEarned,8);assert.equal(ending.playerChanges.xpEarned,60);assert.equal(ending.playerChanges.levelsGained,1);
+});
+
+test('Auren still talks on provider failure and previous local contacts remain available',async()=>{
+ const s=await hero();q(s,['rift']);s.pending={type:'choice',options:[{id:'a',proposal:proposal('talk','wizard','Speak with Auren')},{id:'b',proposal:proposal('talk','witch','Speak with the witch')}]};
+ let r=adaptiveTransition(s,{id:'a'},snap());
+ const scene=await adaptiveScene(r.state,r.context,undefined,async()=>'{invalid');
+ assert.match(scene.narration.join(' '),/Auren.*“.+”/);
+ assert(scene.action.options.some(o=>o.label==='Speak with The witch'));
+ assert(scene.action.options.some(o=>o.label==='Travel to Ashen Hollow'));
+ assert(scene.town.tavern);assert(scene.town.shop.length>0);
+});
+
+test('production Leth situation offers already available mushrooms and completes the actual trade',async()=>{
+ const s=await hero();q(s,['monsters']);s.world=geography({...s.world,elfMushrooms:6,mooncaps:9,forestMonsters:2,mana:0});s.contact='elves';
+ const scene=await adaptiveScene(s,{event:'result',attempt:{verb:'talk',target:'elves'}},undefined,planner([], [proposal('talk','witch','Speak with witch')],['Leth says, “Those glowing mushrooms are the way to my heart.”']));
+ const offer=scene.action.options.find(o=>o.label.includes('Offer the available glowing mushrooms'));assert(offer);
+ let r=adaptiveTransition(open(scene.token),{id:offer.id},snap(s.world));
+ assert.equal(r.state.pending.type,'roll');
+ r=adaptiveTransition(r.state,{roll:20},snap(s.world),()=>1);
+ assert.equal(r.state.player.party[0].id,'elves');assert.equal(r.state.world.elfMushrooms,4);
+});
+
+test('tavern and shop stay in the same scene instead of starting a quest; return opens town downtime',async()=>{
+ const s=await hero();q(s,['rift']);s.player.gold=20;s.player.hp=7;s.pending={type:'choice',options:[{id:'a',proposal:proposal('travel','rift','Go'),label:'Travel to Ashen Hollow'}]};
+ const r=adaptiveTransition(s,{tavern:true},snap());
+ const tavern=await adaptiveScene(r.state,r.context,undefined,()=>{throw Error('no AI for services')});
+ assert.match(tavern.narration[0],/step into the tavern/);assert.equal(tavern.objective,'Test');assert.equal(tavern.action.options[0].id,'a');assert(tavern.town.shop);
+ const buy=adaptiveTransition(open(tavern.token),{shop:'minor'},snap());assert.equal(buy.state.player.gold,17);assert.equal(buy.state.pending.type,'choice');
+ s.quest.status='completed';s.location='rift';s.pending={type:'end',outcome:'Quest complete'};
+ const back=adaptiveTransition(s,{id:'return'},snap(),max);assert.equal(back.context.event,'downtime');
+ const town=await adaptiveScene(back.state,back.context,undefined,()=>{throw Error('no AI for downtime')});assert(town.town.tavern);assert.equal(town.action.type,'end');
+ const again=adaptiveTransition(open(town.token),{id:'return'},snap());assert.equal(again.context.event,'arrival');
+});
+
+test('magic objective cannot be presented as nonexistent material collection',async()=>{
+ const s=await hero();let calls=0;
+ const scene=await adaptiveScene(s,{event:'arrival'},undefined,async()=>{
+  calls++;return JSON.stringify({quest:{title:calls===1?'Collect the shards':'Seal the tear',premise:calls===1?'Retrieve shards from the rift.':'Stop unstable magic.',goals:['rift']},choices:[proposal('travel','rift','Travel')],narration:['Auren asks for help.']});
+ });
+ assert.equal(calls,2);assert.equal(open(scene.token).quest.title,'Seal the tear');
 });
