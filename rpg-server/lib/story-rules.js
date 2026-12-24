@@ -56,7 +56,7 @@ export function resolve(s,o,random=rollDie){
   // Serious trouble is never over in one move: an early win opens the way instead of ending the story.
   const depth=q.severity>.9?3:q.severity>.35?2:1,wins=q.beats.filter(b=>b.won).length+1,after=structuredClone(w),tier=Math.min(2,o.tier+(grade==='triumph'?1:0));
   if(o.changes)change(after,o.changes,tier,t,o.source,direct(s,o)?1:.7);
-  const early=direct(s,o)&&wins<depth&&solved(after,q,t);
+  const early=direct(s,o)&&die!==20&&wins<depth&&solved(after,q,t);
   if(!early)Object.assign(w,after);
   opened=early;q.edge=early?5:direct(s,o)?0:grade==='triumph'?5:3;
   if(grade==='costly success'&&!safe)wound(1,1+o.tier);
@@ -70,7 +70,7 @@ export function resolve(s,o,random=rollDie){
  const changed=watched.map(k=>[k,before[k],say(w,k,t)]).filter(([,a,b])=>a!==b).map(([k,a,b])=>({fact:k,before:a,after:b}));
  const done=solved(w,q,t);
  q.tried.push(o.label);q.beats.push({idea:o.label,grade,won,who:o.who||null,changed});
- const outcome={grade,won,die,hurt,badlyHurt:p.hp>0&&p.hp<=p.maxHp/4,changed,extra,prepared:won&&(opened||!direct(s,o))};
+ const outcome={grade,won,die,legendary:die===20||undefined,cursed:die===1||undefined,hurt,badlyHurt:p.hp>0&&p.hp<=p.maxHp/4,changed,extra,prepared:won&&(opened||!direct(s,o))};
  let reward=null;
  if(p.hp<=0){q.status='failed';worsen(w,q.fact,t);}
  else if(done){
