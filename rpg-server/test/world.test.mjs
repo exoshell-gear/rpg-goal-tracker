@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin,turn,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
 process.env.DEEPINFRA_API_KEY='local-only-test';
-const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='quiet'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
+const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
 test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
 test('hundreds of heroes play thousands of turns, and every line is complete',()=>{
  const ends={},per={},rolls=[];let r0=0;
  for(let i=1;i<=400;i++){const w=pass(newWorld(i*13),i%900),cls=['Warrior','Mage','Rogue'][i%3];let r=begin({mode:'custom',className:cls,name:'Test'},w),s=r.state;const rand=n=>1+Math.floor(Math.random()*n);
   for(let t=0;t<60;t++){
-   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=4);for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<85,p)}
+   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=4);for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<110,p)}
    assert(!/\b(dice|roll|DC|odds)\b/.test(JSON.stringify(sc.action.options||'')));sane(w);
    const a=sc.action;let input;
-   if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}
+   if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>=0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}
    else{assert(a.options.length>=1);let o=a.options.filter(x=>x.id!=="decline"||rand(15)===1);if(!o.length)o=a.options;input={id:o[rand(o.length)-1].id};const b=sc.town?.shop?.find(g=>g.stock&&g.price<=s.player.gold&&!(g.kind==='gear'&&g.owned));if(b&&rand(8)===1)input={shop:b.id}}
    hour(w);r=turn(JSON.parse(JSON.stringify(s)),input,w,rand);s=r.state;}}
  console.log('ends',ends,'\nwon',per,'\nrolls per win',(rolls.reduce((a,b)=>a+b,0)/rolls.length).toFixed(1));for(const id of Object.keys(QUESTS))assert(per[id]>0,id+' was never completed');

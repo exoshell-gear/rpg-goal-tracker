@@ -1,6 +1,7 @@
 // Quests are real problems in the world. Nothing here invents a problem: "when" asks the world if it is true right now.
 // Every line the player reads is written here by hand. Edit freely: plain words, full sentences, no drama.
-import {foodDays,orcDays,freeCaptive,feed,mood,log,num} from './sim.js';
+import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
+import {WITCH} from './witch.js';
 const PEOPLE={
  mara:['A woman named Mara comes to see you. She is in charge of this village.','Mara comes to see you.'],
  smith:['An old man stops you on the road. He is the village blacksmith.','The blacksmith stops you.'],
@@ -13,24 +14,8 @@ const PEOPLE={
  boy:['A boy runs up to you. He is learning to be a blacksmith. Beside him walks a magical wolf that is as tall as a cow, and it licks your whole arm.','The blacksmith’s boy runs up to you, and the wolf is right behind him.']
 };
 export function meet(s,who){const first=!s.met.includes(who);if(first)s.met.push(who);return PEOPLE[who][first?0:1];}
-const kill=(w,n)=>{n=Math.min(n,Math.max(0,w.orcs.n-4));w.orcs.n-=n;w.field.scrap+=n;w.field.since=w.tick;return n;};
-const third=()=>({n:'the witch',N:'The witch',o:'her'});
 const mush=(w,s)=>s.player.mushrooms>0;
 const cow=n=>`${num(n).toLowerCase()} ${n===1?'cow':'cows'}`;
-// Getting someone out of the orc camp. Same camp, different person.
-const camp=[
- [
-  {id:'sneak',label:'Sneak up to the orc camp after dark',how:'wits',tier:1,at:'The orc camp',go:'You wait until it is dark. Then you crawl through the tall grass toward the fires of the orc camp.',win:(w,s,c)=>`Nobody sees you. ${third(c).N} is alive, tied to a post in the middle of the camp. Two orcs are guarding ${third(c).o}.`,lose:'An orc hears you and throws a spear. It hits you in the leg, and you have to run back to the trees.',next:1},
-  {id:'warriors',label:'Ask Mara for warriors and march to the camp',ok:w=>w.warriors>=8,how:'presence',tier:1,at:'Briarwatch',go:'You ask Mara for warriors. You tell her that nobody should be left behind.',win:(w,s,c)=>{s.quest.escort=true;return `Mara gives you four warriors. Together you reach the orc camp. ${third(c).N} is alive, tied to a post, with two orcs beside ${third(c).o}.`;},lose:'Mara shakes her head. “If I send them away and the orcs come tonight, everyone here dies. I am sorry.”',harm:0,next:1},
-  {id:'front',label:'Walk up to the camp and challenge them',how:'might',tier:2,at:'The orc camp',go:'You walk straight up to the orc camp with your weapon in your hand, and you shout for them to come out.',win:(w,s,c)=>{kill(w,2);return `The first two orcs who come at you go down fast. The others step back. Behind them you can see ${third(c).n}, tied to a post and still alive.`;},lose:'Five orcs come out at once. You hurt one of them, but you have to run before they surround you.',next:1}
- ],
- [
-  {id:'cut',label:'Crawl in and cut the ropes',how:'wits',tier:1,at:'The orc camp',go:(w,s,c)=>`You crawl between the tents with a knife in your hand, closer and closer to ${third(c).n}.`,win:(w,s,c)=>`You cut the ropes and hold a finger to your lips. The two of you crawl out of the camp, and then you run all the way home.`,lose:(w,s,c)=>`A guard turns around and sees you. He hits you hard with a club. You get away, but ${third(c).n} is still tied up.`},
-  {id:'fire',label:'Set their tents on fire and use the panic',how:'wits',tier:2,at:'The orc camp',go:'You pull a burning stick from one of their fires and throw it onto the biggest tent.',win:(w,s,c)=>{kill(w,3);w.orcs.food=Math.max(0,w.orcs.food-15);return `The whole camp runs to save the tents. Nobody is watching ${third(c).n} anymore. You cut ${third(c).o} loose and run home together.`;},lose:'The rain-wet tent only smokes. The orcs see who threw the stick, and they chase you back to the trees.'},
-  {id:'food',label:'Offer them your own food for a trade',ok:(w,s)=>s.player.items.ration>0,how:'presence',tier:0,at:'The orc camp',cost:s=>{s.player.items.ration--;},go:(w,s,c)=>`You hold up your food and point at ${third(c).n}. You hope they are hungry enough to trade.`,win:(w,s,c)=>`The orcs look at the food, then at each other. The biggest one takes it and cuts the ropes. You walk away slowly with ${third(c).n}, and nobody follows.`,lose:'They take your food and keep their prisoner. Then they throw rocks at you until you leave.'},
-  {id:'fight',label:'Attack the two guards',how:'might',tier:1,at:'The orc camp',go:'You jump up and run at the two guards before they can call for help.',win:(w,s,c)=>{kill(w,2);return `Both guards are down before the others wake up. You cut ${third(c).n} free, and you run home together.`;},lose:'You knock one guard down, but the other one cuts your arm and starts to shout. You have to run.'},
-  {id:'elves',label:'Bring the high elves your glowing mushrooms',ok:mush,sure:true,how:'presence',tier:0,at:'The orc camp',cost:s=>{s.player.mushrooms--;},go:'You find two high elves lying in the grass, looking at the sky. You hold out your glowing mushrooms and tell them about the orc camp.',win:(w,s,c)=>{kill(w,6);w.elves.mushrooms+=2;return `“None of this is real, you know,” one of them says, and laughs. Then he shoots six arrows without getting up. Six orcs fall. You walk into the camp and bring ${third(c).n} home.`;},lose:''}
- ]];
 export const QUESTS={
  boy:{who:'smith',title:'The boy is gone',goal:'Find the blacksmith’s boy and the wolf',gold:45,xp:90,
   when:w=>w.boy.at==='missing',weight:()=>10,
@@ -50,13 +35,7 @@ export const QUESTS={
   done:w=>{freeCaptive(w,'boy');log(w,'good','A stranger found the blacksmith’s boy and the wolf and brought them home.');},
   end:'The old blacksmith holds the boy for a long time and does not say anything. Then he looks at the wolf. “You were supposed to stop him,” he says. The wolf looks away.',
   over:'The boy and the wolf are already back. They found their own way home, tired and very hungry.'},
- witch:{who:'mara',title:'The witch did not come home',goal:'Bring the witch back from the orcs',gold:40,xp:90,captive:'witch',
-  when:w=>w.witch.at==='captive',weight:()=>9,
-  open:()=>['“Orcs took our witch while she was picking herbs,” she says. “She makes all of our healing potions. Without her, the shop runs out and hurt people stay hurt. I will pay you 40 gold to bring her back.”'],
-  before:'taken by orcs',after:'safe at home',stages:camp,
-  done:w=>{freeCaptive(w,'witch');log(w,'good','A stranger saved the witch from the orc camp.');},
-  end:'People come out of their houses when they see her. She smiles and tells everyone that she was never scared. When she takes your hand to thank you, you can feel that hers is shaking.',
-  over:'The witch is already back in the village. You did not have to do anything, but it was not easy for the ones who did.'},
+ witch:WITCH,
  dragon:{who:'mara',title:'A hungry dragon',goal:'Get food to the dragon',gold:50,xp:100,
   when:w=>w.dragon.full<38&&!w.team.away,weight:w=>w.dragon.full<20?11:7,
   open:w=>[w.dragon.full<20?'“The dragon on the mountain is starving,” she says. “We bring her food so she leaves us alone. If she gets nothing today, she will come down here and eat us instead. I will pay 50 gold to anyone who feeds her.”':'“We bring food to the dragon on the mountain, and in return she leaves us alone,” she says. “But she has not been fed in days, and a hungry dragon eats whoever brings the food. My warriors need help. I will pay you 50 gold.”'],
@@ -144,7 +123,7 @@ export const QUESTS={
   end:'The farmer counts the cows twice, because he cannot believe it. His daughter has already given one of them your name.',
   over:'It is too late. The orcs have already eaten what they stole.'},
  herbs:{who:'witch',title:'No herbs, no potions',goal:'Help the witch bring home enough herbs',gold:25,xp:70,
-  when:w=>w.witch.at==='home'&&(w.witch.near<5||w.witch.herbs<3)&&w.tick%24<20,weight:w=>w.shop.potion<3?6:4,
+  when:w=>w.witch.at==='home'&&!w.witch.afraid&&(w.witch.near<5||w.witch.herbs<3)&&w.tick%24<20,weight:w=>w.shop.potion<3?6:4,
   open:w=>[`“There are almost no herbs left near the village, so I have to go deeper into the woods,” she says. “I need them for my healing potions. It is perfectly safe, really. But come with me anyway? I can give you 25 gold.”`],
   before:'almost no herbs left',after:'a full basket of herbs',
   stages:[[

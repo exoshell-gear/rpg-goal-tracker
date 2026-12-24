@@ -1,6 +1,6 @@
 // The one shared world, kept in Postgres. It catches up with real time whenever anyone looks at it.
 import {createHash,randomUUID} from 'node:crypto';
-import {newWorld,pass,HOUR_MS,VERSION} from './sim.js';
+import {newWorld,pass,log,HOUR_MS,VERSION} from './sim.js';
 import {begin,turn,sealed} from './play.js';
 let pool;
 async function database(){if(!process.env.WORLD_DATABASE_URL)throw Error('The world is not connected.');if(!pool){const {default:pg}=await import('pg');pool=new pg.Pool({connectionString:process.env.WORLD_DATABASE_URL,max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:5000});}return pool;}
@@ -18,7 +18,8 @@ async function withWorld(db,work){
   await c.query('COMMIT');return out;
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}
 }
-export const readWorld=(hours=0,db)=>withWorld(db,async(c,w,clock)=>{if(hours)pass(w,hours);return {...clock,version:VERSION,state:w};});
+export const readWorld=(hours=0,db,trouble)=>withWorld(db,async(c,w,clock)=>{if(hours)pass(w,hours);
+ if(trouble){const x=w.witch,all=['captive','hiding','lost','hurt'].filter(t=>t!==x.last);x.at=x.last=all[Math.floor(Math.random()*all.length)];x.since=w.tick;x.afraid=false;x.count=(x.count||0)+1;w.weather=x.at==='lost'?'storm':w.weather;log(w,'bad','The witch went into the woods for herbs and did not come home.');w.events.at(-1).s='We did this with the test button.';}return {...clock,version:VERSION,state:w};});
 export function playTurn({existing,token,input={},identity},{db,random}={}){
  const id=existing?.liveId||(existing?createHash('sha256').update(token).digest('hex'):randomUUID()),number=existing?.turn??0;
  return withWorld(db,async(c,w)=>{
