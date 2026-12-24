@@ -1,4 +1,3 @@
-import {playerText} from '../lib/player-view.js';
 import {acceptedOrigin,cors,rate,tokenKey,open} from '../lib/engine.js';
 
 // Only known model/voice pairs can be requested. User input never controls the model ID or instruction.
@@ -13,7 +12,7 @@ const voices={
   'am_michael':{model:'hexgrad/Kokoro-82M',voice:'am_michael'},
   'af_heart':{model:'hexgrad/Kokoro-82M',voice:'af_heart'}
 };
-const previewText='You step into the tavern, and the whole place smells of fresh bread. A man in the corner waves you over. “Well, look who finally made it! Come on, I have something to show you.”';
+const previewText='You step into the shop, and the whole place smells of fresh bread. A man in the corner waves you over. “Well, look who finally made it! Come on, I have something to show you.”';
 function audioResponse(res,buf,type,publicPreview=false){
   if(!buf.length)throw Error('Empty audio');
   if(publicPreview){res.removeHeader('Vary');res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','public, max-age=31536000, immutable');res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=31536000');}
@@ -49,7 +48,6 @@ export default async function handler(req,res){
       if(!record||!Number.isInteger(idx)||idx<0||idx>=record.narration.length)throw Error('Invalid narration.');
       text=record.narration[idx];
     }
-    text=playerText(text);
     const headers={Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'};
     const started=Date.now();
     // The OpenAI-compatible speech endpoint is verified for Orpheus and Qwen.

@@ -1,41 +1,24 @@
-import { renderGeography } from './geography-ui.mjs?v=6';
-const API='https://veronium-world.vercel.app/api/world';
-const $=id=>document.getElementById(id);
-let current=null, offset=0,busy=false,refreshAt=0;
-const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
-const relationLabels={uneasy:'Goblin raiding threat',war:'Briarwatch under siege',peace:'Peace treaty',truce:'Truce',occupation:'Goblin occupation'};
-const time=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const val=v=>v==null?'—':String(v);
-const pairs=(id,items)=>$(id).replaceChildren(...items.map(([label,value,sub])=>{const e=node('div',undefined,'item'),left=node('div');left.append(node('strong',label));if(sub)left.append(node('small',sub));e.append(left,node('span',val(value),'tag'));return e}));
-function render(data){
- const s=data.state; current=data;offset=Date.parse(data.serverTime)-Date.now();refreshAt=Date.now()+Math.max(15000,Date.parse(data.nextAt)-Date.parse(data.serverTime)+3500);
- $('realm').textContent=data.name;$('worldTime').textContent='World day '+data.worldDay+' · '+String(data.worldHour).padStart(2,'0')+':00 · Tick '+data.tick;
- $('phase').textContent=relationLabels[s.relations]||'Updating world systems';$('phaseBadge').className='indicator '+(s.relations==='war'?'siege':'');
- const detail={uneasy:'Goblins hunt, scavenge and raid for supplies. The guard defends the village.',war:'Both sides fight for control. Gear, numbers, morale and dice determine each clash.',peace:'A treaty is in effect. Trade and resource needs shape relations.',truce:'Fighting has stopped; both sides may recover.',occupation:'Goblins control Briarwatch and take supplies by force.'};
- $('phaseDetail').textContent=detail[s.relations]||'The simulation is updating.';
- $('lastSync').textContent='State at '+time(data.serverTime);$('tickCount').textContent=data.events.length+' recent events';
- const threats=[['Forest monsters',s.forestMonsters,'Danger to timber workers'],['Road raiders',s.roadRaiders,'Disrupt trade and aid'],['Missing travelers',s.missingTravelers,'Captives of the road raiders'],['Rift instability',s.riftPressure,'Magic can release creatures'],['Raider loot',s.raiderLoot,'Stolen gold'],['Dragon hunger',s.dragonHunger,'Influences raids and defense'],['Road damage',s.roadDamage,'Disrupts trade and relief'],['Farm blight',s.farmBlight,'Reduces food production']];
- $('threats').replaceChildren(...threats.map(([label,value,info])=>{const e=node('div',undefined,'stat');e.append(node('small',label),node('strong',val(value)),node('p',info));return e}));
- const metrics=[['Food',s.food,s.population?Math.floor(s.food/s.population)+' full days of rations':'Rations'],['Wood',s.wood,'Building materials'],['Ore',s.ore,'Metal resources'],['Equipment',s.equipment,'Weapons, armor & tools'],['Gold',s.gold,'Village treasury'],['Mana crystals',s.mana,'Magical resources']];
- $('stats').replaceChildren(...metrics.map(([label,value,info])=>{const e=node('div',undefined,'stat');e.append(node('small',label),node('strong',val(value)),node('p',info));return e}));
- pairs('population',[['Total inhabitants',s.population],['Workers',s.workers,'Food, wood & ore'],['Craftsmen',s.craftsmen],['Active warriors',s.warriors],['Injured / training',val(s.injured)+' / '+val(s.training)],['Merchants',s.merchants],['Leader / mage',val(s.leader)+' / '+val(s.mage)],['Other residents',s.other]]);
- pairs('goblins',[['Population',s.goblins],['Active fighters',s.goblinFighters],['Gatherers',s.goblinWorkers],['Craftsmen & leaders',s.goblinCraftsmen],['Injured',s.goblinInjured],['Food',s.goblinFood],['Wood / ore',val(s.goblinWood)+' / '+val(s.goblinOre)],['Gear / gold',val(s.goblinGear)+' / '+val(s.goblinGold)]]);
- const p=s.lastProduction||{};
- pairs('economy',[['Daily food consumption',s.population,'One ration per inhabitant'],['Last daily food production',p.food],['Last daily wood / ore',val(p.wood)+' / '+val(p.ore)],['Last daily crystal production',p.mana],['Last trade',s.lastTrade],['Weather',s.weather]]);
- pairs('military',[['Village defenses',s.defense],['Village morale',val(s.morale)+'%'],['Goblin readiness',val(s.readiness)+' / 100'],['Faction tension',val(s.tension)+' / 100'],['Village control',s.control],['First conflict outcome',s.outcome?.replaceAll('_',' ')||'Unresolved']]);
- pairs('locations',(s.locations||[]).map(i=>[i.name,i.status,i.type]));
- pairs('external',[['Dragon hunger',val(s.dragonHunger)+' / 12','Needs food; tribute or raids feed it'],['Dragon favor toward village',val(s.dragonFavor)+' / 10','Negative favors goblins'],['Dragon hoard',s.dragonHoard,'Gold from tribute'],['Last dragon target',s.dragonTarget],['Protective ward',val(s.ward)+' hours','Mage spends crystals to protect the village'],['Kingdom standing',val(s.kingdomStanding)+' / 100'],['Relief convoy',s.kingdomAidDue!=null?'Due at tick '+s.kingdomAidDue:'None requested']]);
- pairs('characters',[['Wild glowing mushrooms',s.mooncaps,'Moonbarrow Woods'],['High Elves mushroom supply',s.elfMushrooms],['Elven assistance',val(s.elfAid)+' hours'],['High Elves gold',s.elfGold],['Witch herbs / gold',val(s.herbs)+' / '+val(s.witchGold)],['Wizard reagents / gold',val(s.wizardReagents)+' / '+val(s.wizardGold)],['Battlefield salvage',s.salvage],['Smith gold',s.smithGold],['Apprentice',s.apprenticeMissing?'Missing':'Safe'],['Shop gold',s.shopGold],['Healing / superior potions',val(s.minorPotions)+' / '+val(s.greaterPotions)],['Weapons / armor / rations',val(s.shopWeapons)+' / '+val(s.shopArmor)+' / '+val(s.shopFood)]]);
- $('opportunities').replaceChildren(...((data.opportunities||[]).length?data.opportunities.map(q=>{const e=node('div',undefined,'opportunity');e.append(node('strong',q.title),node('p',q.reason),node('small',q.effect));return e}):[node('p','No urgent requests. The world continues to evolve.')]));
- $('events').replaceChildren(...data.events.map(i=>{const e=node('div',undefined,'event'+(['war_ended','siege_started','treaty','goblin_raid','dragon'].includes(i.kind)?' important':'')),at=node('time',time(i.at)),right=node('div');right.append(node('p',i.summary));right.append(node('small','Tick '+i.tick+(i.rolls?.village?' · Village D6: '+i.rolls.village+' · Goblins D6: '+i.rolls.goblins:'')));e.append(at,right);return e}));
- renderGeography(data); $('dashboard').hidden=false;$('error').hidden=true;
+const API='https://veronium-rpg-api.vercel.app/api/world',$=id=>document.getElementById(id);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+let busy=false,next=0;
+const rows=(id,list)=>$(id).replaceChildren(...list.map(([a,b,c])=>{const r=el('div',null,'item'),l=el('div');l.append(el('strong',a));if(c)l.append(el('small',c));r.append(l,el('span',String(b),'tag'));return r}));
+const mood=f=>f>=70?'Happy, and guarding the farms':f>=40?'Fine, leaving people alone':f>=15?'Hungry, and eating whoever brings food':'Starving, about to attack';
+function render(d){
+ const w=d.state,people=w.folk+w.farmers+w.miners+w.warriors+w.wounded+4,food=w.food/people,orcFood=w.orcs.food/Math.max(1,w.orcs.n),day=t=>Math.floor(t/24)+1;
+ $('when').textContent=`Day ${day(w.tick)}, ${String(w.tick%24).padStart(2,'0')}:00`;next=Math.max(Date.now()+15000,Date.now()+Date.parse(d.nextAt)-Date.parse(d.serverTime)+2000);
+ const cards=[['Dragon',Math.round(w.dragon.full)+' / 100',mood(w.dragon.full)],['Orcs',w.orcs.n,orcFood<1?'Starving. They will attack the village':orcFood<3.2?'Hungry. They steal at night':'Fed. They stay in their camp'],['Village',people+' people',food<1?'Almost out of food':'Food for '+Math.floor(food)+' days'],['Mine',w.mine.afraid?'Closed':'Open',w.mine.afraid?'The miners are afraid to go back':'The miners are digging'],['Warriors',w.warriors+(w.team.away?' + 3':''),`${w.wounded} in the healing house`+(w.team.away?', 3 on the way to the dragon':'')],['Mood',w.mood+' / 100',w.mood<35?'People have lost hope':w.mood<60?'People are worried':'People are doing well']];
+ $('problems').replaceChildren(...cards.map(([a,b,c])=>{const e=el('div',null,'stat');e.append(el('small',a),el('strong',b),el('p',c));return e}));
+ const boy=w.boy.at==='captive'?'Taken by orcs':'At the smithy',tame=w.wolf.hurt>0?'Hurt, at home':w.boy.at==='captive'?'Waiting for the boy':'With the boy';
+ rows('people',[['Blacksmith',w.smith.hurt>0?'Hurt':w.boy.at==='captive'?'Not working':w.smith.iron<2?'Out of iron':'Working'],['His boy',boy],['The wolf',tame],['Witch',{home:'At home',woods:'Picking herbs',captive:'Taken by orcs'}[w.witch.at]],['Wizard',w.wizard.home?'In the village':'Away selling',w.wizard.need?'Needs '+w.wizard.need:''],['High elves',w.elves.mushrooms+' mushrooms left','They are fine. They are always fine.'],['Mara’s guards',`${w.posts.walls} walls · ${w.posts.farms} farms · ${w.posts.mine} mine · ${w.posts.road} road`,'Most worried about the '+w.worry]]);
+ rows('things',[['Cattle',w.cattle],['Iron',w.smith.iron],['Weapons and armor of the warriors',Math.round(w.gear)+' / 100'],['Witch’s herbs',w.witch.herbs,w.witch.near+' more near the village'],['Healers’ herbs',w.healers.herbs],['Scrap on the battlefield',w.field.scrap],['In the shop',`${w.shop.potion} potions · ${w.shop.great} wizard’s · ${w.shop.weapon} weapons · ${w.shop.armor} armor · ${w.shop.food} food`]]);
+ const days=new Map();for(const e of w.events){const n=day(e.t);if(!days.has(n))days.set(n,[]);days.get(n).push(e)}
+ $('events').replaceChildren(...[...days].reverse().map(([n,list])=>{const r=el('div',null,'event'),b=el('div');for(const e of list){const p=el('p',e.x,'k-'+e.k);if(e.s)p.append(el('span',' '+e.s,'secret'));b.append(p)}r.append(el('time','Day '+n),b);return r}));
+ $('dashboard').hidden=false;$('error').hidden=true;
 }
-async function load(){if(busy)return;busy=true;$('refresh').disabled=true;try{const res=await fetch(API,{cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not load the world');render(data);if(!data.caughtUp)refreshAt=Date.now()+5000;}catch(e){$('error').textContent=e.message+' You can retry; the clock never resets.';$('error').hidden=false;refreshAt=Date.now()+60000}finally{busy=false;$('refresh').disabled=false}}
-async function skip(hours){
- if(busy)return;busy=true;const buttons=[...document.querySelectorAll('[data-skip]')];buttons.forEach(b=>b.disabled=true);$('skipped').textContent='Time is passing…';
- try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hours})});const data=await res.json();if(!res.ok)throw Error(data.error||'Could not skip time');render(data);$('skipped').textContent=(hours===1?'1 hour':hours===24?'1 day':hours===168?'1 week':hours+' hours')+' passed.'}
- catch(e){$('skipped').textContent=e.message}finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+async function call(hours){
+ if(busy)return;busy=true;const bs=[...document.querySelectorAll('[data-skip]')];bs.forEach(b=>b.disabled=true);if(hours)$('skipped').textContent='Time is passing…';
+ try{const r=await fetch(API,hours?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hours})}:{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error);render(d);if(hours)$('skipped').textContent='Done.'}
+ catch(e){$('error').textContent=e.message||'The world is not answering.';$('error').hidden=false;$('skipped').textContent='';next=Date.now()+60000}finally{busy=false;bs.forEach(b=>b.disabled=false)}
 }
-document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skip(Number(b.dataset.skip)));
-function clock(){if(current){const remaining=Math.max(0,Math.ceil((Date.parse(current.nextAt)-Date.now()-offset)/1000));$('countdown').textContent=remaining?Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'Updating…';if(!document.hidden&&Date.now()>=refreshAt)load()}}
-$('refresh').onclick=load;document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(clock,1000);load();
+document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>call(Number(b.dataset.skip)));
+setInterval(()=>{if(!document.hidden&&Date.now()>=next)call()},2000);call();

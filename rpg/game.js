@@ -2,17 +2,8 @@ const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
 const VOICE_STORE='veronium-rpg-voice-v2',LIVING_ID='briarwatch-living',LIVING_STORE='veronium-rpg-briarwatch-v1';
-// Player-facing privacy boundary. Keep world simulation and accounting server-side.
-const privateMoney=/\b(?:treasur(?:y|ies)|coffers?|village(?:'s|’s)? (?:gold|budget|finances|funds|cash reserves|gold reserves)|village (?:has|holds) (?:only )?\d+ gold|(?:can(?:not|’t|'t)|unable to) (?:afford|pay) (?:your |the |a )?(?:reward|gold)|shop(?:keeper)?(?:'s|’s)? (?:gold|purse)|(?:tax|levy) (?:goes|paid|allocated)|no gold (?:reward|to spare|was promised)|cannot (?:pay|offer) (?:a |any )?gold)\b/i;
-function playerText(text){
- if(typeof text!=='string')return '';
- if(!privateMoney.test(text))return text;
- const safe=text.replace(/into the village treasury/gi,'for the room').split(/(?<=[.!?])\s+/).filter(t=>!privateMoney.test(t)).join(' ').trim();
- return safe||'You take a moment to catch your breath.';
-}
-function playerLabel(label){return typeof label==='string'?label.replace(/offer village gold for the prisoners/gi,'Offer a ransom for the prisoners').replace(/offer village food/gi,'Offer food'):label;}
-function cleanScene(scene){if(!scene)return scene;delete scene.worldFeedback;scene.narration=(scene.narration||[]).map(playerText);if(scene.action?.type==='choice')scene.action.options=scene.action.options.map(({id,label})=>({id,label:playerLabel(label)}));if(scene.action?.type==='roll')scene.action.reason=playerLabel(scene.action.reason);return scene}
-function readSave(){try{const value=JSON.parse(localStorage.getItem(LIVING_STORE)||'null');if(value?.game?.action&&value.game.adventureId===LIVING_ID){cleanScene(value.game);for(const j of value.journal||[])j.narration=(j.narration||[]).map(playerText);return value}return null}catch{return null}}
+function cleanScene(scene){return scene}
+function readSave(){try{const value=JSON.parse(localStorage.getItem(LIVING_STORE)||'null');if(value?.game?.action&&value.game.adventureId===LIVING_ID){cleanScene(value.game);return value}return null}catch{return null}}
 let livingSaved=readSave();
 const VOICES=[
  {id:'af_heart',name:'Hearth',description:'Female · warm'},
@@ -211,15 +202,13 @@ function renderAction(){
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
   if(a.canReturn){const r=el('button',a.returnLabel||'Continue','primary');r.onclick=()=>advance({id:'return'});area.append(r)}
-  if(a.rest){const b=el('button',a.rest.label,'secondary');b.onclick=()=>advance({id:'rest'});area.append(b)}
   const b=el('button','Main menu','secondary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}
  renderServices(area)}
 function renderServices(area){
  const t=game?.town;if(!t)return;
- if(t.shop||t.tavern||t.consumables?.length||t.allies?.length){const row=el('div',null,'town-actions');
- if(t.allies?.length){const b=el('button','Ask for help','secondary');b.onclick=()=>{const p=panel('Who will come with you?');for(const ally of t.allies){const c=el('button',ally.desc,'secondary');c.onclick=()=>{$('panel').close();advance({recruit:ally.id})};p.append(c)}};row.append(b)}
+ if(t.shop||t.heal||t.consumables?.length){const row=el('div',null,'town-actions');
  if(t.shop){const b=el('button','Village shop','secondary');b.onclick=openShop;row.append(b)}
- if(t.tavern){const b=el('button','Visit the tavern','secondary');b.onclick=()=>advance({tavern:true});row.append(b)}
+ if(t.heal){const b=el('button','Healing house · '+t.heal.price+' gold','secondary');b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
  for(const item of t.consumables||[]){const b=el('button','Use '+item.name+' · '+item.owned+' left','secondary');b.onclick=()=>advance({useItem:item.id});row.append(b)}
  area.append(row);}
 }
@@ -299,7 +288,7 @@ function openNarrator(){
       const version=previewGeneration;activeButton=listen;listen.textContent='Stop';status.textContent='Preparing '+item.name+'…';
       try{
         if(item.id==='browser'){
-          const sample='You step into the tavern, and the whole place smells of fresh bread. A man in the corner waves you over. Well, look who finally made it! Come on, I have something to show you.';
+          const sample='You step into the shop, and the whole place smells of fresh bread. A man in the corner waves you over. Well, look who finally made it! Come on, I have something to show you.';
           await new Promise((resolve,reject)=>{if(!('speechSynthesis'in window)){reject(Error('Device voice unavailable'));return}const u=new SpeechSynthesisUtterance(sample);u.lang='en-US';u.rate=.94;u.volume=Math.min(1,voiceVolume);u.onstart=()=>{if(version===previewGeneration)status.textContent='Playing '+item.name+'…'};u.onend=resolve;u.onerror=reject;previewStop=()=>{speechSynthesis.cancel();resolve()};speechSynthesis.speak(u)})
         }else{
           const url=await getAudio({},0,item.id,true);

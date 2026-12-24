@@ -1,0 +1,25 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin,turn,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
+process.env.DEEPINFRA_API_KEY='local-only-test';
+const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='quiet'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
+test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
+test('hundreds of heroes play thousands of turns, and every line is complete',()=>{
+ const ends={},per={},rolls=[];let r0=0;
+ for(let i=1;i<=400;i++){const w=pass(newWorld(i*13),i%900),cls=['Warrior','Mage','Rogue'][i%3];let r=begin({mode:'custom',className:cls,name:'Test'},w),s=r.state;const rand=n=>1+Math.floor(Math.random()*n);
+  for(let t=0;t<60;t++){
+   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=4);for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<85,p)}
+   assert(!/\b(dice|roll|DC|odds)\b/.test(JSON.stringify(sc.action.options||'')));sane(w);
+   const a=sc.action;let input;
+   if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}
+   else{assert(a.options.length>=1);let o=a.options.filter(x=>x.id!=="decline"||rand(15)===1);if(!o.length)o=a.options;input={id:o[rand(o.length)-1].id};const b=sc.town?.shop?.find(g=>g.stock&&g.price<=s.player.gold&&!(g.kind==='gear'&&g.owned));if(b&&rand(8)===1)input={shop:b.id}}
+   hour(w);r=turn(JSON.parse(JSON.stringify(s)),input,w,rand);s=r.state;}}
+ console.log('ends',ends,'\nwon',per,'\nrolls per win',(rolls.reduce((a,b)=>a+b,0)/rolls.length).toFixed(1));for(const id of Object.keys(QUESTS))assert(per[id]>0,id+' was never completed');
+});
+test('saves work, old characters move over, and a turn never happens twice',async()=>{
+ const rows={living:null,turns:new Map()};const query=async(q,a=[])=>{if(/^SELECT state/.test(q))return {rows:rows.living?[{...structuredClone(rows.living),now:new Date()}]:[]};if(/^INSERT INTO world.living/.test(q)){rows.living={state:JSON.parse(a[0]),skipped:a[1],epoch:new Date()};return {rows:[]}}if(/^UPDATE world.living/.test(q)){rows.living.state=JSON.parse(a[0]);rows.living.skipped=a[1];return {rows:[]}}if(/^SELECT scene/.test(q)){const s=rows.turns.get(a[0]+a[1]);return {rows:s?[{scene:JSON.parse(s)}]:[]}}if(/^INSERT INTO world.live_turns/.test(q)){rows.turns.set(a[0]+a[1],a[3])}return {rows:[]}};
+ const db={connect:async()=>({query,release(){}})};
+ const a=await playTurn({identity:{mode:'custom',name:'Ann'}},{db});assert(a.token);const id=a.action.options?.[0].id||'return';
+ const go=()=>playTurn({existing:open(a.token),token:a.token,input:{id}},{db});const x=await go(),y=await go();assert.deepEqual(x.narration,y.narration);assert.equal(x.token,y.token);
+ const before=(await readWorld(0,db)).state.tick;const after=(await readWorld(24,db)).state.tick;assert.equal(after,before+24);assert.equal((await readWorld(0,db)).state.tick,after);
+ const old=upgrade({kind:'living-preview',adventureId:'briarwatch-living',turn:9,history:[],identity:{name:'Bro',inventory:['Steel sword']},player:{hp:3,maxHp:14,gold:33,xp:120,level:2,skills:{might:3,wits:1,presence:2},equipment:['Steel sword','Forged armor'],consumables:{minor:2}}});assert.equal(old.player.gold,33);assert.equal(old.player.items.minor,2);assert.equal(old.player.gear.armor,true);const n=turn(old,{id:'b'},pass(newWorld(5),50));assert(n.scene.narration.length);
+});

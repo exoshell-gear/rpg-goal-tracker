@@ -1,0 +1,31 @@
+// The one shared world, kept in Postgres. It catches up with real time whenever anyone looks at it.
+import {createHash,randomUUID} from 'node:crypto';
+import {newWorld,pass,HOUR_MS,VERSION} from './sim.js';
+import {begin,turn,sealed} from './play.js';
+let pool;
+async function database(){if(!process.env.WORLD_DATABASE_URL)throw Error('The world is not connected.');if(!pool){const {default:pg}=await import('pg');pool=new pg.Pool({connectionString:process.env.WORLD_DATABASE_URL,max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:5000});}return pool;}
+// Runs one piece of work on the world while nobody else can touch it.
+async function withWorld(db,work){
+ const c=await (db||await database()).connect();
+ try{
+  await c.query('BEGIN');
+  let row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];
+  if(!row){const w=pass(newWorld(),42);await c.query("INSERT INTO world.living(id,state,skipped) VALUES('briarwatch',$1,$2) ON CONFLICT DO NOTHING",[JSON.stringify(w),w.tick]);row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];}
+  const w=row.state,real=Math.floor((new Date(row.now)-new Date(row.epoch))/HOUR_MS),due=real+row.skipped;if(w.tick<due)pass(w,due-w.tick);
+  const out=await work(c,w,{nextAt:new Date(new Date(row.epoch).getTime()+(real+1)*HOUR_MS).toISOString(),serverTime:new Date(row.now).toISOString()});
+  // Anything that made time pass faster than real time is remembered as skipped hours.
+  await c.query("UPDATE world.living SET state=$1,skipped=$2,updated_at=clock_timestamp() WHERE id='briarwatch'",[JSON.stringify(w),w.tick-real]);
+  await c.query('COMMIT');return out;
+ }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}
+}
+export const readWorld=(hours=0,db)=>withWorld(db,async(c,w,clock)=>{if(hours)pass(w,hours);return {...clock,version:VERSION,state:w};});
+export function playTurn({existing,token,input={},identity},{db,random}={}){
+ const id=existing?.liveId||(existing?createHash('sha256').update(token).digest('hex'):randomUUID()),number=existing?.turn??0;
+ return withWorld(db,async(c,w)=>{
+  // Pressing twice, or a lost connection, can never roll twice.
+  const old=(await c.query('SELECT scene FROM world.live_turns WHERE session_id=$1 AND turn=$2',[id,number])).rows[0]?.scene;if(old)return old;
+  const r=existing?turn(existing,input,w,random):begin(identity,w);r.state.liveId=id;const scene=sealed(r);
+  await c.query('INSERT INTO world.live_turns(session_id,turn,transition,scene) VALUES($1,$2,$3,$4) ON CONFLICT(session_id,turn) DO UPDATE SET scene=excluded.scene',[id,number,'{}',JSON.stringify(scene)]);
+  return scene;
+ });
+}
