@@ -67,3 +67,9 @@ test('roll input cannot override server random and stale world changes never gra
  const failed=adaptiveTransition(r.state,{roll:20},snap(),()=>1);assert.equal(failed.context.lastRoll.roll,1);assert.equal(failed.context.lastRoll.success,false);
  const stale=adaptiveTransition(r.state,{auto:true},snap({...base,forestMonsters:0}),max);assert.equal(stale.state.quest.status,'resolved');assert.equal(stale.state.player.gold,0);
 });
+
+test('upgrade retains prior objectives for diversity and excludes the offered legacy quest',async()=>{
+ const {upgradeAdaptive}=await import('../lib/adaptive-dm.js');
+ const s=await hero();s.engineVersion=3;s.quest={title:'Collect a scale',status:'active',conditions:[{field:'wizardReagents',op:'gte',value:2}],history:[]};s.player.gold=19;
+ const r=upgradeAdaptive(s,snap(),max);assert.equal(r.state.player.gold,19);assert.equal(r.state.engineVersion,4);assert(r.state.recentQuests.at(-1).goalIds.includes('dragon-scale'));assert(!opportunities(r.state).some(o=>o.id==='dragon-scale'));
+});
