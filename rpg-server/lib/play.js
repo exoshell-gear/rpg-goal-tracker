@@ -9,7 +9,7 @@ import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
 import {pages} from './pages.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B37',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B38',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));

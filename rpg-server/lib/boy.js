@@ -19,7 +19,7 @@ const found=(w,s,c)=>vary(c,'f'+c.type,{
  shaft:['The wolf is lying next to a hole in the ground and will not move. From deep down, a small voice says, “I am fine! I think I am fine.”','In the middle of a field, the wolf is digging, and it has been digging for hours. Under it there is an old mine shaft, and the boy is at the bottom.'],
  elves:['You find him in the grass with three high elves. They are looking at clouds. “They said that I could stay for five minutes,” he says. “How long was that?”','You find the boy and the wolf with a few high elves. The boy is wearing a crown of flowers and laughing at a joke that they told him yesterday.'],
  scared:['He is sitting under the old bridge with his arms around the wolf. Next to him is the old man’s best hammer, in two pieces. “I cannot go home,” he says.','You find them in an empty barn. He is hiding something behind his back. It is the old blacksmith’s favorite hammer, and it is broken.'],
- helping:['He is kneeling next to an old man with a broken leg. “I could not leave him here,” the boy says. The wolf is lying next to the man to keep him warm.','The boy has made a tent out of his jacket. Under it is a traveler who cannot walk, and the wolf is watching the road. “We are waiting for somebody bigger,” he says.']
+ helping:['He is kneeling next to an old man with a broken leg. “I could not leave him here,” the boy says. The wolf is lying next to the man to keep him warm.','The boy has made a tent out of his jacket. Under it is an old man with a broken leg, and the wolf is watching the road. “We are waiting for somebody bigger,” he says.']
 }[c.type]);
 const late=(w,c,t)=>{pass(w,1);c.dark=true;return t;};
 const search=[
