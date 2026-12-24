@@ -4,7 +4,7 @@ import {LIVING_ID,livingTransition,livingScene} from '../lib/living.js';
 import {acceptedOrigin,cors,rate,tokenKey,open,seal,MODEL} from '../lib/engine.js';
 export default async function handler(req,res){
   cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:false,adventures:[LIVING_ID]});
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),model:MODEL,fastTurns:false,build:"B12",adventures:[LIVING_ID]});
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The AI narrator is not configured yet.'});
   
   let streaming=false;
@@ -19,6 +19,7 @@ export default async function handler(req,res){
       // Live is the normal game. A server-only test flag can isolate fresh sessions.
       if(existing?.live||process.env.RPG_TEST_MODE!=='true'){
         streaming=b.stream===true;
+        if(b.input?.roll!==undefined||b.input?.damageRoll!==undefined)throw Error("Dice are rolled by the game.");
         const args={existing,token:b.token,input:b.input||{},identity:b.character,replaceToken:b.replaceToken};
         if(streaming){
           res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();

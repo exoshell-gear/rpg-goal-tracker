@@ -52,6 +52,16 @@ export function worldObjects(input){
  for(const p of PEOPLE)if(p.id==='wizard'?num(w,'mage')>0:p.id==='guards'?num(w,'warriors')>0:true)put({...p});
  return o;
 }
+// Plain-language objectives derived from the world object, never from an AI title.
+export function goalBrief(g){
+ const names={travelers:'Rescue the missing travelers',apprentice:'Rescue Torren’s apprentice',couriers:'Rescue the missing couriers',rift:'Seal the rift at Ashen Hollow','road-surface':'Protect the crew until the East Road is repaired',defenses:'Protect the builders while they reinforce the barricades',tribute:'Get the food convoy safely to the dragon','dragon-hunger':'Feed the hungry dragon','dragon-trust':'Earn the dragon’s trust','dragon-scale':'Obtain a shed scale with the dragon’s permission and deliver it to Auren'};
+ if(names[g.id])return names[g.id];
+ if(g.kind==='hostile')return 'Drive the '+g.name.toLowerCase()+' out of the area';
+ if(g.kind==='occupation')return 'Restore safe access to '+g.at;
+ if(g.kind==='resource')return 'Secure and deliver '+g.name.toLowerCase()+' to Briarwatch';
+ return g.name;
+}
+export function questObjectives(s){return (s.quest?.goals||[]).map(g=>({label:goalBrief(g),done:goalMet(s.world,g)}));}
 export function readAmount(w,o){if(o.local&&o.field==='goblinFighters')return geography(w).map.units.filter(x=>x.at===o.at&&x.faction==='goblin fighters').reduce((n,x)=>n+x.count,0);return w[o.field];}
 export function goalMet(w,g){const v=readAmount(w,g);return g.goal.op==='eq'?v===g.goal.value:g.goal.op==='lte'?Number(v||0)<=g.goal.value:Number(v||0)>=g.goal.value;}
 export const goalsMet=(w,q)=>!!q?.goals?.length&&q.goals.every(g=>goalMet(w,g));
