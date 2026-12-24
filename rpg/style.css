@@ -14,14 +14,16 @@
 /* Gameplay status stays compact and never covers the dice. */
 .game-head{margin-bottom:16px}.story-text{font-size:clamp(24px,3.8vw,36px);line-height:1.48}.story-area{min-height:0}.actions{margin-top:22px}
 .music-control{position:static;width:max-content;max-width:100%;margin:0 0 20px auto;box-shadow:none;backdrop-filter:none}.game{padding-bottom:45px}.game .music-control{gap:8px}
-.turn-feedback{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 20px}.feedback-tag{font-size:13px;font-weight:650;padding:7px 9px;background:#223124;border:1px solid #405344;border-radius:6px;color:var(--gold)}.feedback-tag.positive{color:#92ebad}.feedback-tag.negative,.roll-risk{color:#f1aaaa}.health.critical{color:#ff7777}.roll-target{font-size:17px;font-weight:750;color:var(--green);margin:8px 0 4px}.roll-risk{font-size:13px;margin:0 0 8px}.inn-action{width:100%}
+.feedback-tag{font-size:13px;font-weight:650;padding:7px 9px;background:#223124;border:1px solid #405344;border-radius:6px;color:var(--gold)}.feedback-tag.positive{color:#92ebad}.feedback-tag.negative,.roll-risk{color:#f1aaaa}.health.critical{color:#ff7777}.roll-target{font-size:17px;font-weight:750;color:var(--green);margin:8px 0 4px}.roll-risk{font-size:13px;margin:0 0 8px}.inn-action{width:100%}
 @media(max-width:600px){.game-head{margin-bottom:12px}.story-text{font-size:25px}.story-text p{margin-bottom:14px}.game{padding-bottom:40px}.music-control{margin:0 0 14px auto}.actions{margin-top:18px}}
 
 .choice-label{display:flex;flex-direction:column;gap:4px;text-align:left}.choice-detail{display:block;font-size:.78em;line-height:1.35;font-weight:400;opacity:.82}
 
 .town-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.town-actions button{flex:1;font-size:14px}.shop-item{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}.shop-item small{display:block;color:var(--muted);margin-top:4px}.shop-item button{flex:none;padding:10px 14px}
 
-.turn-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#142219;color:var(--gold);font-size:14px}
-.turn-feedback.success{border-color:#3a7150;color:#bbf8ca}.turn-feedback.failure{border-color:#735050;color:#ffc0c0}.turn-feedback small{font-size:13px;color:inherit}
-.manual-dice{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;align-items:end}.manual-dice label{margin:0}.manual-dice input{margin-top:6px}.manual-dice button{grid-column:1/-1}
+
+
+
 @media(max-width:420px){.top{flex-wrap:wrap;align-items:center;gap:8px}.top-actions{flex:1 1 100%;max-width:none;flex-wrap:nowrap;justify-content:space-between}.top-actions button{white-space:nowrap;padding:7px 6px}.top-actions button:last-child{margin-left:auto}}
+
+.quest-goals{font-size:15px;line-height:1.45;color:var(--text);margin-top:7px}.quest-goals .goal-done{color:var(--muted);text-decoration:line-through}.top-actions{flex-wrap:nowrap;align-items:center}.top-actions #settingsBtn{font-size:20px;line-height:1;flex-shrink:0}.game-head>div:first-child{min-width:0}@media(max-width:480px){.top{flex-direction:column;align-items:stretch;gap:8px}.top .brand{align-self:center}.top-actions{justify-content:center}.game-head{align-items:flex-start}.quest-goals{font-size:14px}.top-actions button{white-space:nowrap}}

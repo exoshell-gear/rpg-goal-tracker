@@ -99,8 +99,7 @@ test('adaptive transactions generate new plans and commit recruits and dice idem
  const db=fakeDb(),opts={db,adaptive:true,render:(s,c)=>adaptiveScene(s,c,undefined,provider),random:s=>s};
  let a=await liveTurn({identity:{mode:'custom',className:'Warrior'}},undefined,opts);assert.equal(a.engineVersion,4);assert.equal(db.world.gold,80);
  let b=await liveTurn({existing:open(a.token),token:a.token,input:{id:'a'}},undefined,opts);assert.equal(open(b.token).contact,'guards');
- let c=await liveTurn({existing:open(b.token),token:b.token,input:{id:'a'}},undefined,opts);assert.equal(c.action.type,'roll');
- const args={existing:open(c.token),token:c.token,input:{auto:true}};
- let d=await liveTurn(args,undefined,opts);assert.deepEqual(d.character.companions,['Village guards']);assert.equal(db.world.expeditionParties[open(d.token).liveId].guards,2);
+ const args={existing:open(b.token),token:b.token,input:{id:'a'}};
+ let d=await liveTurn(args,undefined,opts);assert.equal(d.action.type,'choice');assert.equal(d.lastRoll,undefined);assert.deepEqual(d.character.companions,['Village guards']);assert.equal(db.world.expeditionParties[open(d.token).liveId].guards,2);
  assert.deepEqual(await liveTurn(args,undefined,opts),d);
 });

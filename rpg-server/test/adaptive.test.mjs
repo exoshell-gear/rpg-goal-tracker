@@ -21,8 +21,8 @@ test('AI-authored plan compiles arbitrary choices from typed verbs, no predefine
  const r=adaptiveTransition(state,{id:'b'},snap());assert.equal(r.state.contact,'guards');assert.equal(r.state.location,'village');
  const offer=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('recruit','guards','Split reward',{term:'share'}),proposal('travel','woods','Go alone')],['The guards look ready for a fight. “We can go if you share the reward.”']));
  assert.equal(offer.action.options[0].label,'Offer the guards a share of the reward');
- const a=adaptiveTransition(open(offer.token),{id:'a'},snap());assert.equal(a.state.pending.type,'roll');assert.equal(a.state.player.party?.length||0,0);
- const roll=adaptiveTransition(a.state,{auto:true},snap(),max);assert.equal(roll.state.player.party[0].id,'guards');assert.equal(roll.state.rewardShare,2);assert.equal(roll.state.world.expeditionParties.test.guards,2);
+ const a=adaptiveTransition(open(offer.token),{id:'a'},snap());assert.equal(a.context.lastRoll!==null,true);
+ const roll=adaptiveTransition(open(offer.token),{id:'a'},snap(),max);assert.equal(roll.state.player.party[0].id,'guards');assert.equal(roll.state.rewardShare,2);assert.equal(roll.state.world.expeditionParties.test.guards,2);
 });
 test('declining immediately requests a different real problem, even without advancing time',async()=>{
  const s=await hero(),offer=await adaptiveScene(s,{event:'arrival'},undefined,planner(['monsters'],[proposal('travel','woods','Go'),proposal('talk','wizard','Talk')]));
@@ -61,12 +61,12 @@ test('model failure does not create a scripted substitute assignment',async()=>{
  const s=await hero(),scene=await adaptiveScene(s,{event:'arrival'},undefined,async()=>'{invalid');
  assert.equal(scene.narrationSource,'rules');assert.equal(open(scene.token).quest,null);assert.equal(open(scene.token).pending.type,'retry');
 });
-test('physical dice are honored and stale world changes never grant an unearned reward',async()=>{
+test('server rolls resolve once and stale world changes never grant an unearned reward',async()=>{
  const s=await hero();q(s,['monsters']);s.location='woods';s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','monsters','Fight',{method:'force'})}]};
- let r=adaptiveTransition(s,{id:'a'},snap());assert.equal(r.state.pending.type,'roll');
- assert.throws(()=>adaptiveTransition(r.state,{roll:21,damageRoll:1},snap(),max),/D20/);
- const failed=adaptiveTransition(r.state,{roll:1,damageRoll:1},snap(),max);assert.equal(failed.context.lastRoll.roll,1);assert.equal(failed.context.lastRoll.success,false);
- const stale=adaptiveTransition(r.state,{auto:true},snap({...base,forestMonsters:0}),max);assert.equal(stale.state.quest.status,'resolved');assert.equal(stale.state.player.gold,0);
+ s.pending.contract=2;
+ assert.throws(()=>adaptiveTransition(s,{id:'a',roll:20,damageRoll:10},snap(),max),/rolled by the game/);
+ const failed=adaptiveTransition(s,{id:'a'},snap(),()=>1);assert.equal(failed.context.lastRoll.roll,1);assert.equal(failed.context.lastRoll.success,false);
+ const stale=adaptiveTransition(s,{id:'a'},snap({...base,forestMonsters:0}),max);assert.equal(stale.state.quest.status,'resolved');assert.equal(stale.state.player.gold,0);
 });
 
 test('upgrade retains prior objectives for diversity and excludes the offered legacy quest',async()=>{
@@ -100,9 +100,7 @@ test('regression: witch and wizard conversation loop cannot remove the route to 
  r=adaptiveTransition(open(scene.token),{id:departure.id},snap());
  assert.equal(r.state.location,'rift');
  scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('act','rift','Study the runes',{method:'study'})],['You find the unstable runes.']));
- r=adaptiveTransition(open(scene.token),{id:'a'},snap());
- assert.equal(r.state.pending.type,'roll');
- r=adaptiveTransition(r.state,{auto:true},snap(),max);
+ r=adaptiveTransition(open(scene.token),{id:'a'},snap(),max);
  assert.equal(r.state.quest.status,'completed');assert.equal(r.state.world.riftPressure,0);
 });
 
@@ -115,19 +113,15 @@ test('an accepted assignment remains playable if every narrator request fails',a
  assert.equal(open(scene.token).quest.status,'active');
 });
 
-test('physical dice publish the exact locked check, actual impact and level-up rewards',async()=>{
+test('server-generated checks are private and the ending narrates actual rewards',async()=>{
  const s=await hero();q(s,['monsters']);s.location='woods';s.world=geography({...s.world,forestMonsters:1});s.player.xp=90;
- s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','monsters','Ambush the monster',{method:'ambush'})}]};
- let r=adaptiveTransition(s,{id:'a'},snap(s.world));
- const pending=await adaptiveScene(r.state,r.context,undefined,planner([],[],['You wait for the monster to pass the tree.']));
- assert.equal(pending.action.target,r.state.pending.check.target);assert.equal(pending.action.skill,'wits');assert.equal(pending.action.damageDie,10);
- const state=open(pending.token);
- assert.throws(()=>adaptiveTransition(state,{roll:20,damageRoll:11},snap(s.world),max),/combat die/);
- r=adaptiveTransition(state,{roll:20,damageRoll:6},snap(s.world),()=>1);
- assert.equal(r.context.lastRoll.roll,20);assert.equal(r.context.lastRoll.damage.roll,6);assert.equal(r.context.lastRoll.target,pending.action.target);
+ s.pending={type:'choice',contract:2,options:[{id:'a',proposal:proposal('act','monsters','Ambush the monster',{method:'ambush'})}]};
+ const r=adaptiveTransition(s,{id:'a'},snap(s.world),sides=>sides===20?20:6);
+ assert.equal(r.context.lastRoll.roll,20);assert.equal(r.context.lastRoll.damage.roll,6);
  const ending=await adaptiveScene(r.state,r.context,undefined,planner([],[],['The monster falls, and the woods are safe.']));
- assert.equal(ending.lastRoll.success,true);assert.equal(ending.lastRoll.damage.roll,6);assert.equal(ending.lastRoll.target,pending.action.target);
- assert.equal(ending.playerChanges.goldEarned,8);assert.equal(ending.playerChanges.xpEarned,60);assert.equal(ending.playerChanges.levelsGained,1);
+ assert.equal(ending.lastRoll,undefined);assert.equal(ending.playerChanges,undefined);assert.equal(ending.action.type,'end');
+ assert.match(ending.narration.join(' '),/8 gold.*60 experience.*level 2/i);
+ assert.equal(ending.character.level,2);
 });
 
 test('Auren still talks on provider failure and previous local contacts remain available',async()=>{
@@ -144,9 +138,7 @@ test('production Leth situation offers already available mushrooms and completes
  const s=await hero();q(s,['monsters']);s.world=geography({...s.world,elfMushrooms:6,mooncaps:9,forestMonsters:2,mana:0});s.contact='elves';
  const scene=await adaptiveScene(s,{event:'result',attempt:{verb:'talk',target:'elves'}},undefined,planner([], [proposal('talk','witch','Speak with witch')],['Leth says, “Those glowing mushrooms are the way to my heart.”']));
  const offer=scene.action.options.find(o=>o.label.includes('Offer the available glowing mushrooms'));assert(offer);
- let r=adaptiveTransition(open(scene.token),{id:offer.id},snap(s.world));
- assert.equal(r.state.pending.type,'roll');
- r=adaptiveTransition(r.state,{roll:20},snap(s.world),()=>1);
+ let r=adaptiveTransition(open(scene.token),{id:offer.id},snap(s.world),max);
  assert.equal(r.state.player.party[0].id,'elves');assert.equal(r.state.world.elfMushrooms,4);
 });
 
@@ -188,4 +180,67 @@ test('narrator does not recite hypothetical options that did not survive compila
  ],['The claw marks lead toward a hollow. You can hear a growl.','You could sneak into the den, wedge your lantern, or charge in.']));
  assert.deepEqual(scene.narration,['The claw marks lead toward a hollow. You can hear a growl.']);
  assert(scene.action.options.some(x=>x.label==='Travel to Briarwatch'));
+});
+
+test('playtest regression: a scout gathers intel; a covert rescue is explicitly a rescue and concludes its primary goal',async()=>{
+ const s=await hero();q(s,['travelers']);s.location='road';
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],[
+  proposal('investigate','travelers','Scout the raider camp'),
+  proposal('act','travelers','Scout the raider camp quietly',{method:'stealth'}),
+  proposal('act','travelers','Duplicate stealth choice',{method:'stealth',term:'free',capability:'hunt'}),
+  proposal('talk','wizard','Ask for help')
+ ],['The travelers are being held on the East Road.']));
+ assert.deepEqual(scene.objectives,[{label:'Rescue the missing travelers',done:false}]);
+ const scout=scene.action.options.find(x=>x.label.startsWith('Scout'));
+ const rescue=scene.action.options.filter(x=>x.label.startsWith('Sneak in and free'));
+ assert.equal(rescue.length,1);
+ const researched=adaptiveTransition(open(scene.token),{id:scout.id},snap(),max);
+ assert.equal(researched.state.world.missingTravelers,2);assert.equal(researched.state.quest.status,'active');assert(researched.state.intel.includes('travelers'));
+ const r=adaptiveTransition(open(scene.token),{id:rescue[0].id},snap(),max);
+ assert.equal(r.state.world.missingTravelers,0);assert.equal(r.state.world.roadRaiders,5);assert.equal(r.state.quest.status,'completed');
+ assert.match(r.context.outcome.message,/slip past the captors and free/);
+});
+
+test('new quests reject unrelated mandatory goals, saved multi-goal adventures disclose every objective',async()=>{
+ const s=await hero();let calls=0;
+ const scene=await adaptiveScene(s,{event:'arrival'},undefined,async()=>{
+  calls++;return JSON.stringify({quest:{title:'Rescue',premise:'Mara needs the travelers back',goals:calls===1?['travelers','bandits']:['travelers']},choices:[proposal('travel','road','Go')],narration:['Mara tells you the travelers are still missing.']});
+ });
+ assert.equal(calls,2);assert.deepEqual(scene.objectives,[{label:'Rescue the missing travelers',done:false}]);
+ q(s,['travelers','bandits']);s.world=geography({...s.world,missingTravelers:0});s.location='road';
+ const old=await adaptiveScene(s,{event:'result'},undefined,planner([], [proposal('act','bandits','Attack',{method:'force'})],['The raiders remain on the road.']));
+ assert.equal(old.objectives.length,2);assert(old.objectives.some(x=>x.label.includes('travelers')&&x.done));assert(old.objectives.some(x=>x.label.includes('raiders')&&!x.done));
+});
+
+test('a rope trap and mercy have actual distinct consequences; fake force label is corrected',async()=>{
+ const s=await hero();q(s,['bandits']);s.location='road';
+ const force=compileAction(s,proposal('act','bandits','Use planks as a trap',{method:'force'}));
+ const trap=compileAction(s,proposal('act','bandits','Snare',{method:'trap'}));
+ assert.match(force.label,/Attack/);assert.match(trap.label,/rope/);assert.notEqual(force.skill,trap.skill);assert(trap.risk<force.risk);
+ const trapped=structuredClone(s);const tr=executeAdaptive(trapped,trap,max);
+ assert.equal(trapped.world.roadRaiders,3);assert.match(tr.context.outcome.message,/rope snare/);
+ const spared=executeAdaptive(s,proposal('act','bandits','Ask them to withdraw',{method:'intimidate'}),max);
+ assert.equal(s.world.roadRaiders,3);assert.match(spared.context.outcome.message,/leave alive/);
+});
+
+test('failed recruitment is not narrated as a successful deal even with contradictory AI output',async()=>{
+ const s=await hero();q(s,['travelers']);s.contact='guards';
+ s.pending={type:'choice',contract:2,options:[{id:'a',proposal:proposal('recruit','guards','Share',{term:'share'})}]};
+ const r=adaptiveTransition(s,{id:'a'},snap(),()=>1);
+ assert.equal(r.state.player.party?.length||0,0);assert.equal(r.context.lastRoll.success,false);
+ const scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('travel','road','Go')],['The guards fall in beside you. You have backup now.']));
+ assert.match(scene.narration.join(' '),/refuses these terms/);assert.doesNotMatch(scene.narration.join(' '),/fall in|backup/);
+ assert.equal(scene.action.type,'choice');assert.equal(scene.lastRoll,undefined);
+});
+
+test('menus stay bounded and obsolete saved misleading choices are refreshed without executing',async()=>{
+ const s=await hero();q(s,['travelers']);s.location='road';
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],[
+  ...['stealth','distract','force','ransom'].map(method=>proposal('act','travelers','Try something',{method})),
+  proposal('investigate','travelers','Scout'),proposal('act','bandits','Fight',{method:'force'})
+ ],['The road is quiet for a moment.']));
+ assert(scene.action.options.length<=6);
+ s.pending={type:'choice',options:[{id:'a',proposal:proposal('act','travelers','Scout the camp',{method:'stealth'})}]};
+ const refresh=adaptiveTransition(s,{id:'a'},snap(),max);
+ assert.equal(refresh.state.world.missingTravelers,2);assert.equal(refresh.context.event,'result');assert.equal(refresh.context.lastRoll,undefined);
 });
