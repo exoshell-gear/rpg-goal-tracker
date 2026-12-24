@@ -10,10 +10,11 @@ export function playerLabel(label){return typeof label==='string'?label.replace(
 export function playerScene(scene){
  const {worldFeedback,...view}=scene;const a=view.action;
  if(a?.type==='choice')view.action={type:'choice',options:(a.options||[]).map(({id,label})=>({id,label:playerLabel(label)}))};
- if(a?.type==='roll')view.action={type:'roll',die:a.die,...(a.damageDie?{damageDie:a.damageDie}:{}),reason:playerLabel(a.reason)};
+ if(a?.type==='roll')view.action={type:'roll',die:a.die,...(a.damageDie?{damageDie:a.damageDie}:{}),reason:playerLabel(a.reason),...Object.fromEntries(['target','modifier','dc','skill','risk'].filter(k=>typeof a[k]==='number'||k==='skill'&&typeof a[k]==='string').map(k=>[k,a[k]]))};
  const result=view;
  if(result.questReward)result.questReward={...result.questReward,gold:8};
- if(result.lastRoll){const {die,roll,target,success}=result.lastRoll;result.lastRoll={die,roll,success};}
+ if(result.lastRoll){const {die,roll,target,modifier,dc,skill,success,injury,damage}=result.lastRoll;
+  result.lastRoll={die,roll,success,...Object.fromEntries(Object.entries({target,modifier,dc,skill,injury}).filter(([,v])=>v!==undefined)),...(damage?{damage:{die:damage.die,roll:damage.roll}}:{})};}
  if(result.town?.shop)result.town={...result.town,shop:result.town.shop.map(g=>({...g,stock:g.stock?1:0}))};
  return {...result,objective:playerLabel(result.objective),narration:(scene.narration||[]).map(playerText)};
 }
