@@ -57,6 +57,7 @@ function phaseLabel(s,o,method){
  if(o.kind==='work'&&stage==='secure')return method==='scout'?'Scout the repair site for danger':'Secure the repair site for the builders';
  if(o.kind==='work'&&stage==='protect')return method==='scout'?'Watch the approaches while the builders work':'Guard the builders while they finish the repairs';
  if(o.kind==='resource'&&stage==='secure'&&method!=='stealth')return method==='scout'?'Scout a safe route to '+resourceName(o):'Secure a path for the gathering party';
+ if(o.kind==='resource'&&stage==='protect'&&method==='scout'&&encounterState(s,o).secured)return 'Guide the gathering party back with '+resourceName(o);
  if(o.kind==='convoy'&&stage==='secure')return method==='scout'?'Scout the convoy route through the woods':'Secure the convoy’s route through the woods';
  return actionLabel(o,method);
 }
@@ -180,7 +181,8 @@ export function compileAction(s,raw){
  if(obj.kind==='resource'&&['guard','scout'].includes(method)&&['witch','wizard'].includes(obj.worker)&&Object.entries(w.expeditionParties||{}).some(([id,l])=>id!==s.liveId&&l.expires>(s.snapshotTick||0)&&l.members?.includes(obj.worker)))fail('The gatherer is away with another expedition');
  if(obj.kind==='resource'&&obj.source&&count(w,obj.source)<1)fail('No materials available');
  const m=methods[method],danger=worldObjects(w).filter(x=>x.at===s.location&&x.kind==='hostile').reduce((n,x)=>n+x.amount,0);
- const scouting=s.intel?.includes(target)?2:0;
+ // Reconnaissance of the captors also helps a rescue, escort or local protection.
+ const scouting=s.intel?.includes(target)||localThreats(s,obj).some(t=>s.intel?.includes(t.id))?2:0;
  let dc=8+Math.ceil(danger/3)+(method==='force'?3:method==='ambush'?-1:method==='intimidate'?2:0)+(obj.kind==='magic'?Math.ceil(obj.amount/4):0)-scouting;
  if(w.weather==='storm')dc++;
  if(s.failed?.target===target&&s.failed?.method===method)dc+=2;
@@ -241,7 +243,7 @@ function successful(s,a,random){
   const k=Math.min(o.amount,method==='force'?2:3);add(w,o.field,-k);
   if(o.id==='couriers'&&count(w,o.field)===0)clearCourier(w);
   const rescue=method==='stealth'?'You slip past the captors and free ':method==='distract'?'While the captors are distracted, you free ':method==='ransom'?'The captors accept your ransom and release ':'You fight through and free ';
-  return {message:rescue+(o.id==='apprentice'?'the missing apprentice':k+' '+(o.id==='couriers'?'couriers':k===1?'traveler':'travelers'))+' and get them away from danger.'};
+  return {message:rescue+(o.id==='apprentice'?'the missing apprentice':(k===1?'one ':k+' ')+(o.id==='couriers'?(k===1?'courier':'couriers'):k===1?'traveler':'travelers'))+' and get them away from danger.'};
  }
  if(o.kind==='magic'){add(w,o.field,-(method==='magic'?8:6));if(!count(w,o.field))w.riftQuietUntil=(s.snapshotTick||0)+3;return {message:({study:'You find a weakness in the pulsing runes. ',magic:'Your spell counters the unstable magic. ',force:'You force the unstable runes out of alignment. '})[method]+(count(w,o.field)?'The rift shrinks, but the magic still holds.':'The tear closes and the rune stones go dark.')};}
  if(o.kind==='occupation'){
@@ -269,7 +271,7 @@ function successful(s,a,random){
   if(['guard','scout'].includes(method)){
    add(w,o.field,k);
    const worker=o.worker==='witch'?'The witch':o.worker==='wizard'?'Auren':'The workers';
-   return {message:(method==='guard'?'You keep watch and hold the danger at bay. ':'You find a safe route and guide the gathering party through. ')+worker+(worker==='The workers'?' gather ':' gathers ')+material+' and sends the supplies safely back to Briarwatch.'.replace('sends',worker==='The workers'?'send':'sends')};
+   return {message:(method==='guard'?'You keep watch and hold the danger at bay. ':encounterState(s,o).secured?'You guide the gathering party away from danger with their supplies. ':'You find a safe route and guide the gathering party through. ')+worker+(worker==='The workers'?' gather ':' gathers ')+material+' and sends the supplies safely back to Briarwatch.'.replace('sends',worker==='The workers'?'send':'sends')};
   }
   s.cargo??=[];s.cargo.push({id:o.id,name:material,field:o.field,amount:k});
   return {message:'You slip past the danger and secure '+material+'. You still need to bring it back to Briarwatch.'};

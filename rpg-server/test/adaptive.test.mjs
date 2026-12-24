@@ -327,3 +327,34 @@ test('failing an encounter at critical health cannot pay a completion reward',as
  const r=executeAdaptive(s,proposal('act','road-surface','Secure',{method:'guard'}),()=>1);
  assert.equal(s.quest.status,'failed');assert.equal(s.world.roadDamage,4);assert.equal(s.player.gold,0);assert.equal(s.player.xp,0);assert.match(r.context.outcome.message,/collapse/);
 });
+
+test('scouting the captors gives useful intel to the rescue itself',async()=>{
+ const s=await hero();q(s,['travelers']);s.location='road';
+ const rescue=proposal('act','travelers','Rescue',{method:'stealth'}),before=compileAction(s,rescue).dc;
+ executeAdaptive(s,proposal('investigate','bandits','Scout'),max);
+ assert.equal(compileAction(s,rescue).dc,before-2);
+});
+test('a rope trap cannot replace the available heroic gathering continuation with a solo collection shortcut',async()=>{
+ const s=await hero();q(s,['mushrooms']);s.location='woods';
+ executeAdaptive(s,proposal('act','mushrooms','Scout',{method:'scout'}),max);
+ executeAdaptive(s,proposal('act','monsters','Trap',{method:'trap'}),()=>1);
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],[
+  proposal('act','monsters','Attack',{method:'force'}),proposal('act','mushrooms','Gather',{method:'stealth'})
+ ],['The witch waits beside the mushrooms.']));
+ assert(scene.action.options.some(o=>/Protect the witch|Guide the gathering party back/.test(o.label)));
+});
+test('complete dialogue is preserved as a whole even when it contains a suggested approach',async()=>{
+ const s=await hero();q(s,['rift']);s.contact='wizard';
+ const line="Auren says, 'I have studied the runes. You could watch their rhythm. The tear opens in pulses.'";
+ const scene=await adaptiveScene(s,{event:'result',attempt:{verb:'talk',target:'wizard'}},undefined,planner([], [proposal('travel','rift','Travel')],[line]));
+ assert.equal(scene.narrationSource,'ai');assert.deepEqual(scene.narration,[line]);
+});
+test('rolled narrative cannot publish a fragment of a multi-sentence quote; a grounded ending can contain gratitude',async()=>{
+ const s=await hero();q(s,['travelers']);s.location='road';
+ const failure=executeAdaptive(s,proposal('act','travelers','Rescue',{method:'stealth'}),()=>1);
+ const scene=await adaptiveScene(s,failure.context,undefined,planner([], [proposal('act','travelers','Rescue',{method:'stealth'})],["The traveler whispers, 'I can see you. Don't leave me here.'"]));
+ assert.doesNotMatch(scene.narration.join(' '),/Don't leave me here/);
+ const r=executeAdaptive(s,proposal('act','travelers','Rescue',{method:'stealth'}),max);
+ const end=await adaptiveScene(s,r.context,undefined,planner([],[],["The traveler smiles through tears. 'Thank you.'"]));
+ assert.match(end.narration.join(' '),/Thank you/);assert.match(end.narration.join(' '),/experience/);
+});
