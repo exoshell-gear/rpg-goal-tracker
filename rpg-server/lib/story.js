@@ -9,7 +9,7 @@ import {newHero} from './player.js';
 import {playerScene,playerText,privateMoney} from './player-view.js';
 import {townServices,townAction} from './town.js';
 import {canonFor} from './canon.js';
-export const BUILD='B21',VERSION=5;
+export const BUILD='B22',VERSION=5;
 const copy=structuredClone;
 function sync(s,snap){s.live=true;s.world=geography(snap.state);s.snapshotTick=snap.tick;s.worldDay=snap.worldDay;s.worldHour=snap.worldHour;s.nextWorldAt=snap.nextAt;s.worldEvents=(snap.events||[]).slice(0,10).map(e=>e.summary);return s;}
 export function begin(input,snap){const h=newHero(input);return arrive(sync({kind:'living-preview',adventureId:'briarwatch-living',engineVersion:VERSION,turn:0,history:[],location:'village',deeds:[],bonds:{},passed:[],...h},snap));}
@@ -90,13 +90,15 @@ function brief(s,ctx){
 }
 const FIRST=` This is the very first moment of the whole game and the player knows nothing. Within the scene, make it natural that this is ${NAMES.village}, a small village at the edge of the wild, at war with goblins and forced to feed a dragon on the mountain, and that the hero has just arrived looking for adventure. Up to 75 words.`;
 // The few mistakes a storyteller makes that would break the world for the player.
-function truthful(s,ctx,text){const q=s.quest,w=s.world,t=text.join(' ');
+function truthful(s,ctx,text){const q=s.quest,w=s.world,t=text.join(' ');counted(s,t,ctx.outcome?.changed.length?0:undefined);
  if(['roadRaiders','missingTravelers'].includes(q.fact)&&/\bgoblins?\b/i.test(t)&&w.goblinFront!=='road')throw Error('The raiders on the East Road are human bandits. There are no goblins in this scene.');
  if(/^goblin|Held$/.test(q.fact)&&/\b(?:bandits?|raiders? (?:from|on) the East Road)\b/i.test(t))throw Error('The enemy here is goblins, not bandits.');
  if(q.status==='active'&&ctx.event==='result'&&read(w,q.fact,s.snapshotTick)>0){
   if(/^(?:missingTravelers|dragonCouriersMissing|apprenticeMissing)$/.test(q.fact)&&!ctx.outcome.changed.length&&/\b(?:(?:is|are|now) (?:free|safe)|sets? (?:him|her|them) free|(?:shoves?|hands?|pushes|releases?|lets?|gives?|frees?|frees) (?:over )?(?:the |him|her|them|your )(?:traveler|prisoner|captive|courier|boy|apprentice)?s?\b[^.]{0,30}\b(?:toward|to you|go|over|free)|you (?:lead|carry|pull|drag|bring|guide) (?:him|her|them|the (?:traveler|prisoner|captive|courier|boy|apprentice)s?)\b[^.]{0,30}\b(?:out|away|home|back|free|safety))/i.test(t))throw Error('Nobody has been freed yet: '+say(w,q.fact,s.snapshotTick)+'. The hero only gained an opening.');
   if(q.fact==='riftPressure'&&!ctx.outcome.changed.length&&/\brift (?:closes|seals|is (?:closed|sealed|gone))\b/i.test(t))throw Error('The rift is not closed yet.');}
  return text;}
+// One prisoner is one prisoner, in the scene and on the buttons.
+function counted(s,t,v=read(s.world,s.quest.fact,s.snapshotTick)){if(v===1&&s.quest.fact==='missingTravelers'&&/\b(?:both|two|three|all)\b[^.]{0,20}\b(?:travelers|prisoners|captives)\b|\bthe (?:travelers|prisoners|captives)\b/i.test(t))throw Error('There is exactly ONE captive traveler. Write traveler, never travelers.');}
 const words=x=>new Set(x.toLowerCase().replace(/[^a-z ]/g,'').split(' ').filter(y=>y.length>3));
 const alike=(a,b)=>{const x=words(a),y=words(b),k=[...x].filter(z=>y.has(z)).length;return k/Math.max(1,Math.min(x.size,y.size))>=.75&&k>=2;};
 const balanced=p=>(p.match(/["“”]/g)||[]).length%2===0;
@@ -107,7 +109,7 @@ function prose(raw,max){const a=raw?.narration;if(!Array.isArray(a)||!a.length||
  return out.map(playerText);}
 function ideas(s,raw,spare=[],loose=false){
  const list=Array.isArray(raw?.ideas)?raw.ideas:[],good=[],why=[],seen=new Set(loose?[]:[...(s.quest.tried||[]),...(s.quest.offered||[])].map(x=>x.toLowerCase()));
- for(const r of [...list,...spare]){try{const o=r.compiled||compileIdea(s,r);if(seen.has(o.label.toLowerCase())||!loose&&[...seen].some(x=>alike(x,o.label)))throw Error('Already used: '+o.label);if(!direct(s,o)&&good.filter(x=>!direct(s,x)).length>=1)throw Error('At least 3 ideas must directly change '+s.quest.fact+(FACTS[s.quest.fact].or?' or '+FACTS[s.quest.fact].or:'')+'.');seen.add(o.label.toLowerCase());good.push(o);if(good.length===4)break;}catch(e){why.push(e.message);}}
+ for(const r of [...list,...spare]){try{const o=r.compiled||compileIdea(s,r);if(!loose)counted(s,o.label+' '+o.attempt);if(seen.has(o.label.toLowerCase())||!loose&&[...seen].some(x=>alike(x,o.label)))throw Error('Already used: '+o.label);if(!direct(s,o)&&good.filter(x=>!direct(s,x)).length>=1)throw Error('At least 3 ideas must directly change '+s.quest.fact+(FACTS[s.quest.fact].or?' or '+FACTS[s.quest.fact].or:'')+'.');seen.add(o.label.toLowerCase());good.push(o);if(good.length===4)break;}catch(e){why.push(e.message);}}
  return {good,why};}
 // Only used if the storyteller is unreachable, so a player is never stuck.
 function plain(s){const q=s.quest,f=FACTS[q.fact],at=PLACES[f.at],alt=f.or&&!sourcesFor(s.world,q.fact).length?f.or:q.fact,using=sourcesFor(s.world,alt)[0],m=q.beats.length;
