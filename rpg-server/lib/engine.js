@@ -26,11 +26,13 @@ export function completedNarration(json){
   }
   return parts;
 }
-export async function callDM(messages,onNarration,model,timeout){
+// The model sometimes keeps writing after its answer is complete. This finds the end of the first whole JSON object.
+export function wholeObject(text){const from=text.indexOf('{');if(from<0)return '';let depth=0,quoted=false;for(let i=from;i<text.length;i++){const c=text[i];if(quoted){if(c==='\\')i++;else if(c==='"')quoted=false;}else if(c==='"')quoted=true;else if(c==='{'||c==='[')depth++;else if((c==='}'||c===']')&&--depth===0)return text.slice(from,i+1);}return '';}
+export async function callDM(messages,onNarration,model,timeout,maxTokens=1500){
   const started=Date.now();let first=0,content='',seen=0;
   const res=await fetch('https://api.deepinfra.com/v1/openai/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+tokenKey(),'Content-Type':'application/json'},
-    body:JSON.stringify({model,messages,temperature:0.9,max_tokens:1500,...(model.startsWith('deepseek-ai/')?{reasoning_effort:'none'}:{}),stream:true,response_format:{type:'json_object'}}),
+    body:JSON.stringify({model,messages,temperature:0.9,max_tokens:maxTokens,...(model.startsWith('deepseek-ai/')?{reasoning_effort:'none'}:{}),stream:true,response_format:{type:'json_object'}}),
     signal:AbortSignal.timeout(timeout)
   });
   if(!res.ok){const err=Error('The AI service returned '+res.status+'. Please try again.');err.status=res.status;throw err;}
@@ -44,5 +46,5 @@ export async function callDM(messages,onNarration,model,timeout){
     const obj=await res.json();content=obj.choices?.[0]?.message?.content||'';first=Date.now()-started;emit();
   }
   console.log('RPG timing DM',JSON.stringify({model,firstTokenMs:first,totalMs:Date.now()-started,chars:content.length}));
-  return content;
+  return wholeObject(content)||content;
 }

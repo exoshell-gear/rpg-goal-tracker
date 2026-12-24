@@ -9,7 +9,7 @@ import {newHero} from './player.js';
 import {playerScene,playerText,privateMoney} from './player-view.js';
 import {townServices,townAction} from './town.js';
 import {canonFor} from './canon.js';
-export const BUILD='B26',VERSION=5;
+export const BUILD='B27',VERSION=5;
 const copy=structuredClone;
 function sync(s,snap){s.live=true;s.world=geography(snap.state);s.snapshotTick=snap.tick;s.worldDay=snap.worldDay;s.worldHour=snap.worldHour;s.nextWorldAt=snap.nextAt;s.worldEvents=(snap.events||[]).slice(0,10).map(e=>e.summary);return s;}
 export function begin(input,snap){const h=newHero(input);return arrive(sync({kind:'living-preview',adventureId:'briarwatch-living',engineVersion:VERSION,turn:0,history:[],location:'village',deeds:[],bonds:{},passed:[],...h},snap));}
@@ -118,7 +118,7 @@ function setChoices(s,list,rerolls=0){s.quest.offered=[...(s.quest.offered||[]),
 async function ask(s,ctx,provider,check){
  let err='',best=null;
  for(const [model,ms] of [[MODEL,14000],[FALLBACK_MODEL,14000],[MODEL,14000]]){
-  try{const raw=JSON.parse(await provider([{role:'system',content:RULES+'\n\n'+EVENTS[ctx.event]+(ctx.event==='arrival'?(s.turn===0?FIRST:' The hero has lived here a while: never explain the village, the goblins or the dragon.'):'')+'\nReply with JSON only.'},{role:'user',content:JSON.stringify({...brief(s,ctx),fixThis:err||undefined})}],undefined,model,ms));
+  try{const raw=JSON.parse(await provider([{role:'system',content:RULES+'\n\n'+EVENTS[ctx.event]+(ctx.event==='arrival'?(s.turn===0?FIRST:' The hero has lived here a while: never explain the village, the goblins or the dragon.'):'')+'\nReply with JSON only.'},{role:'user',content:JSON.stringify({...brief(s,ctx),fixThis:err||undefined})}],undefined,model,ms,ctx.event==='end'?450:1500));
    const r=check(raw,best);if(r.done)return r;best=r;err=r.why;}
   catch(e){err=(e.message||'Invalid').slice(0,260);}
   console.warn('Storyteller retry',model,ctx.event,err);
