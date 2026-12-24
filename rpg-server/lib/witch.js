@@ -10,13 +10,13 @@ const isa=(...c)=>(w,s)=>c.includes(s.player.className||s.identity.className);
 const lost=t=>['captive','hiding','lost','hurt'].includes(t);
 // ---------- Who asks, and how ----------
 function opening(w,s,c){
- const again=(w.witch.count||0)>1,me=mem(s),k=knows(s,c.who||'mara'),parts=[];
+ const again=(w.witch.count||0)>1,me=mem(s),k=knows(s,c.who||'neighbor'),parts=[];
  if(c.type==='afraid'){
   if(c.who==='shop')parts.push(vary(c,'o',['“Look at this shelf,” he says. “Empty. The witch has not left her house in days, because she is afraid of the orcs. No herbs, no potions, no customers.”','“People keep asking me for healing potions, and I have none,” he says. “The witch will not go into the woods anymore. I cannot really blame her.”']));
   else parts.push(vary(c,'o',['“The witch has locked her door and will not go out for herbs,” she says. “With so many orcs in the woods, she is right. But we need her potions.”','“I need a favor,” she says. “The witch is too scared to go into the woods, and soon we will have no potions left.”']));
  }else if(c.who==='shop')parts.push(vary(c,'o',['“The witch was going to bring me potions this morning,” he says. “She is never late. Her house is dark, and nobody has seen her.”','“Have you seen the witch?” he asks. “I have been waiting for her since yesterday. She went out for herbs, and my shelf is almost empty.”']));
  else if(c.who==='healer')parts.push(vary(c,'o',[`“I have ${num(w.wounded).toLowerCase()} wounded warriors and no more medicine,” she says. “The witch went out to pick herbs for me. She has not come back.”`,'“The witch helps me with the hard cases,” she says. “She only wanted to get a few herbs. That was a long time ago, and I am worried.”']));
- else if(c.who==='mara')parts.push(again?vary(c,'oa',['“It is the witch,” she says. “She went out for herbs and did not come home. Yes, again.”','“You are not going to believe this,” she says. “The witch is missing again.”']):vary(c,'o',['“Our witch went into the woods for herbs, and she has not come home,” she says. “Without her, nobody here has healing potions.”','“The witch should have been back before dark,” she says. “She knows those woods better than anyone, so something is wrong.”']));
+ else if(c.who==='neighbor')parts.push(again?vary(c,'oa',['“It is the witch,” she says. “She went out for herbs and did not come home. Yes, again.”','“You are not going to believe this,” she says. “The witch is missing again.”']):vary(c,'o',['“Our witch went into the woods for herbs, and she has not come home,” she says. “Without her, nobody here has healing potions.”','“The witch should have been back before dark,” she says. “She knows those woods better than anyone, so something is wrong.”']));
  else parts.push(vary(c,'o',['You walk past the house of the witch. The door is open, the fire is out, and her basket is gone. Nobody else seems to have noticed.','There is a line of people in front of the witch’s house. They have been knocking for an hour. You look through the window, and nobody is home.']));
  if(c.type!=='afraid'&&w.weather==='storm')parts.push(vary(c,'wx',['The wind is getting stronger, and it is raining hard.','Thunder rolls over the woods.']));
  if(c.type!=='afraid'&&w.weather==='fog')parts.push('The fog is so thick today that you can hardly see the trees.');
@@ -121,8 +121,8 @@ export const WITCH={
  still:(w,s,c)=>c.safe||(c.type==='afraid'?w.witch.at==='home':w.witch.at===c.type),
  start:(w,s,c)=>{
   c.type=lost(w.witch.at)?w.witch.at:'afraid';c.seed=Math.floor(Math.random()*1e6);c.n=2+c.seed%4;
-  const who=c.type==='afraid'?['shop','mara']:[w.wounded>=2&&'healer',w.shop.potion<=2&&'shop','mara',s.met.includes('witch')||mem(s).helped?null:'mara'].filter(x=>x!==false);
-  c.who=who[c.seed%who.length];c.gold=c.who?{mara:40,shop:35,healer:30}[c.who]:0;c.stage=c.type==='afraid'?'afraid':'search';
+  const who=c.type==='afraid'?['shop','neighbor']:[w.wounded>=2&&'healer',w.shop.potion<=2&&'shop','neighbor',s.met.includes('witch')||mem(s).helped?null:'neighbor'].filter(x=>x!==false);
+  c.who=who[c.seed%who.length];c.gold=c.who?{neighbor:25,shop:35,healer:30}[c.who]:0;c.stage=c.type==='afraid'?'afraid':'search';
  },
  open:(w,s,c)=>opening(w,s,c),stages:nodes,shuffle:true,
  before:(w,s,c)=>c.type==='afraid'?'too scared to go out':{captive:'taken by orcs',hiding:'hiding from orcs',lost:'lost in the woods',hurt:'hurt and alone'}[c.type],

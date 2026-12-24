@@ -7,9 +7,10 @@ import {seal} from './engine.js';
 import {MOMENTS} from './more.js';
 import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
+import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B42',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B43',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -23,9 +24,10 @@ function arrive(s,w,before,only){
  if(!list.length)return quiet(s,w,before);
  // Two people need you at once, and you can only help one of them now.
  const both=only?[]:list.filter(([,q])=>q.ask&&q.weight(w)>=6).slice(0,2);
- if(both.length===2&&!(w.tick-s.forkAt<40)){s.forkAt=w.tick;s.quest=null;s.fork=both.map(([id])=>id);return show(s,w,[...before,'Two people get to you at the same time, and both of them are out of breath. '+both.map(([,q])=>q.ask[1]).join(' ')+' They look at each other, and then at you.'],{fork:true});}
- s.sinceQuiet=(s.sinceQuiet||0)+1;const [id,q]=list.find(([id])=>id===only)||list[0],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
- const who=q.start?c.who:q.who,open=q.open(w,s,c);
+ if(both.length===2&&!(w.tick-s.forkAt<40)){s.forkAt=w.tick;s.quest=null;s.fork=both.map(([id])=>id);s.asks=Object.fromEntries(s.fork.map(id=>[id,giver(s,w,id,true)?.id]));return show(s,w,[...before,'Two people get to you at the same time, and both of them are out of breath. '+both.map(([id,q])=>giverOf({id,giver:s.asks[id]})?.cry||q.ask[1]).join(' ')+' They look at each other, and then at you.'],{fork:true});}
+ s.sinceQuiet=(s.sinceQuiet||0)+1;const [id,q]=list.find(([id])=>id===only)||list[0],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const g=only&&giverOf({id,giver:s.asks?.[id]})||giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
+ q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
+ const who=g?g.meet:q.start?c.who:q.who,open=g?.open?say(g.open,w,s,c):q.open(w,s,c);
  return show(s,w,[...before,(who?meet(s,who)+' ':'')+(Array.isArray(open)?open[0]:open)],{fresh:true});
 }
 const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
@@ -106,11 +108,11 @@ function trouble(s,w,a,won,random,x){
  return show(s,w,[...text,bridge(c,true)],x);
 }
 // People remember who helped them and who did not.
-function remember(s,c,what){const who=c.who||QUESTS[c.id].who;if(!who)return;const m=(s.mem??={})[who]??={helped:0,refused:0};m[what]=(m[what]||0)+1;}
+function remember(s,c,what){const who=c.who||QUESTS[c.id].who;if(!who||who==='folk')return;const m=(s.mem??={})[who]??={helped:0,refused:0};m[what]=(m[what]||0)+1;}
 function complete(s,w,text,x){
- const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped');const gold=(c.gold??q.gold)+(x.best?10:0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
+ const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped');const gold=(c.gold??q.gold)+(x.best&&(c.gold??q.gold)>=20?10:0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
  s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:WAIT[s.quest.id]||8});
- return show(s,w,[...text,say(q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp,level:up?p.level:undefined}});
+ return show(s,w,[...text,say(giverOf(c)?.end||q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp,level:up?p.level:undefined}});
 }
 function wake(s,w){
  const p=s.player,bill=Math.floor(p.gold/4);p.gold-=bill;p.hp=p.maxHp;pass(w,24);log(w,'info','A stranger was carried into the healing house and woke up a day later.');
