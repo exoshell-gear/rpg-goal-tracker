@@ -1,7 +1,7 @@
 // Universal verbs execute against typed world objects. The model never writes world fields.
 import {randomInt} from 'node:crypto';
 import {geography,damageDieFor,checkFor} from './adventure-rules.mjs';
-import {worldObjects,goalMet,goalsMet,targetById,readAmount} from './world-ontology.js';
+import {worldObjects,goalMet,goalsMet,targetById,readAmount,resourceName} from './world-ontology.js';
 import {partyOptions,recruit} from './party.js';
 import {townServices,townAction} from './town.js';
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -49,7 +49,7 @@ export function actionLabel(o,method){
  if(o.kind==='captives')return ({stealth:'Sneak in and free '+people,distract:'Distract the captors and free '+people,force:'Fight your way to '+people,ransom:'Ransom '+people})[method];
  if(o.kind==='magic')return ({study:'Study the rift and try to seal it',magic:'Seal the rift with magic',force:'Force the rift shut'})[method];
  if(o.kind==='work')return method==='scout'?'Scout a safe route for the repair crew':'Guard the repair crew';
- if(o.kind==='resource')return ({guard:'Protect the gathering of '+n,scout:'Scout a safe route to collect '+n,stealth:'Quietly secure '+n})[method];
+ if(o.kind==='resource'){const worker=o.worker==='witch'?'the witch':o.worker==='wizard'?'Auren':'the workers',material=resourceName(o);return ({guard:'Protect '+worker+' while gathering '+material,scout:'Guide '+worker+' safely to '+material,stealth:'Quietly secure '+material+' yourself'})[method];}
  if(o.kind==='convoy')return method==='escort'?'Escort the convoy to the dragon':'Scout ahead and guide the convoy to the dragon';
  if(o.kind==='occupation')return ({force:'Fight to reclaim access',stealth:'Sneak in and restore access',magic:'Use magic to reclaim access'})[method]+' at '+o.at;
  return 'Approach '+n;
@@ -138,6 +138,7 @@ export function compileAction(s,raw){
  if(method==='ransom'&&(obj.captor!=='bandits'||p.gold<4))fail('No affordable ransom to these captors');
  if(obj.kind==='work'&&(!count(w,obj.workers)||!Object.entries(obj.cost||{}).every(([k,v])=>count(w,k)>=v)))fail('Workers or materials unavailable');
  if(obj.kind==='resource'&&obj.worker==='workers'&&count(w,'workers')<1)fail('No workers available');
+ if(obj.kind==='resource'&&['guard','scout'].includes(method)&&['witch','wizard'].includes(obj.worker)&&Object.entries(w.expeditionParties||{}).some(([id,l])=>id!==s.liveId&&l.expires>(s.snapshotTick||0)&&l.members?.includes(obj.worker)))fail('The gatherer is away with another expedition');
  if(obj.kind==='resource'&&obj.source&&count(w,obj.source)<1)fail('No materials available');
  const m=methods[method],danger=worldObjects(w).filter(x=>x.at===s.location&&x.kind==='hostile').reduce((n,x)=>n+x.amount,0);
  const scouting=s.intel?.includes(target)?2:0;
@@ -207,8 +208,14 @@ function successful(s,a,random){
  if(o.kind==='convoy'){w.dragonHunger=0;w.dragonFavor=Math.min(10,count(w,'dragonFavor')+1);w.dragonDeliveries=count(w,'dragonDeliveries')+1;clearCourier(w);s.location='peak';return {message:'The couriers reach the peak with the food. The dragon eats and the couriers set off home.'};}
  if(o.kind==='resource'){
   const k=Math.min(o.step,o.source?count(w,o.source):o.step);if(o.source)add(w,o.source,-k);
-  s.cargo??=[];s.cargo.push({id:o.id,name:o.name.toLowerCase(),field:o.field,amount:k});
-  return {message:(method==='guard'?'You keep danger at bay while the supplies are gathered. ':method==='scout'?'You find a safe way to reach the supplies. ':'You avoid the danger and reach the supplies. ')+'You secure '+o.name.toLowerCase()+'. Bring the supplies back to Briarwatch.'};
+  const material=resourceName(o);
+  if(['guard','scout'].includes(method)){
+   add(w,o.field,k);
+   const worker=o.worker==='witch'?'The witch':o.worker==='wizard'?'Auren':'The workers';
+   return {message:(method==='guard'?'You keep watch and hold the danger at bay. ':'You find a safe route and guide the gathering party through. ')+worker+(worker==='The workers'?' gather ':' gathers ')+material+' and gets the supplies safely back to Briarwatch.'.replace('gets',worker==='The workers'?'get':'gets')};
+  }
+  s.cargo??=[];s.cargo.push({id:o.id,name:material,field:o.field,amount:k});
+  return {message:'You slip past the danger and secure '+material+'. You still need to bring it back to Briarwatch.'};
  }
  fail('Unsupported object');
 }

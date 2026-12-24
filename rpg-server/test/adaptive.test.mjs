@@ -252,3 +252,15 @@ test('rolled narration cannot recycle sentences embedded in the previous paragra
  const scene=await adaptiveScene(r.state,r.context,undefined,planner([], [proposal('act','bandits','Distract',{method:'distract'})], ['The rain has stopped, leaving the road slick and treacherous. Broken planks jut from the mud like splintered teeth. A raven circles overhead.']));
  assert.match(scene.narration.join(' '),/rope snare/);assert.match(scene.narration.join(' '),/raven/);assert.doesNotMatch(scene.narration.join(' '),/rain has stopped|broken planks/i);
 });
+
+test('resource adventures let the hero protect gatherers, who deliver supplies themselves',async()=>{
+ const s=await hero();q(s,['mushrooms']);s.location='woods';
+ const old=s.world.elfMushrooms,source=s.world.mooncaps;
+ const g=compileAction(s,proposal('act','mushrooms','Escort',{method:'guard'}));
+ assert.match(g.label,/Protect the witch/);
+ const r=executeAdaptive(s,g,max);
+ assert.equal(s.world.elfMushrooms,old+3);
+ assert.equal(s.world.mooncaps,source-3);
+ assert.equal(s.cargo.length,0);assert.equal(s.quest.status,'completed');
+ assert.match(r.context.outcome.message,/witch gathers glowing mushrooms.*safely back/i);
+});

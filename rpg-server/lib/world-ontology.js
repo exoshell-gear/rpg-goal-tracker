@@ -53,13 +53,22 @@ export function worldObjects(input){
  return o;
 }
 // Plain-language objectives derived from the world object, never from an AI title.
+export const resourceName=g=>({ore:'ore',food:'the harvest',timber:'timber',crystals:'mana crystals',herbs:'healing herbs',mushrooms:'glowing mushrooms',reagents:'enchanted salvage'}[g.id]||g.name.toLowerCase());
 export function goalBrief(g){
  const names={travelers:'Rescue the missing travelers',apprentice:'Rescue Torren’s apprentice',couriers:'Rescue the missing couriers',rift:'Seal the rift at Ashen Hollow','road-surface':'Protect the crew until the East Road is repaired',defenses:'Protect the builders while they reinforce the barricades',tribute:'Get the food convoy safely to the dragon','dragon-hunger':'Feed the hungry dragon','dragon-trust':'Earn the dragon’s trust','dragon-scale':'Obtain a shed scale with the dragon’s permission and deliver it to Auren'};
  if(names[g.id])return names[g.id];
  if(g.kind==='hostile')return 'Drive the '+g.name.toLowerCase()+' out of the area';
  if(g.kind==='occupation')return 'Restore safe access to '+g.at;
- if(g.kind==='resource')return 'Secure and deliver '+g.name.toLowerCase()+' to Briarwatch';
+ if(g.kind==='resource')return 'Get '+resourceName(g)+' safely back to Briarwatch';
  return g.name;
+}
+// These are factual stakes of live world pressures, not authored quests.
+export function goalStakes(g,w){
+ const specific={mushrooms:'The witch cannot safely gather the glowing mushrooms the High Elves trade for.',herbs:'The witch cannot safely gather herbs needed for healing potions.',ore:'The miners need protection to keep equipment production going.',food:'The farm workers need protection to keep Briarwatch supplied.',timber:'The timber workers cannot safely enter the woods.',crystals:'The crystal gatherers cannot safely enter the woods.',reagents:'Auren needs rare salvage for his work, but reaching it is dangerous.',travelers:'The missing travelers are in danger while the raiders hold them.',apprentice:'Torren’s apprentice is missing near the mine.',couriers:'The missing couriers are in danger and the dragon is waiting for her food.'};
+ if(specific[g.id])return specific[g.id];
+ if(g.kind==='hostile')return g.id==='bandits'?'The raiders are disrupting trade and threatening travelers.':g.id==='monsters'?'The creatures threaten people working and traveling in the woods.':'Goblin patrols threaten the people nearby.';
+ if(g.kind==='magic')return 'The unstable rift allows creatures to enter the woods.';
+ return '';
 }
 export function questObjectives(s){return (s.quest?.goals||[]).map(g=>({label:goalBrief(g),done:goalMet(s.world,g)}));}
 export function readAmount(w,o){if(o.local&&o.field==='goblinFighters')return geography(w).map.units.filter(x=>x.at===o.at&&x.faction==='goblin fighters').reduce((n,x)=>n+x.count,0);return w[o.field];}
