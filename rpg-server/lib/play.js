@@ -4,7 +4,8 @@ import {QUESTS,meet} from './quests.js';
 import {pass,log,dragonMood} from './sim.js';
 import {newHero,gainXp} from './player.js';
 import {seal} from './engine.js';
-export const BUILD='B32',ENGINE=6,ID='briarwatch-living';
+import {MOMENTS} from './more.js';
+export const BUILD='B33',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -12,16 +13,20 @@ export function begin(identity,w){const s={kind:'living-preview',adventureId:ID,
 function outfit(s){const p=s.player;p.items={minor:0,greater:0,ration:0,...(p.consumables||{}),...(p.items||{})};delete p.consumables;p.mushrooms??=0;p.gear??={weapon:!!p.equipment?.includes('Tempered weapon'),armor:!!p.equipment?.includes('Forged armor')};}
 // A character saved by the old game keeps everything they earned.
 export function upgrade(s){if(s.engine===ENGINE)return s;const n={kind:s.kind,adventureId:ID,engine:ENGINE,turn:s.turn,history:s.history||[],met:[],recent:[],identity:s.identity,player:s.player,liveId:s.liveId,moved:true};if(n.player.hp<=0)n.player.hp=n.player.maxHp;outfit(n);return n;}
-function arrive(s,w,before){
+function arrive(s,w,before,only){
  const list=Object.entries(QUESTS).filter(([id,q])=>q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)).sort((a,b)=>b[1].weight(w)-a[1].weight(w));
  if(!list.length)return quiet(s,w,before);
- const [id,q]=list[0],c=s.quest={id,stage:0,tried:[]};q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
+ // Two people need you at once, and you can only help one of them now.
+ const both=only?[]:list.filter(([,q])=>q.ask&&q.weight(w)>=6).slice(0,2);
+ if(both.length===2&&!(w.tick-s.forkAt<40)){s.forkAt=w.tick;s.quest=null;s.fork=both.map(([id])=>id);return show(s,w,[...before,'Two people get to you at the same time, and both of them are out of breath. '+both.map(([,q])=>q.ask[1]).join(' ')+' They look at each other, and then at you.'],{fork:true});}
+ const [id,q]=list.find(([id])=>id===only)||list[0],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
  const who=q.start?c.who:q.who,open=q.open(w,s,c);
  return show(s,w,[...before,(who?meet(s,who)+' ':'')+(Array.isArray(open)?open[0]:open)],{fresh:true});
 }
 const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
 const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the giant wolf is asleep in the sun. Children are using it as a pillow.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
-function quiet(s,w,before){s.quest=null;return show(s,w,[...before,CALM[(s.calm||0)%CALM.length]],{end:'quiet'});}
+function quiet(s,w,before){s.quest=null;return show(s,w,[...before,moment(s,w)||CALM[(s.calm||0)%CALM.length]],{end:'quiet'});}
+function moment(s,w){const seen=s.seen??=[],l=MOMENTS.map((m,i)=>[m,i]).filter(([m,i])=>m[0](w)&&!seen.includes(i));if(!l.length)return '';const [m,i]=l[Math.floor(Math.random()*l.length)];seen.push(i);if(seen.length>7)seen.shift();return m[1];}
 const stageOf=s=>QUESTS[s.quest.id].stages[s.quest.stage];
 function options(s,w){
  const c=s.quest,q=QUESTS[c.id],open=stageOf(s).filter(a=>!c.tried.includes(c.stage+a.id)&&(!a.ok||a.ok(w,s,c)));if(q.shuffle&&c.stage!=='talk'){const k=a=>(a.special?0:1000)+((c.seed*(a.id.charCodeAt(0)*31+a.id.charCodeAt(1)*17+a.id.length))%997);open.sort((a,b)=>k(a)-k(b));}return open;
@@ -31,13 +36,18 @@ export function turn(s,input,w,random=rollDie){
  s=upgrade(s);
  s.mem??={};
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
+ if(s.fork&&s.pending?.type==='fork'&&!input.shop&&!input.useItem&&!input.heal){const f=s.fork;s.fork=null;
+  if(input.id==='decline'){for(const id of f){s.recent.push({id,t:w.tick,wait:12});remember(s,{id},'refused');}return arrive(s,w,['You shake your head. For a moment, they are both too surprised to say anything.'],true);}
+  if(!f.includes(input.id))throw Error('Choose an available action.');const other=f.find(x=>x!==input.id);remember(s,{id:other},'refused');
+  if(!QUESTS[input.id].when(w,s))return arrive(s,w,['Things have changed while you were thinking.'],true);
+  return arrive(s,w,['You have to choose, and somebody has to hear “not now”. You will not forget that look.'],input.id);}
  if(s.quest&&!stageOf(s))return arrive(s,w,[]);
  if(input.shop||input.useItem||input.heal)return service(s,input,w);
  const a=s.pending;
  if(a.type==='end'){
   if(input.id!=='return')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
-  if(a.status==='quiet'){for(let i=0;i<240;i++){pass(w,1);if(i>=3&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}s.calm=(s.calm||0)+1;return arrive(s,w,s.calm%3===1?[ELVES[Math.floor(s.calm/3)%ELVES.length]]:[]);}
+  if(a.status==='quiet'){for(let i=0;i<240;i++){pass(w,1);if(i>=3&&Object.entries(QUESTS).some(([id,q])=>id!=='patrol'&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)))break;}s.calm=(s.calm||0)+1;return arrive(s,w,s.calm%3===1?[ELVES[Math.floor(s.calm/3)%ELVES.length]]:[moment(s,w)].filter(Boolean));}
   pass(w,3);return arrive(s,w,[]);
  }
  if(a.type==='roll'&&!stageOf(s)?.some(o=>o.id===a.act))return arrive(s,w,[]);
@@ -73,7 +83,7 @@ function act(s,w,random,sure,lead=[]){
 function remember(s,c,what){const who=c.who||QUESTS[c.id].who;if(!who)return;const m=(s.mem??={})[who]??={helped:0,refused:0};m[what]=(m[what]||0)+1;}
 function complete(s,w,text,x){
  const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped');const gold=(c.gold??q.gold)+(x.best?10:0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
- s.recent=s.recent.filter(r=>w.tick-r.t<100);s.recent.push({id:s.quest.id,t:w.tick,wait:{patrol:96,wizard:30,witch:3}[s.quest.id]||8});
+ s.recent=s.recent.filter(r=>w.tick-r.t<100);s.recent.push({id:s.quest.id,t:w.tick,wait:{patrol:96,wizard:30,witch:3,hope:96,stormy:140,horde:72,recruits:72,family:48}[s.quest.id]||8});
  return show(s,w,[...text,say(q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp,level:up?p.level:undefined}});
 }
 function wake(s,w){
@@ -83,7 +93,7 @@ function wake(s,w){
 const GOODS=[['minor','potion','Healing potion',8,'Made by the witch. Heals some of your wounds.'],['greater','great','Wizard’s potion',60,'Made by the wizard. Heals all of your wounds.'],['ration','food','Food',4,'Heals a little. Orcs like it too.'],['weapon','weapon','Better weapon',40,'Made by the blacksmith. Helps in every fight.'],['armor','armor','Armor',50,'Made by the blacksmith. You get hurt less.']];
 const healPrice=s=>Math.max(2,Math.ceil((s.player.maxHp-s.player.hp)*.8));
 export function town(s,w){
- const a=s.pending,p=s.player;if(a?.type==='roll'||a?.status==='failed')return null;const home=a?.type==='end'||!s.quest?.tried.length,hurt=p.hp<p.maxHp;
+ const a=s.pending,p=s.player;if(a?.type==='roll'||a?.status==='failed')return null;const home=a?.type==='end'||a?.type==='fork'||!s.quest?.tried.length,hurt=p.hp<p.maxHp;
  return {shop:home?GOODS.map(([id,k,name,price,description])=>({id,name,description,price:w.shop[k]<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price,stock:w.shop[k]>0?1:0,kind:p.gear[id]===undefined?'consumable':'gear',owned:p.gear[id]===undefined?p.items[id]:p.gear[id]})):null,heal:home&&hurt?{price:healPrice(s)}:null,
   consumables:hurt?GOODS.filter(([id])=>p.items[id]>0).map(([id,,name,,description])=>({id,name,description,owned:p.items[id]})):[]};
 }
@@ -97,6 +107,7 @@ function service(s,input,w){
 function show(s,w,narration,x={}){
  const p=s.player,q=s.quest;let action;s.turn++;
  if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest)};
+ else if(x.fork||x.keep&&s.pending?.type==='fork'){s.pending={type:'fork'};action={type:'choice',options:[...s.fork.map(id=>({id,label:QUESTS[id].ask[0]})),{id:'decline',label:'Help neither of them'}]};}
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=endAction(x.end);}
  else if(x.keep){action=s.pending.type==='end'?endAction(s.pending.status):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);

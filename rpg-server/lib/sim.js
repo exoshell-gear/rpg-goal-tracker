@@ -46,7 +46,7 @@ function dawn(w){
  if(w.orcs.food<=0){w.orcs.food=0;if(w.orcs.n>10&&chance(w,.5))w.orcs.n--;}
  w.orcs.food=Math.min(w.orcs.n*7,w.orcs.food);
  // Slow help from the rest of Veronium, only when the village is nearly empty.
- if(w.folk<20&&chance(w,.35)){w.folk+=2;log(w,'info','A family from another town moved to Briarwatch.');}
+ if(w.folk<20?chance(w,.35):w.folk<40&&chance(w,.05)){w.folk+=2;w.newcomers={since:w.tick};log(w,'info','A family from another town moved to Briarwatch.');}
  if(w.farmers<8&&w.folk>12){w.farmers++;w.folk--;}if(w.miners<5&&w.folk>12){w.miners++;w.folk--;}
  if(w.warriors+w.wounded<20&&w.folk>14&&chance(w,.38)){w.warriors++;w.folk--;log(w,'info','A villager picked up a sword and joined the warriors.');}
  mood(w,(foodDays(w)>2?1:-2)+(w.boy.at!=='forge'||witchGone(w)?-1:0)+(w.mood<50?1:0));
@@ -132,7 +132,7 @@ function orcNight(w){
   if(happy&&chance(w,.8)){const dead=Math.round(party*.4);w.orcs.n-=dead;battlefield(w,dead);mood(w,3);log(w,'good','Orcs attacked the village at night, but the dragon came down from the mountain and burned them. The rest ran.');return;}
   const f=fight(w,party,w.posts.walls+Math.round(w.folk/12));
   if(f.won){log(w,'good',`Orcs attacked the village at night. The warriors held the walls${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);mood(w,2);}
-  else{const taken=Math.min(Math.max(0,w.folk-8),int(w,2,4)),food=Math.min(w.food,int(w,60,110));w.folk-=taken;w.food-=food;w.orcs.food+=food+taken*18;mood(w,-10);w.worry='walls';log(w,'bad',`Orcs broke into the village at night. They took food${taken?` and ${num(taken).toLowerCase()} people`:''}.`);}
+  else{const taken=Math.min(Math.max(0,w.folk-8),int(w,2,4)),food=Math.min(w.food,int(w,60,110));w.folk-=taken;w.food-=food;w.orcs.food+=food;if(taken)w.prisoners={n:taken+(w.prisoners?.n||0),since:w.tick};mood(w,-10);w.worry='walls';log(w,'bad',`Orcs broke into the village at night. They took food${taken?` and ${num(taken).toLowerCase()} people`:''}.`);}
   return;
  }
  if(!chance(w,d<1.8?.72:.42))return;
@@ -148,14 +148,14 @@ function orcNight(w){
  const f=fight(w,party,w.posts.mine);
  if(f.won)return log(w,'good',`Orcs came to the mine. The warriors there stopped them${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);
  w.worry='mine';w.orcs.food+=int(w,10,25);if(!w.mine.afraid){w.mine.afraid=true;w.mine.since=w.tick;}
- if(w.miners>4&&chance(w,.5)){w.miners--;w.orcs.food+=18;log(w,'bad','Orcs attacked the mine and took a miner. The other miners will not go back.');}else log(w,'bad','Orcs attacked the mine. The miners got away, but they will not go back.');
+ if(w.miners>4&&chance(w,.5)){w.miners--;w.digger={since:w.tick};log(w,'bad','Orcs attacked the mine and took a miner. The other miners will not go back.');}else log(w,'bad','Orcs attacked the mine. The miners got away, but they will not go back.');
  mood(w,-3);
 }
 function dragonHour(w){
  w.dragon.full=Math.max(0,w.dragon.full-.5);
  if(w.dragon.full<15&&w.tick%24===17){
   const d=Math.min(Math.max(0,w.folk-8),int(w,3,6)),c=Math.min(w.cattle,2);w.folk-=d;w.cattle-=c;w.food=Math.max(0,w.food-40);const l=hurtWarriors(w,int(w,1,4));feed(w,48);mood(w,-16);
-  log(w,'bad',`The dragon was starving, so she attacked the village. ${num(d+l.dead)} ${d+l.dead===1?'person':'people'} died.`);
+  w.mourn={d:d+l.dead,since:w.tick};log(w,'bad',`The dragon was starving, so she attacked the village. ${num(d+l.dead)} ${d+l.dead===1?'person':'people'} died.`);
  }
 }
 const NEEDS=['orc teeth','glowing mushrooms','crystals from the mine','ash from a battlefield'];
@@ -176,6 +176,8 @@ export function hour(w){
  if(h===14&&smithWorks(w)){if(w.smith.iron>=2){w.smith.iron-=2;w.gear=Math.min(100,w.gear+5);if(chance(w,.3)&&w.shop.weapon<3)w.shop.weapon++;else if(chance(w,.3)&&w.shop.armor<2)w.shop.armor++;w.smith.idle=false;}else if(!w.smith.idle){w.smith.idle=true;log(w,'bad','The blacksmith ran out of iron and had to stop working.');}}
  if(h===2)orcNight(w);
  if(h===20){w.witch.near=Math.min(20,w.witch.near+2);if(w.shop.potion>0&&chance(w,.5))w.shop.potion--;if(w.elves.mushrooms<=0){w.elves.mushrooms=6;log(w,'info','The high elves ran out of glowing mushrooms, so they finally got up and picked some more.');}else if(chance(w,.5))w.elves.mushrooms--;}
+ if(w.prisoners&&w.tick-w.prisoners.since>=60){w.orcs.food+=w.prisoners.n*18;mood(w,-8);log(w,'bad','The people who were carried off by orcs never came home.');w.prisoners=null;}
+ if(w.digger&&w.tick-w.digger.since>=48){w.orcs.food+=18;w.digger=null;}
  if(w.stolen&&w.tick-w.stolen.since>72)w.stolen=null;
  return w;
 }
