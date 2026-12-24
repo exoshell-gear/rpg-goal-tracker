@@ -25,3 +25,9 @@ test('shop puts a small real levy into the treasury and tavern visits rotate',()
  townAction(s,{shop:'armor'});assert.equal(s.world.gold,52);assert.equal(s.world.shopGold,40);assert.equal(s.player.gold,28);
  const a=townAction(s,{tavern:true}).context.outcome.message,b=townAction(s,{tavern:true}).context.outcome.message;assert.notEqual(a,b);
 });
+test('carried potion can be used before a locked roll without replacing it',()=>{
+ const s={world:structuredClone(world),player:structuredClone(player),location:'rift',pending:{type:'roll',attempt:'disrupt:rift:riftPressure',check:{rollCheck:{target:9}}}};
+ s.player.consumables={minor:1};const locked=structuredClone(s.pending);
+ assert.equal(townServices(s).shop,null);assert.equal(townServices(s).consumables[0].id,'minor');
+ townAction(s,{useItem:'minor'});assert.equal(s.player.hp,9);assert.equal(s.player.consumables.minor,0);assert.deepEqual(s.pending,locked);
+});

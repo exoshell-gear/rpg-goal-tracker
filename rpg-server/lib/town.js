@@ -7,9 +7,10 @@ const GOODS=[
  {id:'ration',stock:'shopFood',name:'Travel ration',price:2,description:'Restores 1 HP',kind:'consumable'}
 ];
 export function townServices(s){
- if(!s.world.loreVersion||s.pending?.type==='roll')return null;
- const p=s.player,shop=s.location==='village'&&s.world.control==='villagers'&&p.hp>0;
- return {shop:shop?GOODS.map(g=>({...g,stock:s.world[g.stock]||0,owned:g.kind==='gear'?p.equipment.includes(g.name):p.consumables?.[g.id]||0})):null,tavern:s.location==='village'&&s.world.control==='villagers',consumables:GOODS.filter(g=>g.kind==='consumable'&&(p.consumables?.[g.id]||0)>0&&p.hp<p.maxHp&&p.hp>0).map(g=>({id:g.id,name:g.name,description:g.description,owned:p.consumables[g.id]}))};
+ if(!s.world.loreVersion)return null;
+ const rolling=s.pending?.type==='roll';
+ const p=s.player,shop=!rolling&&s.location==='village'&&s.world.control==='villagers'&&p.hp>0;
+ return {shop:shop?GOODS.map(g=>({...g,stock:s.world[g.stock]||0,owned:g.kind==='gear'?p.equipment.includes(g.name):p.consumables?.[g.id]||0})):null,tavern:!rolling&&s.location==='village'&&s.world.control==='villagers',consumables:GOODS.filter(g=>g.kind==='consumable'&&(p.consumables?.[g.id]||0)>0&&p.hp<p.maxHp&&p.hp>0).map(g=>({id:g.id,name:g.name,description:g.description,owned:p.consumables[g.id]}))};
 }
 export function townAction(s,input){
  const services=townServices(s);if(!services)throw Error('Finish your current roll first.');

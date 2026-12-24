@@ -129,7 +129,7 @@ test('low-pressure rift is still actionable; crystal cost private, only charged 
  let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  const threshold=scene.action.target;
  t=proceduralTransition(open(scene.token),{roll:1});assert.equal(t.state.world.mana,6);scene=await proceduralScene(t.state,t.context,undefined,provider);
- assert(!scene.action.options.some(o=>o.label.includes('crystals')));pick=scene.action.options.find(o=>o.label.includes('anchors'));
+ assert(scene.action.options.some(o=>o.label.includes('crystals')));pick=scene.action.options.find(o=>o.label.includes('anchors'));
  t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:1});scene=await proceduralScene(t.state,t.context,undefined,provider);pick=scene.action.options.find(o=>o.label.includes('crystals'));assert(pick);
  t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
@@ -168,7 +168,7 @@ test('crystals are safer and more powerful while anchors cost no village resourc
  const a=legalActions({...base,riftPressure:9},p);
  const bind=a.find(x=>x.verb==='bind'), disrupt=a.find(x=>x.verb==='disrupt');
  assert(bind.dc<disrupt.dc);assert(bind.risk<disrupt.risk);
- assert.equal(bind.effect.riftPressure.after,4);assert.equal(disrupt.effect.riftPressure.after,6);
+ assert.equal(bind.effect.riftPressure.after,1);assert.equal(disrupt.effect.riftPressure.after,3);
  assert.equal(bind.effect.mana.after,base.mana-2);assert.equal(disrupt.effect.mana,undefined);
 });
 test('quiet victory recalls actual completed deeds, not declined ones',async()=>{
@@ -226,11 +226,11 @@ test('damaged road alone is not peace and has two ways to help, even with no ene
  const q=open(scene.token).quest;assert(q.conditions.some(c=>c.field==='roadDamage'));
 });
 test('rift with no crystals offers two distinct strategies, stays active until closed, and final success is shown even if the DM skips it',async()=>{
- const {state,context}=await beginProcedural({},snap({...quietWorld,riftPressure:6,mana:0}));
+ const {state,context}=await beginProcedural({},snap({...quietWorld,riftPressure:12,mana:0}));
  const provider=async messages=>{const d=JSON.parse(messages[1].content);return JSON.stringify({narration:['You return to Briarwatch.'],...(d.event==='arrival'?{quest:{title:'Seal the rift',premise:'Close the tear',conditions:[{field:'riftPressure',op:'lte',value:0}]},choices:[{id:'disrupt:rift:riftPressure'}]}:{})})};
  let scene=await proceduralScene(state,context,undefined,provider);assert(scene.action.options.some(o=>o.label.includes('runes')));
  let pick=scene.action.options.find(o=>o.label.includes('anchors'));let t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
- t=proceduralTransition(open(scene.token),{roll:20});scene=await proceduralScene(t.state,t.context,undefined,provider);assert.equal(scene.action.type,'choice');assert.equal(open(scene.token).world.riftPressure,3);
+ t=proceduralTransition(open(scene.token),{roll:20});scene=await proceduralScene(t.state,t.context,undefined,provider);assert.equal(scene.action.type,'choice');assert.equal(open(scene.token).world.riftPressure,6);
  pick=scene.action.options.find(o=>o.label.includes('anchors'));t=proceduralTransition(open(scene.token),{id:pick.id});scene=await proceduralScene(t.state,t.context,undefined,provider);
  t=proceduralTransition(open(scene.token),{roll:20});scene=await proceduralScene(t.state,t.context,undefined,provider);assert.equal(scene.action.type,'end');assert.match(scene.narration[0],/tear closes/);assert.equal(scene.character.xp,60);
 });
@@ -240,4 +240,21 @@ test('16 bandits plus damaged road: deliberate failure, repeated success, worker
  let r=resolveAction(w,p,q,'intimidate:road:roadRaiders',1);assert.equal(r.quest.status,'active');
  for(let i=0;i<5&&r.quest.status==='active';i++)r=resolveAction(r.state,r.player,r.quest,'intimidate:road:roadRaiders',20,r.location);
  assert.equal(r.quest.status,'completed');assert.equal(r.state.roadRaiders,0);assert.equal(r.state.roadDamage,0);assert.equal(r.state.wood,26);assert.equal(r.player.gold,8);assert(r.player.xp>50);
+});
+
+test('declining East Road excludes both road repair and bandits when another task is possible',async()=>{
+ const {state,context}=await beginProcedural({},snap({...quietWorld,roadDamage:6,roadRaiders:6,missingTravelers:2,riftPressure:4}));
+ state.previousQuest={status:'abandoned',conditions:[{field:'roadRaiders'}]};
+ state.recentQuests=[state.previousQuest];
+ const scene=await proceduralScene(state,context,undefined,async(messages)=>{
+  const d=JSON.parse(messages[1].content);
+  assert(d.validPredicateExamples.every(h=>!['roadRaiders','roadDamage','missingTravelers'].includes(h.field)));
+  return JSON.stringify({narration:['The wizard needs your help.'],quest:{title:'Seal the rift',premise:'Stop the magical tear.',conditions:[{field:'riftPressure',op:'lte',value:0}]},choices:[]});
+ });
+ assert.equal(open(scene.token).quest.conditions[0].field,'riftPressure');
+});
+test('short rest after a completed quest restores four health, not after a decline',async()=>{
+ const {state}=await beginProcedural({},snap(quietWorld));state.player.hp=3;state.player.gold=8;state.pending={type:'end',canReturn:true};state.quest={status:'completed',conditions:[],history:[]};
+ const rested=proceduralTransition(state,{id:'return'});assert.equal(rested.state.player.hp,7);assert.equal(rested.state.player.gold,8);
+ state.quest.status='abandoned';assert.equal(proceduralTransition(state,{id:'return'}).state.player.hp,3);
 });

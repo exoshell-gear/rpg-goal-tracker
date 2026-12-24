@@ -53,12 +53,13 @@ export function proceduralTransition(previous,input={},random=()=>randomInt(1,21
  if(s.pending.type==='end'){
   if(input.id==='rest')return rest(s);
   if(input.id!=='return'||!s.pending.canReturn)throw Error('This adventure has ended.');
-  const recovered=s.player.hp===0;if(recovered)s.player.hp=EMERGENCY_HP;
-  const next=arrival(s);if(recovered)next.context.playerChanges={healthLost:-EMERGENCY_HP};return next;
+  const oldHp=s.player.hp;const recovered=oldHp===0;if(recovered)s.player.hp=EMERGENCY_HP;else if(s.quest?.status==='completed')s.player.hp=Math.min(s.player.maxHp,oldHp+4);
+  const next=arrival(s);if(s.player.hp!==oldHp)next.context.playerChanges={healthLost:oldHp-s.player.hp};return next;
  }
  if(s.pending.type==='choice'){
   const pick=s.pending.options.find(o=>o.id===input.id);if(!pick)throw Error('Choose an available action.');
   if(pick.command==='rest')return rest(s);
+  if(pick.command==='resupply'){s.location='village';s.pending=null;return {state:s,context:{event:'rested',outcome:{message:'You withdraw to Briarwatch to restock. Your task is still waiting for you.',changes:{}}}};}
   if(pick.command==='recheck'){s.pending=null;return {state:s,context:{event:'result',outcome:{message:'You check whether the situation has changed.',changes:{}}}};}
   if(pick.command==='abandon'){
    const result=resolveAction(s.world,s.player,s.quest,'abandon',null,s.location);Object.assign(s,{world:result.state,player:result.player,quest:result.quest,location:result.location});finish(s,'abandoned');return {state:s,context:{event:'end',outcome:result.outcome}};
@@ -81,7 +82,7 @@ export function proceduralTransition(previous,input={},random=()=>randomInt(1,21
  }
  throw Error('Invalid turn.');
 }
-const SYSTEM=`You're a friend running a fantasy tabletop game in Veronium. Briarwatch is a small frontier village in this world; Mara is its leader. Tell a connected story in ordinary spoken English. Use short, clear sentences, natural dialogue, and 25–60 words per turn (two short paragraphs, no more than 75 words). Don't assume the player already knows the world. Make the goal, danger and next decision obvious. No stats, menu, dice instructions, or fancy language. Private lore is author-only: use personalities and relationships through action and dialogue, not biography dumps. Never explain the wizard and dragon friendship. Only reveal a secret when relevant and earned. Rumors are speculation, not world state. Glowing mushrooms are fantasy objects. Do not invent NPC events, goods or assistance beyond locked facts.
+const SYSTEM=`You're a friend running a fantasy tabletop game in Veronium. Briarwatch is a small frontier village in this world; Mara is its leader. Tell a connected story in ordinary spoken English. For continued encounters use one short sentence or two, never repeat the setting or objective. Use dialogue, discoveries, rescue, negotiation, magic and relationships when they fit. Do not reduce a story to fighting if another meaningful approach is available. Use short, clear sentences, natural dialogue, and 25–60 words per turn (two short paragraphs, no more than 75 words). Don't assume the player already knows the world. Make the goal, danger and next decision obvious. No stats, menu, dice instructions, or fancy language. Private lore is author-only: use personalities and relationships through action and dialogue, not biography dumps. Never explain the wizard and dragon friendship. Only reveal a secret when relevant and earned. Rumors are speculation, not world state. Glowing mushrooms are fantasy objects. Do not invent NPC events, goods or assistance beyond locked facts.
 
 Never introduce a quest or issue gear in an END scene. When an approach fails, say it did not work THIS time. Never claim it is permanently impossible. If another approach is offered, it can be tried first; if no alternative exists, describe retrying with a different tactic. Never claim low food unless the current food is below three times population. Do not say a traveler is freed unless the exact effect changes missingTravelers. Do not compare speed between methods. On ARRIVAL and RESULT mention only approaches actually present in your returned choices. If the rift has returned after being sealed, explicitly say this is a new surge, not the old anchors inexplicably intact. Never narrate a reward amount at arrival. Completed quests always reward the player. Never mention the village treasury, coffers, budget, cash reserves, tax allocation, or any other behind-the-scenes finances. All world stats, inventory totals, pressure values, regional enemy totals, and resource accounting are private simulation information. Show their effects only through natural dialogue and events. A trader can say they need help or a wizard needs ingredients, never give stockpile totals. Only describe enemies actually visible in the scene. No numerical game mechanics in narration. Do not describe gains as units or speak in system language. If failure costs zero HP, the shield protects the hero and no injury occurs. No promise of raids, reinforcements, deaths, resource depletion or other world changes outside the locked result. In an ATTEMPT, stakes are exactly the listed success effect and failure HP cost; describe immediate danger, not a future event. No 'only way' claims. If healthBand is healthy, do not describe limping, staggering, severe wounds or exhaustion. If returning to a place mentioned in recentQuests or recentObjectives, acknowledge familiarity. Do not ask the player to scout or take another action that is not offered. Never describe resource expenditure on failure unless outcome.changes says so.
 
@@ -161,11 +162,24 @@ function makeOptions(s,offered,proposed=[]){
  if(!options.length){s.pending={type:'choice',options:[choice('a','Check for a new way forward','recheck'),choice('b',s.location==='village'?'Decline this quest':'Return to Mara and abandon the quest','abandon')]};return}
  const rest=restOption(s);
  options.push(choice(String.fromCharCode(97+options.length),s.location==='village'?'Decline this quest':'Return to Mara and abandon the quest','abandon'));if(rest)options.push(rest);
+ if(s.location!=='village'&&s.player.hp<s.player.maxHp&&!s.quest.history?.some(h=>h.action?.split(':')[1]===s.location&&['fight','ambush','intimidate','attack','ward','liberate','bargain'].includes(h.action?.split(':')[0])))options.push(choice('supplies','Return to the village for supplies','resupply'));
  s.pending={type:'choice',options};
 }
+const questTheme=f=>({roadRaiders:'road',roadDamage:'road',missingTravelers:'road',riftPressure:'rift',forestMonsters:'woods',woodsControl:'woods',wood:'woods',mana:'woods',elfMushrooms:'elves',elfAid:'elves',herbs:'witch',wizardReagents:'wizard',apprenticeMissing:'apprentice',dragonHunger:'dragon',dragonFavor:'dragon',goblinFighters:'goblins',control:'goblins',defense:'village',food:'farm',farmBlight:'farm',farmControl:'farm',mineControl:'mine',ore:'mine'})[f]||f;
 function hintsFor(s,all){
- const hints=conditionHints(s.world,all).filter(h=>h.field!=='riftPressure'||h.value===0),old=new Set(s.previousQuest?.conditions?.map(c=>c.field)||[]);
- const fresh=hints.filter(c=>!old.has(c.field));return fresh.length?fresh:hints;
+ const hints=conditionHints(s.world,all).filter(h=>h.field!=='riftPressure'||h.value===0);
+ const recent=s.recentQuests?.length?s.recentQuests:(s.previousQuest?[s.previousQuest]:[]);
+ const age=theme=>{const i=recent.findLastIndex(q=>q.conditions?.some(c=>questTheme(c.field)===theme));return i<0?recent.length+1:recent.length-i;};
+ const last=new Set(s.previousQuest?.conditions?.map(c=>questTheme(c.field))||[]);
+ const fresh=hints.filter(h=>!last.has(questTheme(h.field)));
+ if(!fresh.length&&s.previousQuest?.status==='abandoned')return [];
+ const pool=fresh.length?fresh:hints;
+ // Prioritize available character-driven work after a run of generic fighting/repairs.
+ const named=new Set(['elves','witch','wizard','apprentice','dragon']);
+ const characterWork=pool.filter(h=>named.has(questTheme(h.field))&&age(questTheme(h.field))>=3);
+ const selected=characterWork.length?characterWork:pool;
+ const maxAge=Math.max(...selected.map(h=>age(questTheme(h.field))));
+ return selected.filter(h=>age(questTheme(h.field))===maxAge);
 }
 function emergencyQuest(s,all,hints){
  for(const c of hints){
@@ -195,6 +209,10 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  const planning=ctx.event==='arrival'||ctx.event==='result'||ctx.event==='rested';
  const all=ctx.event==='arrival'?legalActions(s.world,s.player,s.location):(ctx.event==='result'||ctx.event==='rested')?viableActions(s.world,s.player,s.quest,s.location):[];
  const hints=ctx.event==='arrival'?hintsFor(s,all):[];
+ const repeatRift=ctx.attempt?.target==='riftPressure'&&s.quest?.history?.filter(h=>h.action?.includes(':rift:')).length>=(ctx.event==='attempt'?1:2);
+ if(repeatRift&&ctx.event==='attempt'){narration=[ctx.attempt.verb==='disrupt'?'You brace yourself and strike at the binding magic again.':ctx.attempt.verb==='unweave'?'You focus on the runes and try to undo their magic.':'You raise the crystals and focus on the tear.'];source='rules';}
+ if(repeatRift&&ctx.event==='result'){makeOptions(s,all,[]);narration=[ctx.outcome.message];source='rules';}
+
  if(ctx.event==='rested'&&all.length){makeOptions(s,all,[]);narration=[ctx.outcome.message,'You still need to '+listGoals(s)+'.'];source='rules';}
  if(ctx.event==='arrival'&&!hints.length){narration=quietOrWaiting(s);source='rules'}
  if(planning&&!all.length&&!narration){makeOptions(s,[],[]);narration=['The situation has changed. You cannot finish the remaining work right now. You can check again or return to Mara.'];source='rules'}
@@ -225,7 +243,7 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
     if(!proposal.title||!Array.isArray(proposal.conditions))console.warn('Procedural schema mismatch',Object.keys(raw),Object.keys(plan));
     if(proposal.conditions?.some(c=>c.field==='riftPressure'&&c.value!==0))throw Error('Keep the rift quest active until it is fully closed.');
     const q=validateQuest(s.world,s.player,proposal,s.location);
-    if(!q.conditions.some(c=>hints.some(h=>h.field===c.field)))throw Error('Choose a different current problem from the supplied examples.');
+    if(!q.conditions.every(c=>hints.some(h=>h.field===c.field)))throw Error('Choose a different current problem from the supplied examples.');
     const viable=viableActions(s.world,s.player,q,s.location);
     if(!viable.length)throw Error('No viable first action.');
     if(s.rewardEscrow!==undefined&&s.live){q.reward=8;q.rewardReserved=true;}s.quest=q;makeOptions(s,viable,raw.choices);
@@ -246,6 +264,7 @@ export async function proceduralScene(s,ctx,onNarration,provider=callDM){
  }
  if(!s.pending)throw Error('No valid action was prepared.');
  if(ctx.outcome?.climax&&source==='ai')narration=[ctx.outcome.climax,...narration];
+ if(ctx.event==='arrival'&&ctx.playerChanges?.healthLost<0)narration=['You take a short rest in Briarwatch and feel a little stronger.',...narration];
  narration=narration.map(playerText);
  s.turn++;const location=place(s,s.location),objective=title(s.quest);s.history.push({turn:s.turn,location,objective,event:ctx.event,action:ctx.attempt?.id,outcome:ctx.outcome?.message,narration});s.history=s.history.slice(-80);narration.forEach((t,i)=>onNarration?.(t,i));
  const a=s.pending,action=a.type==='choice'?{type:'choice',options:a.options.map(({id,label,value,command})=>{const act=command==='attempt'?all.find(x=>x.id===value)||legalActions(s.world,s.player,s.location).find(x=>x.id===value):null;return {id,label,...(act?{target:checkFor(s.player,act).target,risk:act.risk,}: {})}})}:a.type==='roll'?{type:'roll',die:20,reason:a.reason,...(a.check.rollCheck||checkFor(s.player,a.check))}:{...a,rest:restOption(s),nextWorldAt:s.nextWorldAt};

@@ -35,10 +35,10 @@ export function signals(s){
  add(n(s,'dragonHunger')>=5||n(s,'dragonFavor')<0,['dragonHunger','dragonFavor','forestMonsters','defense'],['hungry or hostile dragon'],'Raids and defense');
  if(s.loreVersion){
   const forestDanger=n(s,'forestMonsters')>=3||s.woodsControl==='goblins'||(s.goblinFront==='woods'&&n(s,'goblinFighters')>0);
-  add(forestDanger&&n(s,'herbs')<8,['herbs','forestMonsters','woodsControl'],['the witch cannot safely forage for healing herbs'],'Healing potion production slows');
-  add(forestDanger&&n(s,'elfMushrooms')<4&&n(s,'mooncaps')>0,['elfMushrooms','forestMonsters','woodsControl'],['High Elves are running low on glowing mushrooms'],'The witch loses her trade and the elves are harder to motivate');
+  add(forestDanger&&n(s,'herbs')<12,['herbs','forestMonsters','woodsControl'],['the witch cannot safely forage for healing herbs'],'Healing potion production slows');
+  add(forestDanger&&n(s,'elfMushrooms')<6&&n(s,'mooncaps')>0,['elfMushrooms','forestMonsters','woodsControl'],['High Elves are running low on glowing mushrooms'],'The witch loses her trade and the elves are harder to motivate');
   add(n(s,'goblinFighters')>0&&n(s,'elfMushrooms')>=2&&n(s,'elfAid')===0,['elfAid','goblinFighters','elfMushrooms'],['High Elves could provide military aid for mushrooms'],'Goblin raiding pressure');
-  add(n(s,'wizardReagents')<6&&n(s,'salvage')>0&&n(s,'goblinFighters')>0,['wizardReagents','goblinFighters'],['the wizard needs unusual materials found in dangerous salvage'],'Rare full-healing potion production');
+  add(n(s,'wizardReagents')<9&&n(s,'salvage')>0&&n(s,'goblinFighters')>0,['wizardReagents','goblinFighters'],['the wizard needs unusual materials found in dangerous salvage'],'Rare full-healing potion production');
   add(n(s,'apprenticeMissing')>0,['apprenticeMissing','goblinFighters','mineControl'],['Torren’s apprentice has not returned from the battlefield near the mine'],'A young apprentice is in danger');
  }
  return out;
@@ -104,10 +104,10 @@ export function legalActions(input,player,location='village'){
   if(n(s,'gold')>=4)add('bargain','road','missingTravelers','presence',9+localDanger(s,'road'),2,'Negotiate captive release',x=>{transfer(x,'gold','raiderLoot',4);delta(x,'missingTravelers',-2)});
  }
  if(n(s,'riftPressure')>0){
-  if(n(s,'mana')>=2&&s.mage>0)add('bind','rift','riftPressure','wits',6+Math.ceil(n(s,'riftPressure')/3),2,'Use the mage’s crystals to bind the rift',x=>{delta(x,'mana',-2);delta(x,'riftPressure',-5)});
-  if(s.mage>0)add('unweave','rift','riftPressure','wits',10+Math.ceil(n(s,'riftPressure')/3),3,'Follow the wizard’s instructions to undo the binding runes',x=>delta(x,'riftPressure',-2));
-  else add('unweave','rift','riftPressure','wits',12+Math.ceil(n(s,'riftPressure')/3),3,'Untangle the runes on the magical anchors',x=>delta(x,'riftPressure',-2));
-  add('disrupt','rift','riftPressure','might',13+Math.ceil(n(s,'riftPressure')/3),5,'Disrupt the magical anchors',x=>delta(x,'riftPressure',-3));
+  if(n(s,'mana')>=2&&s.mage>0)add('bind','rift','riftPressure','wits',6+Math.ceil(n(s,'riftPressure')/4),1,'Use the mage’s crystals to bind the rift',x=>{delta(x,'mana',-2);delta(x,'riftPressure',-8)});
+  if(s.mage>0)add('unweave','rift','riftPressure','wits',8+Math.ceil(n(s,'riftPressure')/4),2,'Follow the wizard’s instructions to undo the binding runes',x=>delta(x,'riftPressure',-6));
+  else add('unweave','rift','riftPressure','wits',10+Math.ceil(n(s,'riftPressure')/4),2,'Untangle the runes on the magical anchors',x=>delta(x,'riftPressure',-6));
+  add('disrupt','rift','riftPressure','might',9+Math.ceil(n(s,'riftPressure')/4),3,'Disrupt the magical anchors',x=>delta(x,'riftPressure',-6));
  }
  // Goblins are hostile raiders, never treaty partners. The player can drive off actual fighters.
  for(const at of new Set(['camp',s.goblinFront])){
@@ -117,8 +117,8 @@ export function legalActions(input,player,location='village'){
  if(s.control==='goblins'&&n(s,'goblinFighters')<=n(s,'warriors')+2)add('attack','village','control','might',12+Math.ceil(n(s,'goblinFighters')/2),4,'Drive the occupying goblins out of Briarwatch',x=>{set(x,'control','villagers');set(x,'farmControl','villagers');set(x,'mineControl','villagers');set(x,'woodsControl','shared');set(x,'relations','uneasy');set(x,'phase','preparing');set(x,'goblinFront','camp')});
  if(s.loreVersion){
   const danger=localEnemies(s,'woods'),woodsThreat=danger>0||s.woodsControl==='goblins';
-  if(woodsThreat&&s.woodsControl!=='goblins'&&n(s,'herbs')<8)add('protect','woods','herbs','might',8+danger+weather,3,'Protect the witch while she gathers healing herbs',x=>delta(x,'herbs',4));
-  if(n(s,'elfMushrooms')<4&&n(s,'mooncaps')>0&&s.woodsControl!=='goblins'&&woodsThreat){
+  if(woodsThreat&&s.woodsControl!=='goblins'&&n(s,'herbs')<12)add('protect','woods','herbs','might',8+danger+weather,3,'Protect the witch while she gathers healing herbs',x=>delta(x,'herbs',4));
+  if(n(s,'elfMushrooms')<6&&n(s,'mooncaps')>0&&s.woodsControl!=='goblins'&&woodsThreat){
    add('recover','woods','elfMushrooms','wits',8+danger+weather,3,'Recover glowing mushrooms from the dangerous woods for the High Elves',x=>{const k=Math.min(3,n(x,'mooncaps'));delta(x,'mooncaps',-k);delta(x,'elfMushrooms',k)});
    add('protect','woods','elfMushrooms','might',8+danger+weather,3,'Escort the witch to gather mushrooms for the High Elves',x=>{const k=Math.min(3,n(x,'mooncaps'),Math.floor(n(x,'elfGold')/3));delta(x,'mooncaps',-k);delta(x,'elfMushrooms',k);transfer(x,'elfGold','witchGold',k*3)});
   }
@@ -126,7 +126,7 @@ export function legalActions(input,player,location='village'){
    const at=localGoblins(s,s.goblinFront)>0?s.goblinFront:'camp',count=localGoblins(s,at);
    if(count>0)add('enlist','village','elfAid','presence',9,1,'Convince the High Elves to scatter a goblin raiding party',x=>{delta(x,'elfMushrooms',-2);delta(x,'elfAid',2);const hit=Math.min(6,count);removeGoblins(x,at,hit);delta(x,'goblinWorkers',hit)});
   }
-  if(n(s,'wizardReagents')<6&&n(s,'salvage')>0&&n(s,'goblinFighters')>0)add('recover',s.goblinFront==='village'?'camp':s.goblinFront,'wizardReagents','wits',9+localGoblins(s,s.goblinFront),3,'Recover unusual magical salvage for the wizard near a goblin-held battlefield',x=>{const k=Math.min(3,n(x,'salvage'));delta(x,'salvage',-k);delta(x,'wizardReagents',k)});
+  if(n(s,'wizardReagents')<9&&n(s,'salvage')>0&&n(s,'goblinFighters')>0)add('recover',s.goblinFront==='village'?'camp':s.goblinFront,'wizardReagents','wits',9+localGoblins(s,s.goblinFront),3,'Recover unusual magical salvage for the wizard near a goblin-held battlefield',x=>{const k=Math.min(3,n(x,'salvage'));delta(x,'salvage',-k);delta(x,'wizardReagents',k)});
   if(n(s,'apprenticeMissing')>0){
    add('rescue','mine','apprenticeMissing','wits',10+localGoblins(s,'mine'),3,'Find Torren’s missing apprentice and guide him home',x=>delta(x,'apprenticeMissing',-1));
    add('escort','mine','apprenticeMissing','might',11+localGoblins(s,'mine'),4,'Lead a guard patrol to bring Torren’s apprentice home',x=>delta(x,'apprenticeMissing',-1));
@@ -192,6 +192,7 @@ export function viableActions(s,p,q,location='village'){
  const all=legalActions(s,p,location).filter(a=>(a.verb!=='ambush'||!alerted(q,a))&&(a.verb!=='offer'||a.at!=='peak'||q.conditions.some(c=>['dragonHunger','dragonFavor'].includes(c.field))||q.conditions.some(c=>c.field==='forestMonsters')&&n(s,'dragonHunger')>=5&&n(s,'forestMonsters')>=3&&location==='peak')).map(a=>({...a,progress:score(s)-score(simulate(s,a))})).filter(a=>a.progress>0||(['herbs','elfMushrooms','elfAid','wizardReagents','apprenticeMissing'].includes(a.target)?(a.target==='elfMushrooms'&&q.conditions.some(c=>c.field==='elfAid')||a.target==='elfAid'&&q.conditions.some(c=>c.field==='goblinFighters')):Object.keys(a.effect).some(k=>fields.has(k)))).sort((a,b)=>b.progress-a.progress);
  const last=q.history?.at(-1), failed=last&&!last.success&&all.find(a=>a.id===last.action);
  // Only suspend an approach if another action can make progress. Never create a dead end.
+ if(failed?.target==='riftPressure')return all;
  if(failed&&all.filter(a=>a.id!==failed.id&&a.progress>0).length>=2)return all.filter(a=>a.id!==failed.id);
  if(failed) return all.map(a=>a.id===failed.id?{...a,dc:Math.min(20,a.dc+2),retryPenalty:2}:a);
  return all;
@@ -212,7 +213,7 @@ function resultLine(before,after,a){
  }
  if(f==='missingTravelers')return 'You secure the release of '+storyNumber(count(f))+' captive '+(count(f)===1?'traveler.':'travelers.')+(n(after,f)?' Others are still captive.':' No captives remain.');
  if(f==='riftPressure'){
-  const act=k==='disrupt'?'Your blow cracks the stone anchor.':k==='unweave'?'You trace the runes in reverse. Their light fades.':'The crystals flare and the magic bends inward.';
+  const act=k==='disrupt'?'Your blow shatters the anchor’s binding magic.':k==='unweave'?'You trace the runes in reverse. Their light fades.':'The crystals flare and the magic bends inward.';
   return act+' '+(n(after,f)>0?'The rift shrinks, but unstable magic still spills through.':'The tear closes with a final flash. Ashen Hollow falls silent.');
  }
  if(f==='defense')return 'You keep the danger at bay while the builders strengthen the barricades.';
