@@ -3,6 +3,7 @@
 import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
 import {WITCH} from './witch.js';
 import {MORE} from './more.js';
+import {learn} from './know.js';
 import {BOY} from './boy.js';
 const PEOPLE={
  mara:['A woman named Mara comes to see you. She is in charge of this village.','Mara comes to see you.'],
@@ -15,7 +16,7 @@ const PEOPLE={
  miner:['A man covered in dust stops you. He is one of the miners who dig iron for the village.','One of the miners stops you.'],
  boy:['A boy runs up to you. He is learning to be a blacksmith. Beside him walks a magical wolf that is as tall as a cow, and it licks your whole arm.','The blacksmith’s boy runs up to you, and the wolf is right behind him.']
 };
-export function meet(s,who){const first=!s.met.includes(who);if(first)s.met.push(who);return PEOPLE[who][first?0:1];}
+export function meet(s,who){const first=!s.met.includes(who);if(first){s.met.push(who);learn(s,PEOPLE[who][0]);}return PEOPLE[who][first?0:1];}
 const mush=(w,s)=>s.player.mushrooms>0;
 const cow=n=>`${num(n).toLowerCase()} ${n===1?'cow':'cows'}`;
 export const QUESTS={

@@ -7,7 +7,7 @@ test('hundreds of heroes play thousands of turns, and every line is complete',()
  const ends={},per={},rolls=[];let r0=0;
  for(let i=1;i<=400;i++){const w=pass(newWorld(i*13),i%900),cls=['Warrior','Mage','Rogue'][i%3];let r=begin({mode:'custom',className:cls,name:'Test'},w),s=r.state;const rand=n=>1+Math.floor(Math.random()*n);
   for(let t=0;t<60;t++){
-   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=5);for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<110,p)}
+   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=6);for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<170,p)}
    assert(!/\b(dice|roll|DC|odds)\b/.test(JSON.stringify(sc.action.options||'')));sane(w);
    const a=sc.action;let input;
    if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>=0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls||1)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}
@@ -44,4 +44,17 @@ test('the boy can be found in every way, and everyone can be visited',async()=>{
   if(path.at(-1)==='completed'){types.add(path[0]);paths.add(path.join())}}
  assert.equal(types.size,5);const w=pass(newWorld(3),200),r=begin({name:'T',mode:'custom'},w);let c=0;for(const id of Object.keys(VISITS))for(let i=0;i<9;i++){const t=visit(r.state,w,id);assert(t.length>20&&!/undefined/.test(t));c++}
  console.log('boy: different ways to finish',paths.size);
+});
+test('a brand new player is never told about anyone who has not been introduced',async()=>{
+ const {FACTS}=await import('../lib/know.js');const bad={};let players=0;const lens=[];
+ for(let i=0;i<4000;i++){const w=pass(newWorld(i*3+1),i%1300);if(i%4===0){w.witch.at=['captive','hiding','lost','hurt'][i%16/4|0];w.witch.since=w.tick}if(i%9===0){w.boy.at='missing';w.boy.since=w.tick}
+  let r=begin({mode:'custom',name:'N',className:['Warrior','Mage','Rogue','Merchant'][i%4]},w),told='';players++;
+  for(let t=0;t<14;t++){const a=r.scene.action,page=r.scene.narration.join(' ')+(a.options?' '+a.options.map(o=>o.label).join('. '):'');if(t===0)lens.push(r.scene.narration.join(' ').split(' ').length);
+   for(const [k,[re]] of Object.entries(FACTS)){if(re.test(told))continue;const at=page.search(re);if(at<0)continue;
+    const ok={mara:/Mara is the woman|A woman named Mara/,smith:/The village has an old blacksmith|He is the village blacksmith|The blacksmith has a helper|learning to be a blacksmith/,boy:/The blacksmith has a helper|A boy runs up/,wolf:/magical wolf that is as tall/,witch:/The village has a witch|She is the village witch/,wizard:/A wizard lives|He is a wizard/,elves:/High elves live/,dragon:/[Aa] (hungry )?dragon lives/,shop:/only one shop|runs the only shop/,healer:/healing house for people|She is a healer|where people who are hurt/,orcs:/Orcs camp near|Orcs in the woods/}[k].exec(page);
+    if(!ok||ok.index>at+80)(bad[k]??=[]).push(page.slice(Math.max(0,at-90),at+60));}
+   told+=' '+page;if(/” “/.test(page.replace(/[^.!?]” “/g,'')))(bad.quotes??=[]).push(page.slice(0,200));
+   if(a.type==='roll')r=turn(r.state,{auto:true},w);else if(a.type==='end')r=turn(r.state,{id:'return'},w);else{const o=a.options.filter(x=>x.id!=='decline');r=turn(r.state,{id:(o.length?o:a.options)[Math.floor(Math.random()*(o.length||1))].id},w)}}}
+ lens.sort((a,b)=>a-b);console.log('new players',players,'first screen words: median',lens[lens.length>>1],'longest',lens.at(-1));
+ for(const [k,v] of Object.entries(bad))console.log('NOT INTRODUCED',k,v.length,v.slice(0,2));assert.deepEqual(Object.keys(bad),[]);
 });
