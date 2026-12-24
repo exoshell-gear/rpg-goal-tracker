@@ -2,6 +2,10 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {newWorld,pass,log,HOUR_MS,VERSION} from './sim.js';
 import {begin,turn,sealed} from './play.js';
+import {QUESTS} from './quests.js';
+// A new world lives for five weeks before anybody plays in it, and it opens at a moment when at least two real problems are going on.
+export const troubles=w=>{const s={recent:[],met:[],mem:{},player:{mushrooms:0,items:{}}};return Object.entries(QUESTS).filter(([id,q])=>!['patrol','wizard','family','herbs'].includes(id)&&q.when(w,s)).map(([id])=>id);};
+export function grownWorld(seed){const w=pass(newWorld(seed),35*24-6);for(let i=0;i<14*24&&troubles(w).length<2;i++)pass(w,1);return w;}
 let pool;
 async function database(){if(!process.env.WORLD_DATABASE_URL)throw Error('The world is not connected.');if(!pool){const {default:pg}=await import('pg');pool=new pg.Pool({connectionString:process.env.WORLD_DATABASE_URL,max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:5000});}return pool;}
 // Runs one piece of work on the world while nobody else can touch it.
@@ -10,7 +14,7 @@ async function withWorld(db,work){
  try{
   await c.query('BEGIN');
   let row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];
-  if(!row){const w=pass(newWorld(),42);await c.query("INSERT INTO world.living(id,state,skipped) VALUES('briarwatch',$1,$2) ON CONFLICT DO NOTHING",[JSON.stringify(w),w.tick]);row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];}
+  if(!row){const w=grownWorld();await c.query("INSERT INTO world.living(id,state,skipped) VALUES('briarwatch',$1,$2) ON CONFLICT DO NOTHING",[JSON.stringify(w),w.tick]);row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];}
   const w=row.state,real=Math.floor((new Date(row.now)-new Date(row.epoch))/HOUR_MS),due=real+row.skipped;if(w.tick<due)pass(w,due-w.tick);
   const out=await work(c,w,{nextAt:new Date(new Date(row.epoch).getTime()+(real+1)*HOUR_MS).toISOString(),serverTime:new Date(row.now).toISOString()});
   // Anything that made time pass faster than real time is remembered as skipped hours.

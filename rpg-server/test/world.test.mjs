@@ -63,3 +63,5 @@ test('every visit says who you are visiting, and every failed try says where thi
  for(const [id,v] of Object.entries(VISITS))assert(({smith:/blacksmith/,wolf:/wolf/,witch:/witch/,mara:/Mara/,wizard:/wizard/,elves:/elves/})[id].test(v.go),id);
  for(const [id,q] of Object.entries(QUESTS))for(const st of Object.keys(q.stages)){if(['0','search','talk'].includes(st))continue;assert(!/You still have to (find|get back)/.test(bridge({id,stage:st,seed:1,rolls:0,goal:q.goal instanceof Function?'x':q.goal},false)),id+':'+st);}
 });
+
+test('a new world opens in the middle of trouble, and it is still standing',async()=>{const {grownWorld,troubles}=await import('../lib/store.js');let ok=0;for(let i=1;i<=300;i++){const w=grownWorld(i*31);sane(w);assert(w.folk>=8&&w.tick>=840);if(troubles(w).length>=2)ok++;}console.log('worlds that open with two or more problems',ok,'of 300');assert(ok>=285);});
