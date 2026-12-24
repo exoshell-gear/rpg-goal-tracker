@@ -58,7 +58,7 @@ export function goalBrief(g){
  const names={travelers:'Rescue the missing travelers',apprentice:'Rescue Torren’s apprentice',couriers:'Rescue the missing couriers',rift:'Seal the rift at Ashen Hollow','road-surface':'Protect the crew until the East Road is repaired',defenses:'Protect the builders while they reinforce the barricades',tribute:'Get the food convoy safely to the dragon','dragon-hunger':'Feed the hungry dragon','dragon-trust':'Earn the dragon’s trust','dragon-scale':'Obtain a shed scale with the dragon’s permission and deliver it to Auren'};
  if(names[g.id])return names[g.id];
  if(g.kind==='hostile')return 'Drive the '+g.name.toLowerCase()+' out of the area';
- if(g.kind==='occupation')return 'Restore safe access to '+g.at;
+ if(g.kind==='occupation')return 'Restore safe access to '+({village:'Briarwatch',farm:'Barleybrook Farm',woods:'Moonbarrow Woods',mine:'Ironhill Mine'}[g.at]||g.at);
  if(g.kind==='resource')return 'Get '+resourceName(g)+' safely back to Briarwatch';
  return g.name;
 }
@@ -74,9 +74,13 @@ export function questObjectives(s){return (s.quest?.goals||[]).map(g=>({label:go
 export function readAmount(w,o){if(o.local&&o.field==='goblinFighters')return geography(w).map.units.filter(x=>x.at===o.at&&x.faction==='goblin fighters').reduce((n,x)=>n+x.count,0);return w[o.field];}
 export function goalMet(w,g){const v=readAmount(w,g);return g.goal.op==='eq'?v===g.goal.value:g.goal.op==='lte'?Number(v||0)<=g.goal.value:Number(v||0)>=g.goal.value;}
 export const goalsMet=(w,q)=>!!q?.goals?.length&&q.goals.every(g=>goalMet(w,g));
-export const targetById=(s,id)=>worldObjects(s.world).find(o=>o.id===id);
+// A contracted job does not evaporate merely because the player dealt with its
+// danger. Keep the agreed target available until its actual goal is met.
+export const targetById=(s,id)=>worldObjects(s.world).find(o=>o.id===id)||[...(s.quest?.goals||[]),s.agreement?.goal].find(o=>o?.id===id&&['work','resource'].includes(o.kind)&&!goalMet(s.world,o));
 export function opportunities(s,feasible=()=>true){
- const all=worldObjects(s.world).filter(o=>o.goal&&!goalMet(s.world,o)&&feasible(o));
+ const objects=worldObjects(s.world);
+ // Routine repairs without an actual local threat are the villagers' job.
+ const all=objects.filter(o=>o.goal&&!goalMet(s.world,o)&&(o.kind!=='work'||objects.some(t=>t.at===o.at&&t.kind==='hostile')&&geography(s.world).map.nodes.find(n=>n.id===o.at)?.control!=='goblins')&&feasible(o));
  const rejects=new Set((s.rejected||[]).filter(r=>r.tick===(s.snapshotTick||0)).flatMap(r=>r.ids));
  const completed=new Set((s.recentQuests||[]).filter(q=>q.status==='completed'&&(s.snapshotTick||0)-(q.tick||0)<3).flatMap(q=>q.goalIds||[]));
  const eligible=all.filter(o=>!rejects.has(o.id)&&(!completed.has(o.id)||o.kind==='captives'||o.id==='dragon-hunger'));

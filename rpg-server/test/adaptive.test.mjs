@@ -257,10 +257,73 @@ test('resource adventures let the hero protect gatherers, who deliver supplies t
  const s=await hero();q(s,['mushrooms']);s.location='woods';
  const old=s.world.elfMushrooms,source=s.world.mooncaps;
  const g=compileAction(s,proposal('act','mushrooms','Escort',{method:'guard'}));
- assert.match(g.label,/Protect the witch/);
- const r=executeAdaptive(s,g,max);
+ assert.match(g.label,/Secure a path/);
+ const first=executeAdaptive(s,g,max);
+ assert.equal(s.quest.status,'active');assert.equal(s.world.elfMushrooms,old);assert.equal(s.world.mooncaps,source);
+ assert(s.encounters.mushrooms.secured);assert.match(first.context.outcome.message,/begins?|begin gathering/);
+ const finish=compileAction(s,proposal('act','mushrooms','Escort',{method:'guard'}));
+ assert.match(finish.label,/Protect the witch/);
+ const r=executeAdaptive(s,finish,max);
  assert.equal(s.world.elfMushrooms,old+3);
  assert.equal(s.world.mooncaps,source-3);
  assert.equal(s.cargo.length,0);assert.equal(s.quest.status,'completed');
  assert.match(r.context.outcome.message,/witch gathers glowing mushrooms.*safely back/i);
+});
+
+test('occupation requires dealing with the actual fighters, securing the entrances, and restoring access',async()=>{
+ const s=await hero();s.world=geography({...s.world,control:'goblins',goblinFront:'village',goblinFrontCount:7,goblinFighters:12});q(s,['village-access']);
+ const fight=proposal('act','village-access','Liberate everything',{method:'force'});
+ const scout=proposal('act','village-access','Scout',{method:'stealth'});
+ const opened=executeAdaptive(s,scout,max);assert.match(opened.context.outcome.message,/positions/);assert.equal(s.world.goblinFrontCount,7);assert.equal(s.world.control,'goblins');
+ assert.throws(()=>compileAction(s,scout),/already know/);
+ const r=executeAdaptive(s,fight,max);assert(r.context.outcome.encounter.remaining>0);assert.equal(s.world.control,'goblins');assert.equal(s.quest.status,'active');assert.equal(s.player.gold,0);
+ assert.throws(()=>compileAction(s,proposal('act','village-access','Secure',{method:'guard'})),/patrols/);
+ while(s.world.goblinFrontCount>0)executeAdaptive(s,fight,max);
+ assert.equal(s.world.control,'goblins');assert.equal(s.world.goblinFighters,5);
+ const secure=proposal('act','village-access','Secure',{method:'guard'});
+ const perimeter=executeAdaptive(s,secure,max);assert.match(perimeter.context.outcome.message,/waiting/);assert.equal(s.world.control,'goblins');assert.equal(s.quest.status,'active');
+ assert.match(compileAction(s,secure).label,/villagers return/);
+ executeAdaptive(s,secure,max);assert.equal(s.world.control,'villagers');assert.equal(s.quest.status,'completed');assert(s.player.gold>0);
+});
+test('no invisible occupying fighters are spawned, and no one-click liberation even when patrols are elsewhere',async()=>{
+ const s=await hero();s.world=geography({...s.world,control:'goblins',goblinFront:'camp'});q(s,['village-access']);
+ assert.throws(()=>compileAction(s,proposal('act','village-access','Fight',{method:'force'})),/No occupying patrols/);
+ const a=proposal('act','village-access','Scout',{method:'scout'});
+ executeAdaptive(s,a,max);assert.equal(s.world.control,'goblins');assert.equal(s.world.goblinFighters,4);
+ executeAdaptive(s,a,max);assert.equal(s.world.control,'villagers');assert.equal(s.world.goblinFighters,4);
+});
+test('repair encounter does not consume materials or pay rewards until the crew actually works',async()=>{
+ const s=await hero();q(s,['road-surface']);s.location='road';const wood=s.world.wood;
+ const a=proposal('act','road-surface','Guard',{method:'guard'});
+ executeAdaptive(s,a,max);assert.equal(s.world.roadDamage,4);assert.equal(s.world.wood,wood);assert.equal(s.quest.status,'active');
+ const fail=executeAdaptive(s,a,()=>1);assert.equal(fail.context.lastRoll.success,false);assert.equal(s.world.roadDamage,4);assert.equal(s.world.wood,wood);assert.equal(s.player.gold,0);assert(s.player.hp<s.player.maxHp);
+ executeAdaptive(s,a,max);assert.equal(s.world.roadDamage,0);assert.equal(s.world.wood,wood-2);assert.equal(s.quest.status,'completed');
+});
+test('routine undefended repair work is excluded from heroic opportunities',async()=>{
+ const s=await hero();s.world=geography({...s.world,defense:10,roadRaiders:0,roadDamage:4});
+ assert(!opportunities(s).some(o=>['defenses','road-surface'].includes(o.id)));
+});
+test('a secured site survives serialization but is not magically secured after leaving it',async()=>{
+ const s=await hero();q(s,['mushrooms']);s.location='woods';
+ executeAdaptive(s,proposal('act','mushrooms','Scout',{method:'scout'}),max);
+ const scene=await adaptiveScene(s,{event:'result'},undefined,planner([],[],['The witch crouches beside the grove.']));
+ const saved=open(scene.token);assert(saved.encounters.mushrooms.secured);
+ executeAdaptive(saved,proposal('travel','village','Go back'),max);
+ assert(!saved.encounters.mushrooms.secured);
+});
+test('guards can actually be recruited to help free occupied Briarwatch',async()=>{
+ const s=await hero();s.world=geography({...s.world,control:'goblins',goblinFront:'village',goblinFrontCount:4});q(s,['village-access']);s.contact='guards';
+ const a=proposal('recruit','guards','Share',{term:'share'});executeAdaptive(s,a,max);
+ assert.equal(s.player.party[0].id,'guards');
+});
+test('clearing the threat is a real alternate route to the gathering objective',async()=>{
+ const s=await hero();s.world=geography({...s.world,forestMonsters:1});q(s,['mushrooms']);s.location='woods';
+ executeAdaptive(s,proposal('act','monsters','Attack',{method:'force'}),max);assert.equal(s.world.forestMonsters,0);
+ assert.equal(s.quest.status,'active');
+ executeAdaptive(s,proposal('act','mushrooms','Protect',{method:'guard'}),max);assert.equal(s.quest.status,'completed');
+});
+test('failing an encounter at critical health cannot pay a completion reward',async()=>{
+ const s=await hero();q(s,['road-surface']);s.location='road';s.player.hp=1;
+ const r=executeAdaptive(s,proposal('act','road-surface','Secure',{method:'guard'}),()=>1);
+ assert.equal(s.quest.status,'failed');assert.equal(s.world.roadDamage,4);assert.equal(s.player.gold,0);assert.equal(s.player.xp,0);assert.match(r.context.outcome.message,/collapse/);
 });

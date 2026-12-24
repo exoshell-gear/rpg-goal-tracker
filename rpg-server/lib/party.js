@@ -8,7 +8,7 @@ const roster=[
 const leases=s=>Object.values(s.world.expeditionParties||{}).filter(l=>l.expires>(s.snapshotTick||0));
 const key=s=>s.liveId||'local';
 export function partyOptions(s,actions=[]){
- if(s.location!=='village'||s.pending?.type==='roll'||s.quest?.status!=='active'||s.world.control!=='villagers'||(s.player.party?.length||0)>=2)return [];
+ if(s.location!=='village'||s.pending?.type==='roll'||s.quest?.status!=='active'||(s.world.control!=='villagers'&&!s.quest.goals?.some(g=>g.kind==='occupation'&&g.at==='village'))||(s.player.party?.length||0)>=2)return [];
  const held=leases(s),used=new Set(held.flatMap(l=>l.members||[])),guardCount=held.reduce((n,l)=>n+(l.guards||0),0);
  return roster.filter(r=>!s.player.party?.some(p=>p.id===r.id)&&(!actions.length||actions.some(a=>r.skills.includes(a.skill)))&&(r.id==='guards'?s.world.warriors-guardCount-(s.world.dragonConvoyGuards||0)>=3:!used.has(r.id))&&(!r.stock||s.world[r.stock]>=r.cost)&&(r.id!=='wizard'||s.world.mage>0)&&(r.id!=='elves'||!s.world.elfAid)&&(r.id!=='witch'||!s.quest.conditions.some(c=>['herbs','elfMushrooms'].includes(c.field)))).map(({id,name,desc})=>({id,name,desc}));
 }

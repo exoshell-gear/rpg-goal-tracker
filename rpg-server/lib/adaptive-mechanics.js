@@ -11,14 +11,14 @@ const rollDefault=sides=>randomInt(1,sides+1);
 const methods={
  force:{skill:'might',risk:4,verb:'fight'},ambush:{skill:'wits',risk:2,verb:'ambush'},stealth:{skill:'wits',risk:2},distract:{skill:'presence',risk:2},trap:{skill:'wits',risk:1},intimidate:{skill:'presence',risk:3},guard:{skill:'might',risk:3},scout:{skill:'wits',risk:1},study:{skill:'wits',risk:2},magic:{skill:'wits',risk:1,verb:'ward'},persuade:{skill:'presence',risk:1},ransom:{skill:'presence',risk:2},trade:{skill:'presence',risk:1},escort:{skill:'might',risk:3}
 };
-const kindMethods={hostile:['force','ambush','distract','trap','intimidate','magic'],captives:['stealth','distract','force','ransom'],magic:['study','magic','force'],work:['guard','scout'],resource:['guard','scout','stealth'],convoy:['escort','scout'],occupation:['force','stealth','magic']};
+const kindMethods={hostile:['force','ambush','distract','trap','intimidate','magic'],captives:['stealth','distract','force','ransom'],magic:['study','magic','force'],work:['guard','scout'],resource:['guard','scout','stealth'],convoy:['escort','scout'],occupation:['force','stealth','magic','guard','scout']};
 export const VERBS={
  travel:'Move to a known map location. No roll or remote effect.',
  talk:'Approach a real character at their location. Opens a conversation.',
  recruit:'Negotiate support with a person you are talking to. Terms: share, free, gift, favor; NPC may refuse.',
  claim:'Ask a contacted NPC to honor an agreed favor that is already fulfilled.',
  investigate:'Scout a local object for information and a bonus on the next check. Cannot resolve it.',
- act:'Resolve the local problem using a method for its kind. For captives every act tries to free them; use investigate to scout without a rescue. Hostile distract drives some enemies away permanently, trap uses carried rope to snare enemies, intimidate demands that raiders leave (not available against other enemies). Label is compiled from the real effect.',
+ act:'Perform one concrete maneuver in the local encounter, not an entire quest. Work, protection, convoy and occupation encounters have persistent progress. For captives every act tries to free them; use investigate to scout without a rescue. Hostile distract drives some enemies away permanently, trap uses carried rope to snare enemies, intimidate demands that raiders leave (not available against other enemies). Label is compiled from the real effect.',
  dragon:'Ask the dragon for a real capability: feed, hunt, request-scale, reassure. Must be at the peak.',
  deliver:'Deliver cargo already collected to the relevant recipient in Briarwatch.',
  shop:'Buy an actual available item at the village shop.',
@@ -33,10 +33,41 @@ function relevant(s,o){
  const gs=activeGoals(s);
  return gs.some(g=>g.id===o.id||g.at===o.at&&['hostile','occupation'].includes(o.kind))||s.agreement?.npc===o.id||o.kind==='dragon'&&gs.some(g=>g.actor==='dragon'||g.id==='monsters')||s.cargo?.some(c=>c.id===o.id);
 }
+// Encounter progress belongs to the expedition, not the autonomous world. Only
+// the final, verified action changes control or delivers the workers' output.
+const localThreats=(s,o)=>worldObjects(s.world).filter(x=>x.at===o.at&&x.kind==='hostile');
+const defenders=(s,o)=>localThreats(s,o).filter(x=>x.field==='goblinFighters');
+const encounterState=(s,o)=>s.encounters?.[o.id]||{};
+const staged=o=>['work','resource','convoy','occupation'].includes(o.kind)&&!o.actor;
+function phase(s,o){
+ const e=encounterState(s,o),threats=localThreats(s,o);
+ if(o.kind==='occupation')return defenders(s,o).length?'opposition':e.secured?'handover':'secure';
+ if(o.kind==='work')return e.secured?'protect':'secure';
+ if(o.kind==='resource')return threats.length&&!e.secured?'secure':'protect';
+ if(o.kind==='convoy')return e.secured?'escort':'secure';
+ return null;
+}
+function phaseLabel(s,o,method){
+ const stage=phase(s,o),n=nameAt(s,o.at);
+ if(o.kind==='occupation'){
+  if(stage==='opposition')return ({force:'Attack the occupying goblins',magic:'Drive back the occupying goblins with magic',stealth:'Slip past patrols to scout their positions'})[method];
+  if(stage==='secure')return method==='scout'?'Search for remaining patrols':'Secure the entrances to '+n;
+  return method==='scout'?'Guide the villagers back through the secured route':'Hold the entrances while villagers return';
+ }
+ if(o.kind==='work'&&stage==='secure')return method==='scout'?'Scout the repair site for danger':'Secure the repair site for the builders';
+ if(o.kind==='work'&&stage==='protect')return method==='scout'?'Watch the approaches while the builders work':'Guard the builders while they finish the repairs';
+ if(o.kind==='resource'&&stage==='secure'&&method!=='stealth')return method==='scout'?'Scout a safe route to '+resourceName(o):'Secure a path for the gathering party';
+ if(o.kind==='convoy'&&stage==='secure')return method==='scout'?'Scout the convoy route through the woods':'Secure the convoy’s route through the woods';
+ return actionLabel(o,method);
+}
 const availableAllies=s=>partyOptions(s.quest?s:{...s,quest:{status:'active',conditions:[]}},[]); // actual shared-world availability
 export function actionContext(s){
- const objects=worldObjects(s.world),goals=activeGoals(s);
- return {location:s.location,contact:s.contact||null,party:s.player.party||[],availableAllies:availableAllies(s).map(x=>x.id),agreement:s.agreement||null,contactOffers:conversationOffers(s).map(({verb,target,term,favor,label})=>({verb,target,term,favor,label})),cargo:s.cargo||[],knownIntel:s.intel||[],alerted:s.alerted||[],goals:goals.map(g=>({id:g.id,done:goalMet(s.world,g)})),objects:objects.map(({field,source,cost,workers,...o})=>({...o,related:relevant(s,o),...(o.kind==='work'?{materialsReady:Object.entries(cost||{}).every(([k,v])=>count(s.world,k)>=v)}:{})})),shop:townServices(s)?.shop?.filter(g=>g.stock&&s.player.gold>=g.price).map(({id,name,price})=>({id,name,price}))||[],items:townServices(s)?.consumables?.map(({id,name})=>({id,name}))||[]};
+ const objects=worldObjects(s.world),goals=activeGoals(s);for(const g of goals){if(!objects.some(o=>o.id===g.id)){const o=targetById(s,g.id);if(o)objects.push(o);}}
+ const legalLocalActions=s.quest?.status==='active'?objects.filter(o=>o.at===s.location&&relevant(s,o)).flatMap(o=>[
+  ...(METHODS[o.kind]||[]).map(method=>({verb:'act',target:o.id,method,label:'Act'})),
+  {verb:'investigate',target:o.id,label:'Scout'}
+ ]).flatMap(raw=>{try{const {verb,target,method,label,skill,risk}=compileAction(s,raw);return [{verb,target,method,label,skill,risk}];}catch{return [];}}):[];
+ return {legalLocalActions,location:s.location,contact:s.contact||null,party:s.player.party||[],availableAllies:availableAllies(s).map(x=>x.id),agreement:s.agreement||null,contactOffers:conversationOffers(s).map(({verb,target,term,favor,label})=>({verb,target,term,favor,label})),cargo:s.cargo||[],knownIntel:s.intel||[],encounters:objects.filter(o=>staged(o)&&relevant(s,o)).map(o=>({id:o.id,phase:phase(s,o),progress:encounterState(s,o),threats:localThreats(s,o).map(t=>({id:t.id,name:t.name,amount:t.amount}))})),alerted:s.alerted||[],goals:goals.map(g=>({id:g.id,done:goalMet(s.world,g)})),objects:objects.map(({field,source,cost,workers,...o})=>({...o,related:relevant(s,o),...(o.kind==='work'?{materialsReady:Object.entries(cost||{}).every(([k,v])=>count(s.world,k)>=v)}:{})})),shop:townServices(s)?.shop?.filter(g=>g.stock&&s.player.gold>=g.price).map(({id,name,price})=>({id,name,price}))||[],items:townServices(s)?.consumables?.map(({id,name})=>({id,name}))||[]};
 }
 const fail=(m)=>{throw Error(m)};
 function route(w,from,to){const seen=new Set([from]),q=[from];while(q.length){const a=q.shift();if(a===to)return true;for(const e of w.map.links){const b=e[0]===a?e[1]:e[1]===a?e[0]:null;if(b&&!seen.has(b)){seen.add(b);q.push(b)}}}return false;}
@@ -129,6 +160,13 @@ export function compileAction(s,raw){
   return {...a,roll:true,skill:'presence',dc:cap(10+Math.floor(count(w,'dragonHunger')/3)-Math.floor(count(w,'dragonFavor')/2),5,18),risk:3,name:obj.name,label:({'feed':'Offer food to the dragon','hunt':'Ask the dragon to hunt the monsters','request-scale':'Ask the dragon for a shed scale','reassure':'Try to earn the dragon’s trust'})[capability]};
  }
  if(verb!=='act'||!obj||!local||!relevant(s,obj)||!kindMethods[obj.kind]?.includes(method))fail('Action is not supported by this local object');
+ const stage=phase(s,obj);
+ if(obj.kind==='occupation'){
+  if(stage==='opposition'&&!['force','magic','stealth'].includes(method))fail('The occupying patrols must be driven back first');
+  if(stage==='opposition'&&method==='stealth'&&encounterState(s,obj).scouted)fail('You already know their positions');
+  if(stage!=='opposition'&&!['guard','scout'].includes(method))fail('No occupying patrols remain here; secure the site and restore access');
+ }
+ if(obj.kind==='work'&&w.map.nodes.find(n=>n.id===obj.at)?.control==='goblins')fail('The builders cannot work under hostile occupation');
  if(obj.kind==='resource'&&obj.actor==='dragon')fail('Ask the dragon rather than collect a scale yourself');
  if(obj.kind==='resource'&&s.cargo?.some(c=>c.id===target))fail('Already carrying these supplies');
  if(method==='trap'&&!s.identity?.inventory?.some(x=>/rope/i.test(x))&&!p.equipment?.some(x=>/rope/i.test(x)))fail('A rope is required for this trap');
@@ -137,6 +175,7 @@ export function compileAction(s,raw){
  if(method==='magic'&&(!(p.className==='Mage'||p.party?.some(x=>x.id==='wizard'))||count(w,'mana')<2))fail('Magic requires an available caster and crystals');
  if(method==='ransom'&&(obj.captor!=='bandits'||p.gold<4))fail('No affordable ransom to these captors');
  if(obj.kind==='work'&&(!count(w,obj.workers)||!Object.entries(obj.cost||{}).every(([k,v])=>count(w,k)>=v)))fail('Workers or materials unavailable');
+ if(obj.kind==='resource'&&obj.worker==='wizard'&&count(w,'mage')<1)fail('Auren is unavailable');
  if(obj.kind==='resource'&&obj.worker==='workers'&&count(w,'workers')<1)fail('No workers available');
  if(obj.kind==='resource'&&['guard','scout'].includes(method)&&['witch','wizard'].includes(obj.worker)&&Object.entries(w.expeditionParties||{}).some(([id,l])=>id!==s.liveId&&l.expires>(s.snapshotTick||0)&&l.members?.includes(obj.worker)))fail('The gatherer is away with another expedition');
  if(obj.kind==='resource'&&obj.source&&count(w,obj.source)<1)fail('No materials available');
@@ -146,9 +185,11 @@ export function compileAction(s,raw){
  if(w.weather==='storm')dc++;
  if(s.failed?.target===target&&s.failed?.method===method)dc+=2;
  if(obj.kind==='work'&&danger===0)dc-=2;
- const risk=Math.max(0,(danger||obj.kind==='magic'||obj.kind==='occupation'?m.risk+(method==='force'?Math.min(2,Math.floor(danger/4)):0):0)-(p.equipment?.includes('Forged armor')?1:0)-(p.party?.some(x=>['guards','witch'].includes(x.id))?1:0));
+ if(encounterState(s,obj).scouted)dc-=2;
+ if(stage==='handover'||stage==='protect'&&!danger)dc-=2;
+ const risk=Math.max(0,(danger||obj.kind==='magic'?m.risk+(method==='force'?Math.min(2,Math.floor(danger/4)):0):0)-(p.equipment?.includes('Forged armor')?1:0)-(p.party?.some(x=>['guards','witch'].includes(x.id))?1:0));
  if(method==='force'&&p.equipment?.includes('Tempered weapon'))dc--;
- return {...a,label:actionLabel(obj,method),roll:true,skill:m.skill,dc:cap(dc,4,20),risk,name:obj.name,damageDie:obj.kind==='hostile'&&['force','ambush','magic'].includes(method)?damageDieFor(p,{verb:m.verb}):null};
+ return {...a,label:phaseLabel(s,obj,method)||actionLabel(obj,method),roll:true,skill:m.skill,dc:cap(dc,4,20),risk,name:obj.name,damageDie:['hostile','occupation'].includes(obj.kind)&&['force','ambush','magic'].includes(method)?damageDieFor(p,{verb:m.verb}):null};
 }
 
 export function conversationOffers(s){
@@ -203,7 +244,23 @@ function successful(s,a,random){
   return {message:rescue+(o.id==='apprentice'?'the missing apprentice':k+' '+(o.id==='couriers'?'couriers':k===1?'traveler':'travelers'))+' and get them away from danger.'};
  }
  if(o.kind==='magic'){add(w,o.field,-(method==='magic'?8:6));if(!count(w,o.field))w.riftQuietUntil=(s.snapshotTick||0)+3;return {message:({study:'You find a weakness in the pulsing runes. ',magic:'Your spell counters the unstable magic. ',force:'You force the unstable runes out of alignment. '})[method]+(count(w,o.field)?'The rift shrinks, but the magic still holds.':'The tear closes and the rune stones go dark.')};}
- if(o.kind==='occupation'){w[o.field]=o.goal.value;return {message:'The villagers regain access to '+nameAt(s,o.at)+'. Hostile patrols elsewhere remain.'};}
+ if(o.kind==='occupation'){
+  s.encounters??={};const e=s.encounters[o.id]??={},stage=phase(s,o),hostiles=defenders(s,o);
+  if(stage==='opposition'){
+   if(method==='stealth'){e.scouted=true;return {message:'You slip past the patrols and identify their positions. Their control of the area remains, but you have an opening for an attack.'};}
+   delete e.secured;const target=hostiles[0],power=random(a.damageDie||6),hit=removeHostile(w,target,Math.max(1,1+Math.ceil(power/3)+(p.party?.length||0)),method);
+   const remaining=target.amount-hit;
+   return {message:(method==='magic'?'Your spell drives back ':'You break through the patrol and drive back ')+hit+' goblin fighters. '+(remaining?'The remaining '+remaining+' fighters still hold the area.':'The local fighters have been driven off. The entrances still need to be secured.'),encounter:{before:target.amount,removed:hit,remaining},damageDice:{die:a.damageDie||6,roll:power}};
+  }
+  if(stage==='secure'){e.secured=true;e.scouted=method==='scout';return {message:method==='scout'?'You check the approaches and confirm that no occupying patrols remain. The villagers are still waiting for a safe way back.':'You secure the entrances. The villagers are still waiting to return through them.'};}
+  w[o.field]=o.goal.value;return {message:'You hold the cleared route while the villagers return to '+nameAt(s,o.at)+'. The area is back in their hands. Hostile patrols elsewhere remain.'};
+ }
+ if(staged(o)&&phase(s,o)==='secure'&&method!=='stealth'){
+  s.encounters??={};const e=s.encounters[o.id]??={};e.secured=true;e.scouted=method==='scout';
+  if(o.kind==='work')return {message:method==='scout'?'You survey the approaches and show the builders a sheltered place to work. They begin the repairs; you still need to protect them.':'You establish a perimeter around the damaged site. The builders start work under your protection.'};
+  if(o.kind==='convoy')return {message:method==='scout'?'You mark a route around the dangers in the woods. The convoy can now set out under your protection.':'You secure the approach through the woods. The couriers are ready to move; the food has not reached the dragon yet.'};
+  return {message:method==='scout'?'You find a route around the local danger and guide the gathering party to the site. They still need time to gather the supplies.':'You secure a path and the gathering party reaches the site. They begin gathering; stay with them until they can leave.'};
+ }
  if(o.kind==='work'){for(const [k,v] of Object.entries(o.cost||{}))add(w,k,-v);add(w,o.field,o.direction*o.step);return {message:(method==='scout'?'You find a safe approach for the crew. ':'You keep watch while the crew works. ')+(goalMet(w,o)?'The repairs are finished.':'The crew completes part of the repairs.')};}
  if(o.kind==='convoy'){w.dragonHunger=0;w.dragonFavor=Math.min(10,count(w,'dragonFavor')+1);w.dragonDeliveries=count(w,'dragonDeliveries')+1;clearCourier(w);s.location='peak';return {message:'The couriers reach the peak with the food. The dragon eats and the couriers set off home.'};}
  if(o.kind==='resource'){
@@ -212,7 +269,7 @@ function successful(s,a,random){
   if(['guard','scout'].includes(method)){
    add(w,o.field,k);
    const worker=o.worker==='witch'?'The witch':o.worker==='wizard'?'Auren':'The workers';
-   return {message:(method==='guard'?'You keep watch and hold the danger at bay. ':'You find a safe route and guide the gathering party through. ')+worker+(worker==='The workers'?' gather ':' gathers ')+material+' and gets the supplies safely back to Briarwatch.'.replace('gets',worker==='The workers'?'get':'gets')};
+   return {message:(method==='guard'?'You keep watch and hold the danger at bay. ':'You find a safe route and guide the gathering party through. ')+worker+(worker==='The workers'?' gather ':' gathers ')+material+' and sends the supplies safely back to Briarwatch.'.replace('sends',worker==='The workers'?'send':'sends')};
   }
   s.cargo??=[];s.cargo.push({id:o.id,name:material,field:o.field,amount:k});
   return {message:'You slip past the danger and secure '+material+'. You still need to bring it back to Briarwatch.'};
@@ -235,7 +292,7 @@ export function executeAdaptive(s,raw,random=rollDefault){
   if(a.verb==='act'&&a.damageDie&&p.className==='Ranger'&&p.ammo>0)p.ammo--;
   if(success){outcome=successful(s,a,random);damage=outcome.damageDice||null;}
   else{
-   if(check.risk>0){injury=Math.min(p.hp,check.risk,random(4));p.hp-=injury;}
+   if(check.risk>0){injury=Math.min(p.hp,check.risk,random(Math.max(4,check.risk)));p.hp-=injury;}
    if(a.verb==='recruit'){s.negotiationFailures??={};s.negotiationFailures[a.target]=Math.min(4,(s.negotiationFailures[a.target]||0)+1);}
    s.failed={target:a.target,method:a.method};
    const failure=({force:'Your attack is beaten back.',ambush:'Your ambush is spotted before you can take advantage.',distract:'The diversion fails to draw the opposition away.',trap:'The rope fails to hold; the enemies break free.',intimidate:'The raiders refuse to back down.',stealth:'Your cover is blown before you can finish.',study:'The unstable magic resists your attempt.',magic:'Your spell fails to take hold.',ransom:'The captors reject your offer.',guard:'You cannot secure the area.',scout:'You cannot find a safe route.',escort:'You cannot get the convoy through.'})[a.method]||'Your approach fails.';
@@ -245,9 +302,11 @@ export function executeAdaptive(s,raw,random=rollDefault){
   if(success)s.failed=null;
   if(die===20)outcome.message='Your timing is exceptional. '+outcome.message;
   if(die===1)outcome.message='Nothing goes as planned. '+outcome.message;
- }else if(a.verb==='travel'){s.location=a.target;s.contact=null;outcome.message='You travel from '+nameAt(s,from)+' to '+nameAt(s,a.target)+'.';}
+  if(injury)outcome.message+=' You lose '+injury+' health.';
+ }else if(a.verb==='travel'){for(const o of worldObjects(w).filter(o=>o.at===from&&staged(o))){if(s.encounters?.[o.id])delete s.encounters[o.id].secured;}s.location=a.target;s.contact=null;outcome.message='You travel from '+nameAt(s,from)+' to '+nameAt(s,a.target)+'.';}
  else if(a.verb==='talk'){s.contact=a.target;outcome.message='You approach '+targetById(s,a.target).name+'.';}
- else if(a.verb==='investigate'){s.intel??=[];s.intel.push(a.target);outcome.message='You study '+a.name+' and find a better way to approach it.';}
+ else if(a.verb==='investigate'){s.intel??=[];s.intel.push(a.target);const o=targetById(s,a.target),threats=localThreats(s,o);
+ outcome.message=threats.length?'You watch the area and count '+threats.map(t=>t.amount+' '+t.name).join(' and ')+'. Your next attempt will benefit from knowing their positions.':'You check the approaches to '+o.name.toLowerCase()+' and identify a less exposed route.';}
  else if(a.verb==='claim'){outcome.message=recruit(s,a.target,[]);s.agreement=null;}
  else if(a.verb==='deliver'){
   const c=s.cargo.find(x=>x.id===a.target);add(w,c.field,c.amount);s.cargo=s.cargo.filter(x=>x.id!==a.target);outcome.message='You deliver '+c.name+' to the people who need it.';
