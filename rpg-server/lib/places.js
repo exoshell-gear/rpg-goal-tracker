@@ -55,7 +55,7 @@ export const MEET=[
   ['Wave your arms and shout','The griffin comes down to see what is wrong with you. For a moment you look right into one big yellow eye. Then it leaves. It looks like it feels sorry for you.']]},
  {ok:w=>!!w.newcomers&&w.tick-w.newcomers.since<=24&&partOf(w)!=='Night',text:'A family is walking toward you with everything they own on their backs. They have lost their home in the war. “Is it safe in Briarwatch?” the mother asks.',opts:[
   ['Tell them yes','The family smiles, and they walk faster. You hope that you did not lie to them.'],
-  ['Tell them the truth','“Not really,” you say. “But the people are good.” The mother nods. “That is more than we had,” she says.']]},
+  ['Tell the old miner the truth','“Not really,” you say. “But the people are good.” The mother nods. “That is more than we had,” she says.']]},
  {ok:w=>w.dragon.full>=60&&w.dragon.full<90&&partOf(w)!=='Night'&&!['storm','fog'].includes(w.weather),text:'The dragon flies over you, very high up. She is white, and for a second she covers the whole sun.',opts:[
   ['Take off your hat','She does not look at you. But you could swear that she flies a little slower, so that you can see all of her.'],
   ['Hide in the ditch','You jump into the ditch and wait. When you look up again, the dragon is gone. Your boots are full of water.']]}
