@@ -1,3 +1,4 @@
+import {icon,BUTTONS,MOVES,GOODS,TIME,WEATHER,CLASSES,placeIcon} from './icons.js?v=1';
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
@@ -80,9 +81,9 @@ function persist(){
   updateResume();
 }
 function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Hearth'}
-function chooseVoice(v){voice=migrateVoice(v);$('replay').textContent=voice==='off'?'↻ Read again':'↻ Replay';if(game)$('replay').classList.toggle('hidden',voice==='off'&&game.narration.length<2);if(game&&!$('game').classList.contains('hidden'))startMusic();try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
+function chooseVoice(v){voice=migrateVoice(v);only($('replay'),'arrow-counter-clockwise',voice==='off'?'Read again':'Replay');if(game)$('replay').classList.toggle('hidden',voice==='off'&&game.narration.length<2);if(game&&!$('game').classList.contains('hidden'))startMusic();try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
 chooseVoice(voice);
-function stopAudio(){playVersion++;playing=false;speechPaused=false;if(mediaCancel){const cancel=mediaCancel;mediaCancel=null;cancel()}if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$('pause').textContent='Pause';$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('audioStatus').classList.add('hidden')}
+function stopAudio(){playVersion++;playing=false;speechPaused=false;if(mediaCancel){const cancel=mediaCancel;mediaCancel=null;cancel()}if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();only($('pause'),'pause','Pause');$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('audioStatus').classList.add('hidden')}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
 function loadingAudio(label){$('storyText').replaceChildren();$('audioStatusText').textContent=label||'Preparing narration…';$('audioStatus').classList.remove('hidden')}
 function hideLoading(){$('audioStatus').classList.add('hidden')}
@@ -148,13 +149,13 @@ function readPages(scene,from=0){
   hideLoading();playing=false;for(const id of ['pause','skip','retryVoice','readVoice','voiceNotice'])$(id).classList.add('hidden');
   activeScene=scene;showPage(scene,from);
   if(pageAt>=scene.narration.length-1){finishNarration(scene);return}
-  const area=$('actionArea'),b=el('button','Continue','secondary next-page');b.onclick=()=>readPages(scene,pageAt+1);
+  const area=$('actionArea'),b=only(el('button',null,'secondary next-page'),'arrow-right','Continue');b.onclick=()=>readPages(scene,pageAt+1);
   area.replaceChildren(b);area.classList.remove('hidden');b.focus({preventScroll:true});
 }
 function finishNarration(scene,full=true){hideLoading();if(full)showPage(scene,scene.narration.length-1);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;showPage(game,game.narration.length-1);renderAction()}}
 // Combat, like a Pokemon battle: two health bars, one short line at a time, and then your attacks.
 let fightRun=0;
-function setHealth(hp,max){$('health').textContent='♥ '+hp+'/'+max+(hp<=3?' · Critical':'');$('health').classList.toggle('critical',hp<=3)}
+function setHealth(hp,max){stat('health','heart',hp+'/'+max);$('health').setAttribute('aria-label','Health '+hp+' of '+max);$('health').classList.toggle('critical',hp<=3)}
 function fightBars(foe,hp,max){
  const box=el('div',null,'bars'),make=()=>{const r=el('div',null,'bar-row'),n=el('strong'),t=el('div',null,'bar'),f=el('span');t.append(f);r.append(n,t);box.append(r);return {n,f}},a=make(),b=make();b.n.textContent='You';
  const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));w.f.style.width=p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
@@ -171,9 +172,9 @@ async function playBeats(scene,done){
 function renderFight(a,area){
  const story=$('storyText');if(!story.querySelector('.bars'))story.prepend(fightBars(a.foe,game.character.hp,game.character.maxHp));
  if(game.beats?.length)story.querySelector('p').textContent='What do you do?';
- for(const m of a.moves){const b=el('button',null,'choice');b.append(el('span',m.label,'choice-label'));b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
- const extra=el('div',null,'choice-extra');if(a.potion){const b=el('button',a.potion.label,'secondary');b.onclick=()=>advance({id:'m:potion'});extra.append(b)}
- if(a.flee){const f=el('button',a.flee,'secondary');f.onclick=()=>advance({id:'flee'});extra.append(f)}if(extra.childNodes.length)area.append(extra);
+ for(const m of a.moves){const b=el('button',null,'choice');b.append(icon(MOVES[m.label]||'sword'),el('span',m.label));b.classList.add('with-icon');b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
+ const extra=el('div',null,'choice-extra');if(a.potion){const b=only(el('button',null,'secondary'),'flask',a.potion.label,el('span',String(game.character.potions||'')));b.onclick=()=>advance({id:'m:potion'});extra.append(b)}
+ if(a.flee){const f=only(el('button',null,'secondary'),BUTTONS[a.flee]||'person-simple-run',a.flee);f.onclick=()=>advance({id:'flee'});extra.append(f)}if(extra.childNodes.length)area.append(extra);
 }
 function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent=voiceName(voice)+' could not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{chooseVoice('off');stopAudio();readPages(scene,pageAt)}}
 async function narrate(scene){
@@ -196,20 +197,25 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=scene.location+(scene.time?' · '+scene.time:'');$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);$('gold').textContent=(scene.character.gold||0)+' gold';$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight'||voice==='off'&&scene.narration.length<2);if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');const L=$('location');L.replaceChildren(icon(placeIcon(scene.location)),el('span',scene.location));if(TIME[scene.time]){const t=icon(TIME[scene.time]);t.title=scene.time;L.append(t,el('span',scene.time,'sr-only'))}if(WEATHER[scene.weather]){const t=icon(WEATHER[scene.weather]);t.title=scene.weather;L.append(t,el('span',scene.weather,'sr-only'))}const H=$('potions');H.classList.toggle('hidden',scene.character.slots===undefined);stat('potions','flask',(scene.character.potions||0)+'/'+scene.character.slots);H.setAttribute('aria-label','Potions '+(scene.character.potions||0)+' of '+scene.character.slots);$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>{const d=el('div',null,g.done?'goal-done':'');d.append(icon(g.done?'check-fat':'scroll'),el('span',g.label));return d}));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);stat('gold','coins',String(scene.character.gold||0));$('gold').setAttribute('aria-label',(scene.character.gold||0)+' gold');setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight'||voice==='off'&&scene.narration.length<2);if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+// Icons instead of words, wherever everybody understands them. The word is still there for screen readers.
+function only(b,name,label,...more){b.replaceChildren(icon(name),...more);b.classList.add('icon-btn');b.setAttribute('aria-label',label);b.title=label;return b}
+function mark(b,name,w=b.textContent){b.replaceChildren(icon(name),el('span',w));b.classList.add('with-icon');return b}
+function price(n){const e=el('span',null,'price');e.append(String(n),icon('coins'));return e}
+function stat(id,name,text){$(id).replaceChildren(icon(name),el('span',text))}
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
-function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'),el('strong','Roll the dice'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
+function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
 // If it is up to the player, there is no die. A light moves over five words, and the player stops it.
 function renderLight(skill,area){
- const row=el('div',null,'light-row'),words=['fail','good','perfect','good','fail'].map(w=>{const e=el('span',w);e.dataset.k=w;row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button','Start','primary light-stop'),say=el('p',null,'sr-only');row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
+ const row=el('div',null,'light-row'),LIGHT={fail:'skull',good:'check-fat',perfect:'target'},words=(skill.words||['fail','good','perfect','good','fail']).map(w=>{const e=icon(LIGHT[w]);e.dataset.k=w;row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button',null,'primary light-stop'),say=el('p',null,'sr-only'),goal=skill.stake?el('p',skill.stake,'stake'):null;only(b,'play','Start');if(goal)area.append(goal);row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
  let run=false,done=false,t0=0,last=0,pos=0;const wide=()=>row.clientWidth-12;
  const near=()=>{const x=pos*wide()+6;return words.map(e=>[e,Math.max(0,Math.abs(e.offsetLeft+e.offsetWidth/2-x)-e.offsetWidth/2)]).sort((p,q)=>p[1]-q[1])[0][0]};
  const calc=n=>{const x=(Math.max(0,n-t0)/1000*skill.speed)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
  const frame=n=>{if(!run||!row.isConnected)return;calc(n);draw();requestAnimationFrame(frame)};
  const press=async()=>{const n=performance.now();if(done||n-last<150)return;last=n;
-  if(!run){run=true;t0=n;b.textContent='Stop';requestAnimationFrame(frame);return}
+  if(!run){run=true;t0=n;only(b,'hand-palm','Stop');requestAnimationFrame(frame);return}
   run=false;done=true;calc(n);draw();const e=near(),hit=e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');b.style.visibility='hidden';say.textContent=hit;await sleep(850);advance({auto:true,hit})};
  b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});
 }
@@ -229,37 +235,40 @@ async function rollRequest(body){
   try{const roll=await Promise.race([p.known,p.request.then(x=>x.lastRoll?.roll||0)]);await sleep(Math.max(0,800-(Date.now()-started)));await landDie(roll);return await p.request}
   catch{prepared=null;const scene=await gameRequest(body);await landDie(scene.lastRoll?.roll);return scene}
 }
-function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Quest completed','victory-tag'),el('h3',v.title));
- const gains=el('div',null,'victory-gains');if(v.gold)gains.append(el('strong','+'+v.gold+' gold'));gains.append(el('strong','+'+v.xp+' XP'));c.append(gains);
- if(v.level)c.append(el('p','You reached level '+v.level,'victory-level'));return c}
+function victoryCard(v){const c=el('section',null,'victory');c.append(icon('trophy','victory-icon'),el('p','Quest completed','sr-only'),el('h3',v.title));
+ const gains=el('div',null,'victory-gains');const gain=(n,name,label)=>{const e=el('strong');e.setAttribute('aria-label','+'+n+' '+label);e.append(icon(name),'+'+n);gains.append(e)};if(v.gold)gain(v.gold,'coins','gold');gain(v.xp,'star-four','experience');c.append(gains);
+ if(v.level){const e=el('p',null,'victory-level');e.setAttribute('aria-label','You reached level '+v.level);e.append(icon('caret-double-up'),String(v.level));c.append(e)}return c}
 function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
  if(a.type==='choice'){
   const extra=el('div',null,'choice-extra');
-  for(const o of a.options){
-   if(o.id==='go'){const b=el('button',o.label,'primary');b.onclick=()=>advance({id:o.id});area.append(b);continue}
-   if(o.id==='more'||o.id==='decline'||o.id==='village'){const b=el('button',o.label,'secondary');b.onclick=()=>advance({id:o.id});extra.append(b);continue}
-   const b=el('button',o.label,'choice');b.onclick=()=>advance({id:o.id});area.append(b)}
+  for(const o of a.options){const name=BUTTONS[o.label],b=el('button',o.label,o.id==='go'?'primary':name?'secondary':'choice');b.onclick=()=>advance({id:o.id});
+   if(name)only(b,name,o.label);if(name&&o.id!=='go')extra.append(b);else area.append(b)}
   if(extra.childNodes.length)area.append(extra);
  }else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
-  if(a.canReturn){const r=el('button',a.returnLabel||'Continue','primary');r.onclick=()=>advance({id:'return'});area.append(r)}}
+  if(a.canReturn){const r=only(el('button',null,'primary'),BUTTONS[a.returnLabel]||'arrow-right',a.returnLabel||'Continue');r.onclick=()=>advance({id:'return'});area.append(r)}}
  renderServices(area)}
 function renderServices(area){
  const t=game?.town;if(!t)return;const free=!game.objective||game.action.type==='end'; // nobody goes shopping in the middle of a story
  if(free&&(t.shop||t.heal)||t.witch||t.consumables?.length){const row=el('div',null,'town-actions');
- if(t.witch){const b=el('button',t.witch.full?'You cannot carry more potions':'Buy a healing potion · '+t.witch.price+' gold','secondary');b.disabled=t.witch.full||game.character.gold<t.witch.price;b.style.flexBasis='100%';b.onclick=()=>advance({shop:'witch'});row.append(b)}
- if(free&&t.shop){const b=el('button','Village shop','secondary');b.onclick=openShop;row.append(b)}
- if(free&&t.heal){const b=el('button','Get healed · '+t.heal.price+' gold','secondary');b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
- for(const item of t.consumables||[]){const b=el('button','Use '+item.name+' · '+item.owned+' left','secondary');b.onclick=()=>advance({useItem:item.id});row.append(b)}
+ if(t.witch){const b=only(el('button',null,'secondary'),'flask',t.witch.full?'You cannot carry more potions':'Buy a healing potion for '+t.witch.price+' gold',icon('plus','small'),price(t.witch.price));b.disabled=t.witch.full||game.character.gold<t.witch.price;b.onclick=()=>advance({shop:'witch'});row.append(b)}
+ if(free&&t.shop){const b=only(el('button',null,'secondary'),'storefront','Village shop');b.onclick=openShop;row.append(b)}
+ if(free&&t.heal){const b=only(el('button',null,'secondary'),'first-aid-kit','Get healed for '+t.heal.price+' gold',price(t.heal.price));b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
+ for(const item of t.consumables||[]){const b=only(el('button',null,'secondary'),GOODS[item.id]||'bread','Use '+item.name+', '+item.owned+' left',el('span',String(item.owned)));if(item.id==='greater')b.classList.add('gold-flask');b.onclick=()=>advance({useItem:item.id});row.append(b)}
+ const extra=area.querySelector('.choice-extra');if(extra&&game.action.type==='choice'){extra.append(...row.childNodes);return}
  area.append(row);}
 }
 function openShop(){
- const p=panel('Village shop');p.append(el('p','Your gold: '+game.character.gold,'action-title'));
- for(const g of game.town.shop||[]){const item=el('div',null,'shop-item');const info=el('div');info.append(el('strong',g.name),el('small',g.description));
- const b=el('button',g.kind==='gear'&&g.owned?'Owned':g.full?'You are full':g.stock?g.price+' gold':'Sold out','secondary');b.disabled=g.full||!g.stock||game.character.gold<g.price||g.kind==='gear'&&!!g.owned;b.onclick=()=>{$('panel').close();advance({shop:g.id})};item.append(info,b);p.append(item);}
+ const p=panel('Village shop'),c=game.character,purse=el('p',null,'purse');const g1=el('span');g1.append(icon('coins'),String(c.gold));const g2=el('span');g2.append(icon('flask'),(c.potions||0)+'/'+c.slots);purse.append(g1,g2);p.append(purse);
+ for(const g of game.town.shop||[]){const item=el('div',null,'shop-item'),info=el('div',null,'shop-info'),pic=icon(GOODS[g.id]||'coins',g.id==='greater'?'gold-flask':'');info.append(el('span',g.name,'sr-only'),el('small',g.description));item.append(pic,info);
+  const buy=el('button',null,'secondary'),gear=g.kind==='gear',max=gear?1:(g.prices||[]).filter(v=>v<=c.gold).length;let n=1;
+  const draw=()=>{if(gear&&g.owned){only(buy,'seal-check','Owned');buy.disabled=true;return}const cost=gear?g.price:(g.prices?.[n-1]??g.price);buy.replaceChildren(price(cost));buy.setAttribute('aria-label','Buy '+(gear?'':n+' ')+g.name+' for '+cost+' gold');buy.disabled=!g.stock||g.full||c.gold<cost};
+  if(!gear){const box=el('div',null,'stepper'),less=only(el('button'),'minus','Less'),count=el('strong','1'),plus=only(el('button'),'plus','More');count.setAttribute('aria-live','polite');const step=d=>{n=Math.max(1,Math.min(Math.max(1,max),n+d));count.textContent=n;less.disabled=n<=1;plus.disabled=n>=max;draw()};less.onclick=()=>step(-1);plus.onclick=()=>step(1);box.append(less,count,plus);item.append(box);step(0)}else draw();
+  if(!gear&&(!g.stock||g.full))item.append(el('small',g.full?'Your bag is full.':'Sold out.','shop-note'));
+  buy.onclick=()=>{$('panel').close();advance({shop:g.id,qty:n})};item.append(buy);p.append(item);}
 }
 async function gameRequest(body,onRoll){
   const selectedVoice=voice;
@@ -286,14 +295,17 @@ async function gameRequest(body,onRoll){
   if(!scene)throw Error('The narrator did not finish the turn. Please retry.');return scene;
 }
 function record(scene){cleanScene(scene);if(!(scene.action?.quiet&&game?.action?.quiet))journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Begin adventure';try{const scene=await(rolling?rollRequest(body):gameRequest(body));if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);prepared=null;renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Begin adventure →';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;mark($('beginBtn'),'compass-rose',first?'Preparing your adventure…':'Begin adventure');try{const scene=await(rolling?rollRequest(body):gameRequest(body));if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);prepared=null;renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;mark($('beginBtn'),'compass-rose','Begin adventure');$('thinking').classList.add('hidden')}}
 function advance(input,rolling=false){if(busy||playing)return;dispatch({token:game.token,input},false,rolling)}
 function setupAdventure(){if(busy)return;$('setupAdventure').textContent='Briarwatch · Living world';$('setupError').textContent=livingSaved?.game?'Starting a new character will replace your saved Briarwatch journey.':'';show('setup')}
+mark($('startBtn'),'compass-rose','New adventure');mark($('resumeLivingBtn'),'campfire','Continue adventure');only($('backHome'),'arrow-left','Back');mark($('beginBtn'),'compass-rose','Begin adventure');mark(document.querySelector('[data-mode=generate]'),'dice-five','Generate for me');mark(document.querySelector('[data-mode=custom]'),'feather','Create my own');
+for(const [k,n] of [['Male','gender-male'],['Female','gender-female'],['Nonbinary','gender-nonbinary']])only(document.querySelector('[data-gender='+k+']'),n,k);
+mark(document.querySelector('label[for=name]'),'signature','Name');mark(document.querySelector('label[for=backstory]'),'scroll','Backstory');only($('menuBtn'),'backpack','Menu');only($('retryBtn'),'arrow-clockwise','Try again');only($('skip'),'book-open-text','Read instead');only($('readVoice'),'book-open-text','Read instead');only($('retryVoice'),'arrow-clockwise','Retry voice');
 $('startBtn').onclick=setupAdventure;$('backHome').onclick=()=>{if(busy)return;stopAudio();show('home')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
 for(const b of document.querySelectorAll('[data-gender]'))b.onclick=()=>{gender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b))};
 const CLASS_INFO={Warrior:'The best fighter. Gets hurt less than everybody else. Not much of a thinker.',Ranger:'Clever and strong, but not a big talker. Orcs always lose you in the woods.',Artificer:'A clever builder. When a plan fails, you can fix it and try again, once in every quest.',Mage:'The smartest of all, but weak in a fight. Once in every quest, you can cast a spell that always works.',Rogue:'Clever and charming. When something goes wrong, nobody can catch you.',Merchant:'The best talker, but no fighter. You earn more gold, and once in every quest you can pay somebody to help you.'};
-const classInfo=()=>{$('classInfo').textContent=CLASS_INFO[$('className').value]||''};$('className').onchange=classInfo;classInfo();
+const classInfo=()=>{const c=$('className').value;$('classInfo').replaceChildren(icon(CLASSES[c]||'sword'),el('span',CLASS_INFO[c]||''))};$('className').onchange=classInfo;classInfo();
 $('voiceChooser').onclick=()=>openNarrator();
 $('narratorBtn').onclick=()=>openNarrator();
 $('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='custom'&&!$('name').value.trim()){$('setupError').textContent='Give your character a name.';return}if(livingSaved?.game&&!confirm('Replace your saved Briarwatch journey with a new character?'))return;const replaceToken=livingSaved?.game?.token;game=null;journal=[];$('setupError').textContent='';dispatch({adventureId:LIVING_ID,...(replaceToken?{replaceToken}:{}),character:{mode,gender,name:$('name').value,className:$('className').value,backstory:$('backstory').value}},true)};
@@ -301,7 +313,7 @@ $('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(mode==='cus
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first,lastRequest.rolling)};
 $('replay').onclick=()=>{if(!busy&&activeScene){if(activeScene===game&&game.beats?.length&&game.action.type==='fight')renderGame(game);else narrate(activeScene)}};
 $('skip').onclick=()=>{const scene=activeScene;chooseVoice('off');stopAudio();if(scene)readPages(scene,pageAt)};
-$('pause').onclick=()=>{if(!playing)return;speechPaused=!speechPaused;$('pause').textContent=speechPaused?'Resume':'Pause';if(currentAudio){if(speechPaused)currentAudio.pause();else currentAudio.play().catch(()=>{})}if('speechSynthesis'in window){if(speechPaused)speechSynthesis.pause();else speechSynthesis.resume()}};
+$('pause').onclick=()=>{if(!playing)return;speechPaused=!speechPaused;only($('pause'),speechPaused?'play':'pause',speechPaused?'Resume':'Pause');if(currentAudio){if(speechPaused)currentAudio.pause();else currentAudio.play().catch(()=>{})}if('speechSynthesis'in window){if(speechPaused)speechSynthesis.pause();else speechSynthesis.resume()}};
 function updateResume(){const saved=!!livingSaved?.game;const resume=$('resumeLivingBtn'),start=$('startBtn');resume.classList.toggle('hidden',!saved);resume.classList.toggle('primary',saved);resume.classList.toggle('secondary',!saved);start.classList.toggle('primary',!saved);start.classList.toggle('secondary',saved);if(saved)start.before(resume)}
 function resumeAdventure(value){
   if(!value?.game||busy)return;
@@ -324,14 +336,14 @@ function openNarrator(){
   const list=el('div',null,'voice-list'),more=el('details',null,'more-voices'),moreList=el('div',null,'voice-list'),otherList=el('div',null,'voice-list voice-other'),status=el('p','','voice-preview-status');
   more.append(el('summary','More voices'),moreList);body.append(list,more,otherList,status);
   let previewGeneration=0,activeButton=null;
-  const resetButton=()=>{if(activeButton){activeButton.textContent='▶ Listen';activeButton=null}};
+  const resetButton=()=>{if(activeButton){only(activeButton,'ear','Listen');activeButton=null}};
   for(const item of VOICES){
     const card=el('div',null,'voice-card'+(item.id===voice?' selected':''));
     const info=el('div');info.append(el('strong',item.name),el('small',item.description));card.append(info);
-    const listen=el('button','▶ Listen','preview-button');listen.type='button';
+    const listen=only(el('button',null,'preview-button'),'ear','Listen');listen.type='button';
     if(item.id==='off'){listen.disabled=true;listen.textContent='—'}else listen.onclick=async()=>{
       const same=activeButton===listen;++previewGeneration;stopPreview();resetButton();if(same){status.textContent='';return}
-      const version=previewGeneration;activeButton=listen;listen.textContent='Stop';status.textContent='Preparing '+item.name+'…';
+      const version=previewGeneration;activeButton=listen;only(listen,'hand-palm','Stop');status.textContent='Preparing '+item.name+'…';
       try{
         if(item.id==='browser'){
           const sample='You step into the shop, and the whole place smells of fresh bread. A man in the corner waves you over. Well, look who finally made it! Come on, I have something to show you.';
@@ -351,8 +363,8 @@ function openNarrator(){
 }
 $('closePanel').onclick=()=>$('panel').close();$('panel').addEventListener('click',e=>{if(e.target===$('panel'))$('panel').close()});
 $('panel').addEventListener('close',()=>{stopPreview();const resume=dialogResume;dialogResume=null;if(resume&&!busy){if(resume.wasPlaying)narrate(resume.scene);else readPages(game,game===activeScene?pageAt:0)}});
-$('statsBtn').onclick=()=>{if(!game)return;const c=game.character,p=panel(c.name);p.append(el('p',c.gender+' · '+c.className),el('p',CLASS_INFO[c.className]||''),el('p',c.backstory));const g=el('div',null,'stat-grid');for(const [k,v] of Object.entries(({Health:c.hp+'/'+c.maxHp,Gold:c.gold,Level:c.level}))){const stat=el('div',null,'stat');stat.append(el('small',k),el('strong',v));g.append(stat)}p.append(g,el('h3','Inventory'));const ul=el('ul');for(const item of c.inventory)ul.append(el('li',item));p.append(ul);if(c.trophies?.length){p.append(el('h3','Trophies'));for(const t of c.trophies){const d=el('div',null,'trophy');d.append(el('strong',t.name),el('p',t.text));p.append(d)}}if(c.companions?.length){p.append(el('h3','Companions'));for(const name of c.companions)p.append(el('p',name));}};
-$('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [...journal].filter(x=>!x.narration?.every(t=>/You (pause|consider your options again)/i.test(t))).reverse()){const item=el('div',null,'journal-entry');item.append(el('strong',s.location),el('p',s.narration.join(' ')));const b=el('button','▶ Replay this passage','text-btn');b.onclick=()=>{$('panel').close();stopAudio();activeScene=s;narrate(s)};item.append(b);p.append(item)}};
+$('statsBtn').onclick=()=>{if(!game)return;const c=game.character,p=panel(c.name);p.append(el('p',c.gender+' · '+c.className),el('p',CLASS_INFO[c.className]||''),el('p',c.backstory));const g=el('div',null,'stat-grid');for(const [k,v] of Object.entries(({Health:c.hp+'/'+c.maxHp,Gold:c.gold,Level:c.level}))){const stat=el('div',null,'stat');stat.append(el('small',k),el('strong',v));g.append(stat)}p.append(g,mark(el('h3'),'backpack','Inventory'));const ul=el('ul');for(const item of c.inventory)ul.append(el('li',item));p.append(ul);if(c.trophies?.length){p.append(mark(el('h3'),'trophy','Trophies'));for(const t of c.trophies){const d=el('div',null,'trophy');d.append(el('strong',t.name),el('p',t.text));p.append(d)}}if(c.companions?.length){p.append(mark(el('h3'),'paw-print','Companions'));for(const name of c.companions)p.append(el('p',name));}};
+$('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [...journal].filter(x=>!x.narration?.every(t=>/You (pause|consider your options again)/i.test(t))).reverse()){const item=el('div',null,'journal-entry');item.append(el('strong',s.location),el('p',s.narration.join(' ')));const b=only(el('button',null,'text-btn'),'arrow-counter-clockwise','Replay this passage');b.onclick=()=>{$('panel').close();stopAudio();activeScene=s;narrate(s)};item.append(b);p.append(item)}};
 // Everything you do not need while you are reading lives in one menu.
 $('menuBtn').onclick=()=>{
   if(!game)return;const p=panel('Menu');p.className='menu-list';const item=(label,run)=>{const b=el('button',label,'secondary');b.onclick=()=>run(b);p.append(b);return b};

@@ -47,7 +47,7 @@ function web(w,c){
  return [`In front of you is ${lair(w).web}. `+(day&&asleep(w)?`${num(here)} giant spiders are in it, and all of them are asleep.`:c.away?`${num(here)} giant spiders are in it. The other${c.away===1?' one is':` ${N(c.away)} are`} out hunting.`:`${num(here)} giant spiders are in it, and they are awake.`),
   (g.prey?.k==='cow'?'Something big is hanging in the web, wrapped up like a present. It says “moo”. ':g.prey?'A miner is hanging in the web, wrapped up to his chin. “Please be quiet,” he whispers. ':'')+'They have not seen you.'];
 }
-const wakeUp=(c,t)=>{front(c,'awake',Math.min(c.near,6));return [t,c.near===1?'The spider is awake, and it is coming toward you.':`${num(c.near)} giant spiders are awake now, and all of them are coming toward you.`];};
+const wakeUp=(c,t)=>{front(c,'awake',Math.min(c.near,8));return [t,c.near===1?'The spider is awake, and it is coming toward you.':`${num(c.near)} giant spiders are awake now, and all of them are coming toward you.`];};
 function freed(w,c){const g=nest(w),p=g.prey;if(!p)return '';g.prey=null;c.saved=p.k;if(p.k==='cow'){w.cattle++;return 'You cut the cow out of the web, and she walks home without you.';}return 'You cut the miner out of the web. “I only wanted to have a look,” he says, and he runs home.';}
 // They have had enough. The first time, they look for a new home. The second time, they run in all directions.
 // They pack up and move, and now they are somewhere else for everybody.
@@ -80,7 +80,7 @@ export function actions(w,s,c){
   l.push(R('home','Follow them to their web','wits',0,here,'You make a noise like a wolf, and they run. You run after them.',()=>{walk(s,w,g.at);return [`They never look back. You follow them all the way ${lair(w).to}.`,...web(w,c)];},()=>{return wakeUp(c,'You step on a dry branch. They stop, and they turn around.');}));
  }
  if(f==='nest'){
-  l.push(S('fight',c.near===1?'Fight the spider':`Fight the ${N(Math.min(6,c.near))} spiders`,here,'',{fight:()=>({kind:'spider',n:Math.min(6,c.near),friends:c.wolf&&c.near>1?[{k:'wolf',name:'the wolf',n:7}]:[]})}));
+  l.push(S('fight',c.near===1?'Fight the spider':`Fight the ${N(c.near)} spiders`,here,'',{go:c.near>8?'Eight of them come at you first, and the others are right behind them.':'',fight:()=>({kind:'spider',n:Math.min(8,c.near),friends:c.wolf&&c.near>1?[{k:'wolf',name:'the wolf',n:7}]:[]})}));
   if(g.prey)l.push(R('free',g.prey.k==='cow'?'Cut the cow free':'Cut the miner free','wits',asleep(w)?0:1,here,'You take out your knife, and you try not to touch any of the threads.',()=>{const t=freed(w,c);return [t,'The spiders have not noticed anything.'];},()=>wakeUp(c,g.prey.k==='cow'?'“Moo!” says the cow.':'“Careful!” shouts the miner, much too loudly.')));
   if(!['rain','storm'].includes(w.weather)&&g.at!=='The river'&&g.prey?.k!=='miner')l.push(R('burn','Set the web on fire','wits',1,here,'You make a torch and hold it to the web.',()=>{g.n=Math.max(2,g.n-2);return chase(w,c,'It burns very fast.');},()=>wakeUp(c,'The web is wet, and it only smokes.')));
   if(g.at==='The mine')l.push(R('smoke','Fill the tunnel with smoke','wits',1,here,'You make a fire out of wet wood, and you push the smoke into the tunnel with your coat.',()=>chase(w,c,'You hear a lot of legs, all at the same time.'),()=>wakeUp(c,'The wind turns, and all the smoke comes back to you. You have to cough.')));
@@ -107,7 +107,7 @@ export function fought(w,s,c,f){
   if(g.n<=2){over(c,'dead');return ['There are almost none of them left now, and they will not come back for a long time.'];}
   front(c,'none');find(w,c);return [`Its thread is still lying in the grass. It goes ${lair(w).to}. Now you know where the others live, and there are ${N(g.n)} of them.`];}
  if(at==='one'&&g.n>2){front(c,'none');find(w,c);return ['The others have gone back to their web.'];}
- if(c.away>0&&g.n>2){const k=Math.min(6,c.away,g.n);c.away=0;front(c,'awake',k);return [k===1?'Then the one that was out hunting comes home, and it sees you.':`Then the ones that were out hunting come home. There are ${N(k)} of them, and they see you.`];}
+ if(c.away>0&&g.n>2){const k=Math.min(8,c.away,g.n);c.away=0;front(c,'awake',k);return [k===1?'Then the one that was out hunting comes home, and it sees you.':`Then the ones that were out hunting come home. There are ${N(k)} of them, and they see you.`];}
  if(g.n<=3||(c.moves||0)>=1){const t=freed(w,c),left=g.n;g.n=Math.min(g.n,2);over(c,'dead');return [left?`The last ${left===1?'one runs':N(left)+' run'} away, and ${left===1?'it does':'they do'} not look back. You cut the web down, piece by piece.`:'Nothing moves in the web anymore. You cut it down, piece by piece.',t];}
  return chase(w,c,'The others have seen enough.',false);
 }

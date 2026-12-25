@@ -43,7 +43,7 @@ export function deadActions(w,s,c){
  const p=mine(w,c),here=s.pos||HOME,f=c.front||'none',l=[],did=c.did||[],away=!inVillage(here);if(p)p.busy=w.tick;
  if(!p)return [S('home','Go home',HOME,()=>{over(c,'gone');return 'There is nobody here anymore. Somebody else was faster than you.';})];
  const fight=()=>({kind:'undead',n:Math.min(4,p.n),friends:c.men&&p.n>1?[{k:'men',name:'the warriors',many:true,n:3}]:c.front==='gate'&&p.n>1?[{k:'men',name:'the guards',many:true,n:4}]:[]});
- const F=S('fight',p.n===1?'Fight him':`Fight the ${N(Math.min(4,p.n))} undead`,here,'',{fight});
+ const F=S('fight',p.n===1?'Fight him':p.n>4?'Fight the undead':`Fight the ${N(p.n)} undead`,here,'',{go:p.n>4?'You step in front of four of them. The others walk on as if nothing had happened.':'',fight});
  if(f==='none'){
   l.push(S('goto',p.n===1?'Go and meet him on the road':'Go and meet them on the road',at(p),()=>see(w,s,c)));
   if(!c.men&&w.warriors>=12)l.push(S('men','Ask Mara for a few warriors',HOME,()=>{c.men=true;return [away?'You walk back to the village.':'','“I can give you three,” says Mara. “They knew some of them.” She does not say anything else.'];}));

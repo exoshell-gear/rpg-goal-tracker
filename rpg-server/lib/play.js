@@ -1,7 +1,8 @@
 // One player's turn. The world decides what is wrong, the player decides what to do, the die decides how it goes.
 import {fit} from './light.js';
 import {vary} from './vary.js';
-import {upToYou,speed,HITS,slots,room} from './skill.js';
+import {upToYou,speed,words,HITS,slots,room} from './skill.js';
+import {stake} from './stakes.js';
 import {actions,fought} from './nest.js';
 import {bodiesNear,bury} from './dead.js';
 import {lairStart,lairStep,dragonFight,BACK,WAKE} from './dragon.js';
@@ -24,7 +25,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B77',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B78',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -317,14 +318,19 @@ function withWitch(s,w){const c=s.quest,a=s.pending;if(!['choice','end'].include
 function later(w,text){if(/By (the )?evening|By noon/.test(text)){while(partOf(w)!=='Evening')pass(w,1);return true;}if(/That night|[Tt]he next (day|morning)/.test(text)){clock(w,text);return true;}if(/Then it is morning/.test(text))clock(w,text);return false;}
 export function town(s,w){
  const a=s.pending,p=s.player;if(a?.type==='roll'||a?.type==='fight'||a?.status==='failed')return null;const home=inVillage(s.pos||'Briarwatch')&&!(a?.type==='step'&&a.kind!=='between'),hurt=p.hp<p.maxHp;
- return {witch:withWitch(s,w)?{price:WITCH_PRICE,full:room(p)<=0}:null,shop:home?GOODS.map(([id,k,name,price,description])=>({id,name,description,price:w.shop[k]<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price,stock:w.shop[k]>0?1:0,full:['minor','greater'].includes(id)&&room(p)<=0,kind:p.gear[id]===undefined?'consumable':'gear',owned:p.gear[id]===undefined?p.items[id]:p.gear[id]})):null,heal:home&&hurt?{price:healPrice(s)}:null,
+ return {witch:withWitch(s,w)?{price:WITCH_PRICE,full:room(p)<=0}:null,shop:home?GOODS.map(([id,k,name,price,description])=>({id,name,description,price:unit(w,id,k,price),prices:p.gear[id]===undefined?totals(w,p,id,k,price):undefined,stock:w.shop[k]>0?1:0,full:['minor','greater'].includes(id)&&room(p)<=0,kind:p.gear[id]===undefined?'consumable':'gear',owned:p.gear[id]===undefined?p.items[id]:p.gear[id]})):null,heal:home&&hurt?{price:healPrice(s)}:null,
   consumables:hurt?GOODS.filter(([id])=>p.items[id]>0).map(([id,,name,,description])=>({id,name,description,owned:p.items[id]})):[]};
 }
+// The last one of something is more expensive.
+const unit=(w,id,k,price,left=w.shop[k])=>left<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price;
+// What one, two, three... of them cost together, as many as the shop has and you can carry.
+function totals(w,p,id,k,price){const max=Math.min(9,w.shop[k],['minor','greater'].includes(id)?Math.max(0,room(p)):9),l=[];let sum=0;for(let i=0;i<max;i++){sum+=unit(w,id,k,price,w.shop[k]-i);l.push(sum);}return l;}
 function service(s,input,w){
  if((input.shop&&input.shop!=='witch'||input.heal)&&s.talk)s.talk=null; // you have left the house you were in
  const t=town(s,w),p=s.player;if(!t)throw Error('Finish what you are doing first.');let text;
  if(input.shop==='witch'){if(!t.witch||t.witch.full||p.gold<WITCH_PRICE)throw Error('You cannot do that right now.');p.gold-=WITCH_PRICE;p.items.minor++;w.witch.herbs=Math.max(0,w.witch.herbs-1);text='The witch takes a healing potion out of her basket and gives it to you. “Be careful,” she says.';}
- else if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(g?.full)return show(s,w,['You cannot carry any more potions. You have to drink one first.'],{keep:true});if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,['The shopkeeper shakes his head. Someone else was faster, or it costs more now.'],{keep:true});p.gold-=g.price;w.shop[k]--;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]++;text=`The shopkeeper takes ${g.price} gold and puts it on the counter for you: ${g.name.toLowerCase()}.${w.shop[k]<=0?' It was the last one he had.':''}`;}
+ else if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(g?.full)return show(s,w,['You cannot carry any more potions. You have to drink one first.'],{keep:true});if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,['The shopkeeper shakes his head. Someone else was faster, or it costs more now.'],{keep:true});const many=g.kind==='gear'?1:Math.max(1,Math.min(9,Math.floor(Number(input.qty)||1))),cost=g.kind==='gear'?g.price:g.prices[many-1];if(cost===undefined||p.gold<cost)return show(s,w,['The shopkeeper shakes his head. He does not have that many, or it costs more now.'],{keep:true});
+  p.gold-=cost;w.shop[k]-=many;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]+=many;text=`The shopkeeper takes ${cost} gold and puts it on the counter for you: ${many>1?word(many).toLowerCase()+' '+(g.id==='ration'?'pieces of food':g.id==='greater'?'potions from the wizard':'healing potions'):g.name.toLowerCase()}.${w.shop[k]<=0?` ${many>1?'They were':'It was'} the last ${many>1?'ones':'one'} he had.`:''}`;}
  else if(input.useItem){const g=t.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that right now.');p.items[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?6:2));text=g.id==='greater'?'You drink the wizard’s potion. A second later, it is as if you were never hurt.':g.id==='minor'?'You drink the witch’s potion. It tastes like grass, but you feel better.':'You sit down and eat something. It helps a little.';}
  else{if(!t.heal||p.gold<t.heal.price)throw Error('You cannot do that right now.');p.gold-=t.heal.price;p.hp=p.maxHp;pass(w,3);text='You lie down in the healing house. The healers clean your wounds and make you rest for a few hours. When you get up, you feel like new.';}
  return show(s,w,[text],{keep:true,place:s.talk?TALKS[s.talk.who].place:undefined});
@@ -335,7 +341,7 @@ function show(s,w,narration,x={}){
  if(x.end&&x.end!=='failed'&&x.end!=='quiet'||x.end==='quiet'&&!x.place)s.pos=x.end==='completed'||x.end==='quiet'?'Briarwatch':s.pos;
  if(x.step||x.keep&&s.pending?.type==='step'){if(x.step)s.pending={type:'step',...x.step};action={type:'choice',step:true,options:s.pending.opts.map(([id,label])=>({id,label}))};}
  else if(x.fight){s.pending={type:'fight'};action=view(s);}
- else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest),...(upToYou(s.quest.id,x.roll)?{skill:{speed:speed(need(s,x.roll))}}:{})};
+ else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest),...(upToYou(s.quest.id,x.roll)?{skill:{speed:speed(need(s,x.roll)),words:words(need(s,x.roll)),stake:stake(s.quest.id,x.roll)}}:{})};
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}
  else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);
@@ -344,8 +350,8 @@ function show(s,w,narration,x={}){
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn,narration};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.place||(status==='quiet'?'Briarwatch':s.pos)||'Briarwatch';s.place=place;
- return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
-  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
+ return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),weather:w.weather,objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
+  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,potions:(p.items.minor||0)+(p.items.greater||0),slots:slots(p),xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
 }
 const calm=(s,w)=>{if(s.yard)return {type:'choice',options:YARD_OPTS.map(([id,label])=>({id,label}))};if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...(s.talk.next?[]:[{id:'decline',label:'Say goodbye'}])]};
  if(s.hub)return {type:'choice',options:[...onBoard(s,w).map(id=>({id:'q:'+id,label:sign(w,id)[1]})),{id:'visit',label:'Visit somebody'},{id:'decline',label:partOf(w)==='Night'?'Go to sleep':'Wait and see what happens'}]};

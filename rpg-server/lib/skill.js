@@ -4,7 +4,9 @@ const LUCK=new Set('boy/sp boy/bed boy/field boy/side boy/bone digger/goat carri
 const HANDS=new Set('hope/feast wounded/hands witch/joke'.split(' '));
 export const upToYou=(id,a)=>HANDS.has(id+'/'+a.id)||a.how!=='presence'&&!LUCK.has(id+'/'+a.id);
 // How fast the light moves, in runs per second. Hard things are fast. Your class, your level and what you have learned slow it down.
-export const speed=need=>Math.round((.3+.11*need)*100)/100;
+export const speed=need=>Math.round((.5+.14*need)*100)/100;
+// When it is really hard, there is only one way to do it well, and one way to do it perfectly.
+export const words=need=>need>=12?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail'];
 export const HITS={perfect:20,good:12,fail:3};
 // Potions. You can only carry a few of them, and a few more when you have seen more of the world.
 export const slots=p=>2+Math.floor((p.level-1)/3);

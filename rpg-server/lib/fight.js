@@ -17,7 +17,7 @@ export const MOVES={
 const FOES={
  orc:{names:['the big orc','the one-eared orc','the small orc','the red-nosed orc','the old orc'],attacks:[[8,'Club'],[6,'Rock throw'],[4,'Bite'],[6,'Headbutt']]},
  undead:{names:['the tall dead man','the dead warrior','the dead farmer','the dead orc'],attacks:[[4,'Scratch'],[6,'Grab'],[8,'Broken sword']]},
- spider:{names:['the first spider','the second spider','the third spider','the fourth spider','the fifth spider','the sixth spider','the next spider']},
+ spider:{names:['the first spider','the second spider','the third spider','the fourth spider','the fifth spider','the sixth spider','the seventh spider','the eighth spider']},
  griffin:{names:['the griffin']},
  spar:{names:['the tall warrior','the bearded warrior','the young warrior'],attacks:[[6,'Wooden sword'],[4,'Kick'],[8,'Charge'],[6,'Push']]}
 };
@@ -37,7 +37,7 @@ export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.playe
 export const BOSS_HITS=11,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
 const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
-const newFoe=(kind,i,L,n,t=0)=>{const hp=kind==='spider'?Math.round(6+L*1.05):Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);return {name:kind==='spider'&&n===1?'the giant spider':FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
+const newFoe=(kind,i,L,n,t=0)=>{const hp=kind==='spider'?Math.round((6+L*1.05)*Math.min(1,6/n)**2):Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);return {name:kind==='spider'&&n===1?'the giant spider':FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own}){
  const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
