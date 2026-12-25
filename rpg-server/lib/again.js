@@ -11,7 +11,7 @@ const STILL={
 // Who found you, and how the thing ended that you were in the middle of.
 export function fell(s,c,still,over){
  const with_=String(c.company||''),home=inVillage(s.pos||'Briarwatch');
- const who=c.id==='herbs'?'The witch brought you here.'+(c.fought?' She got away from the orcs.':''):/wolf/.test(with_)||['iron','father'].includes(c.id)?'The boy and the wolf brought you here.':c.with?'The miners who were with you carried you here.':/healer/.test(with_)?'The healer who was with you got help, and they carried you here.':home?'Somebody saw you fall and carried you inside.':'Some warriors found you and carried you home.';
+ const who=c.id==='herbs'?'The witch brought you here.'+(c.fought?' She got away from the orcs.':''):/wolf/.test(with_)||c.id==='father'?'The boy and the wolf brought you here.':c.with?'The miners who were with you carried you here.':/healer/.test(with_)?'The healer who was with you got help, and they carried you here.':home?'Somebody saw you fall and carried you inside.':'Some warriors found you and carried you home.';
  return who+(still?' '+(STILL[c.id]||'Nobody has solved the problem yet.'):over?' '+over:'');
 }
 const HELLO={

@@ -17,7 +17,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B67',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B68',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -133,7 +133,7 @@ export function turn(s,input,w,random=rollDie){
  const to=say(pick.at,w,s,c),here=s.pos||'Briarwatch';
  const missing=pick.fetch&&c.company!==pick.fetch&&!inVillage(here); // you have to go back for them
  if(!c.trouble&&(spot(to)!==spot(here)||missing)&&!(pick.sure&&inVillage(to))){
-  c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?c.id==='father'?`You leave the village with ${pick.fetch} and take ${MAP[spot(to)].how}.`:`First you go and get ${pick.fetch}. Then you leave the village${/^a /.test(pick.fetch)?'':' together'} and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. ${/^a /.test(pick.fetch)?'Then':'Together,'} you take ${MAP[spot(to)].how}.`);
+  c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?['father','iron'].includes(c.id)?`You leave the village with ${pick.fetch} and take ${MAP[spot(to)].how}.`:`First you go and get ${pick.fetch}. Then you leave the village${/^a /.test(pick.fetch)?'':' together'} and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. ${/^a /.test(pick.fetch)?'Then':'Together,'} you take ${MAP[spot(to)].how}.`);
   const waited=clock(w,String(say(pick.label,w,s,c))),text=[(waited?waited+' ':'')+leave(s,w,to,get||null)];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2?meeting(s,w,here,to):null,event=m?m.event:null;if(m){c.events=(c.events||0)+1;text.push(m.text);}
   return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:eventOf(event).opts.map((o,i)=>['e'+i,o[0]])},place:'On the way'});
  }
@@ -178,7 +178,7 @@ function act(s,w,random,sure,lead=[]){
    if(next==='talk')s.pos='Briarwatch';else if(!STAY.includes(c.id+'/'+a.id)){const ats=q.stages[next].map(o=>say(o.at,w,s,c)),n={};for(const x of ats)n[x]=(n[x]||0)+1;const [top,k]=Object.entries(n).sort((x,y)=>y[1]-x[1])[0];if(k/ats.length>=.5){s.pos=top;if(!inVillage(top))c.went=true;}}
    if(q.scenes?.[next]&&next!==was)text.push(say(q.scenes[next],w,s,c));
    return show(s,w,text,{lastRoll,beats,place:s.pos});}
-  if((!sure||a.fought)&&!inVillage(s.pos)){text.push(leave(s,w,'Briarwatch',COMPANY[c.id]||null));return show(s,w,text,{lastRoll,beats,step:{kind:'home',best:die===20,opts:[['go','Walk home']]}});}
+  if((!sure||a.fought)&&!inVillage(s.pos)){text.push(leave(s,w,'Briarwatch',c.id==='iron'&&c.company?'You start to walk home with the boy, and the wolf walks in front.':COMPANY[c.id]||null));return show(s,w,text,{lastRoll,beats,step:{kind:'home',best:die===20,opts:[['go','Walk home']]}});}
   return complete(s,w,text,{lastRoll,beats,best:die===20});
  }
  text.push(say(a.lose,w,s,c));(c.failed??=[]).push(a.id);if(!q.scenes)clock(w,text.at(-1));if(!sure)pass(w,1);
