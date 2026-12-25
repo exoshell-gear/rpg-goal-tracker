@@ -10,7 +10,8 @@ import {learn,introduce,explain,fewest} from './know.js';
 import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B45',ENGINE=6,ID='briarwatch-living';
+import {TALKS,topics,say as speak} from './talk.js';
+export const BUILD='B46',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -37,6 +38,8 @@ const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240
 const waits=(id,least=12)=>Math.max(least,['patrol','wizard','herbs','family','exes','father'].includes(id)?WAIT[id]:0);
 const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
 const DAYS=h=>h<20?'A few hours go by.':h<36?'A day goes by.':h<60?'Two days go by.':'A few days go by.';
+const open_=(s,w,id)=>QUESTS[id].when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait);
+const QUIET=['You walk through the village for a while. Nobody is running, and nobody is shouting. It is nice.','You take some time for yourself. The sun is out, and somebody is baking bread.','You sit down on a wall in the middle of the village and look at the people. Some of them wave at you.','You have a few hours before anybody needs you again.'];
 function quiet(s,w,before){
  // A quiet day is nice once in a while. Most of the time, the story moves on to the next real problem.
  s.sinceQuiet??=0;if(s.sinceQuiet<5){let h=0;while(h<240&&!(h>=3&&REAL(s,w))){pass(w,1);h++;}if(REAL(s,w))return arrive(s,w,[...before,[DAYS(h),moment(s,w)].filter(Boolean).join(' ')]);}
@@ -51,7 +54,7 @@ const softer=(s,h)=>Math.max(1,h-(s.player.gear.armor?1:0)-(cls(s)==='Warrior'?1
 function options(s,w){
  const c=s.quest,q=QUESTS[c.id],open=stageOf(s).filter(a=>(c.trouble||!c.tried.includes(c.stage+a.id))&&(!a.ok||a.ok(w,s,c)));if(q.shuffle&&!c.trouble&&c.stage!=='talk'){const k=a=>(a.special?0:1000)+((c.seed*(a.id.charCodeAt(0)*31+a.id.charCodeAt(1)*17+a.id.length))%997);open.sort((a,b)=>k(a)-k(b));}return open;
 }
-export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[9,12,15][a.tier]-(p.skills[a.how]||0)-Math.min(4,Math.floor(p.level/5))-(a.how==='might'&&p.gear.weapon?2:0)-(s.quest.wolf?3:0)));}
+export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[10,13,16][a.tier]-(p.skills[a.how]||0)+Math.min(3,Math.floor((p.level-1)/3))-(a.how==='might'&&p.gear.weapon?2:0)-(s.quest.wolf?3:0)));}
 export function turn(s,input,w,random=rollDie){
  s=upgrade(s);
  s.mem??={};if(s.classes!==2){s.classes=2;s.player.skills=skillsOf(s.identity.className);}
@@ -65,7 +68,15 @@ export function turn(s,input,w,random=rollDie){
  if(input.shop||input.useItem||input.heal)return service(s,input,w);
  const a=s.pending;
  if(a.type==='end'){
-  if(a.status==='quiet'&&String(input.id).startsWith('v:')){const id=input.id.slice(2);if(!VISITS[id]?.ok(w))return show(s,w,['Nobody is there right now.'],{end:'quiet'});return show(s,w,[visit(s,w,id)],{end:'quiet'});}
+  if(['completed','abandoned','resolved'].includes(a.status)&&input.id==='village'){pass(w,3);s.quest=null;s.visited=[];s.sinceQuiet=0;s.talk=null;return show(s,w,[QUIET[(s.turn||0)%QUIET.length]],{end:'quiet'});}
+  if(a.status==='quiet'&&s.talk){
+   if(input.id==='decline'){const bye=TALKS[s.talk.who].bye;s.talk=null;return show(s,w,[bye],{end:'quiet'});}
+   if(input.id==='offer'){const id=s.talk.offer?.id;s.talk=null;if(id&&open_(s,w,id))return arrive(s,w,[],id);return show(s,w,['Things have changed while you were talking.'],{end:'quiet'});}
+   const x=speak(s,w,String(input.id));if(!x)return show(s,w,['You wait for a moment, but neither of you says anything.'],{end:'quiet',place:TALKS[s.talk.who].place});
+   s.talk.offer=x.quest&&open_(s,w,x.quest)?{id:x.quest,label:x.offer}:null;return show(s,w,[x.text],{end:'quiet',place:TALKS[s.talk.who].place});
+  }
+  if(a.status==='quiet'&&input.id==='more'){s.calmPage=(s.calmPage||0)+1;return show(s,w,s.history.at(-1).narration.slice(-1),{again:true,end:'quiet'});}
+  if(a.status==='quiet'&&String(input.id).startsWith('v:')){const id=input.id.slice(2);if(!VISITS[id]?.ok(w))return show(s,w,['Nobody is there right now.'],{end:'quiet'});const text=visit(s,w,id);if(!TALKS[id])return show(s,w,[text],{end:'quiet'});s.talk={who:id,asked:[],next:null};pass(w,1);return show(s,w,[text],{end:'quiet',place:TALKS[id].place});}
   if(a.status==='quiet'&&input.id==='decline')input={id:'return'};
   if(input.id!=='return')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
@@ -98,7 +109,7 @@ function act(s,w,random,sure,lead=[]){
   return complete(s,w,text,{lastRoll,best:die===20});
  }
  text.push(say(a.lose,w,s,c));
- const harm=a.harm??(die===1?5+random(3):2+random(3));if(harm)s.player.hp=Math.max(0,s.player.hp-softer(s,harm));
+ const harm=a.harm??(die===1?5+random(3):2+random(3))+Math.min(3,Math.floor((s.player.level-1)/3));if(harm)s.player.hp=Math.max(0,s.player.hp-softer(s,harm));
  // An artificer looks at what went wrong, fixes it, and can try the same plan once more.
  if(cls(s)==='Artificer'&&!c.fixed&&s.player.hp>0&&!a.sure){c.fixed=true;c.tried.pop();text.push('You look at what went wrong, and you know how to fix it. You can try the same thing one more time.');}
  if(s.player.hp<=0){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,[...text,'You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{lastRoll,place,end:'failed'});}
@@ -144,6 +155,7 @@ function service(s,input,w){
  return show(s,w,[text],{keep:true});
 }
 function show(s,w,narration,x={}){
+ if(x.end&&x.end!=='quiet'||x.fresh||x.fork)s.talk=null;
  const p=s.player,q=s.quest;let action;s.turn++;if(!x.again)narration=narration.map(t=>introduce(s,t));
  if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest)};
  else if(x.fork||x.keep&&s.pending?.type==='fork'){s.pending={type:'fork'};action={type:'choice',options:[...s.fork.map(id=>({id,label:QUESTS[id].ask[0]})),{id:'decline',label:'Help neither of them'}]};}
@@ -158,8 +170,9 @@ function show(s,w,narration,x={}){
  return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
   character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s)},action,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
 }
-const calm=(s,w)=>{const o=fewest(s,visitOptions(s,w).map(v=>({...v,text:v.label}))),k=o.length>4&&(s.known||[]).length>9?w.tick%o.length:0;return {type:'choice',options:[...Array.from({length:Math.min(4,o.length)},(_,i)=>{const v=o[(i+k)%o.length];return {id:v.id,label:v.label};}),{id:'decline',label:'Wait until something happens'}]};};
-const endAction=status=>({type:'end',status,quiet:status==='quiet',outcome:{failed:'You have fallen',abandoned:'You walked away',resolved:'Others got there first',quiet:'A quiet moment',completed:'Quest completed'}[status],canReturn:true,returnLabel:status==='quiet'?'Wait until something happens':status==='failed'?'Wake up':'Continue'});
+const calm=(s,w)=>{if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...(s.talk.next?[]:[{id:'decline',label:'Say goodbye'}])]};
+ const o=fewest(s,visitOptions(s,w).map(v=>({...v,text:v.label}))),k=o.length>4?((s.calmPage||0)*4)%o.length:0;return {type:'choice',options:[...Array.from({length:Math.min(4,o.length)},(_,i)=>{const v=o[(i+k)%o.length];return {id:v.id,label:v.label};}),...(o.length>4?[{id:'more',label:'Go somewhere else'}]:[]),{id:'decline',label:'Wait until something happens'}]};};
+const endAction=status=>({type:'end',status,village:['completed','abandoned','resolved'].includes(status),quiet:status==='quiet',outcome:{failed:'You have fallen',abandoned:'You walked away',resolved:'Others got there first',quiet:'A quiet moment',completed:'Quest completed'}[status],canReturn:true,returnLabel:status==='quiet'?'Wait until something happens':status==='failed'?'Wake up':'Continue'});
 function choices(s,w){
  s.pending={type:'choice'};const all=fewest(s,options(s,w).map(a=>({a,text:String(say(a.label,w,s,s.quest))}))).map(x=>x.a),n=all.length,start=n>4?((s.quest.page||0)*4)%n:0,list=n>4?Array.from({length:4},(_,i)=>all[(start+i)%n]):all;
  return {type:'choice',options:[...list.map(a=>({id:a.id,label:say(a.label,w,s,s.quest)})),...(power(s,w)?[{id:'power',label:power(s,w).label}]:[]),...(n>4?[{id:'more',label:'Other ideas'}]:[]),...(s.quest.trouble?[]:[{id:'decline',label:s.quest.tried.length?'Walk away':'Not my fight'}])]};

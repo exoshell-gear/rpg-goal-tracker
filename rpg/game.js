@@ -210,6 +210,7 @@ function renderAction(){
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
   if(a.canReturn){const r=el('button',a.returnLabel||'Continue','primary');r.onclick=()=>advance({id:'return'});area.append(r)}
+  if(a.village){const v=el('button','Stay in the village for a while','secondary');v.onclick=()=>advance({id:'village'});area.append(v)}
   const b=el('button','Main menu','secondary');b.onclick=()=>{stopAudio();show('home')};area.append(b)}
  renderServices(area)}
 function renderServices(area){

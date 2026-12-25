@@ -84,6 +84,7 @@ function griffinDay(w){
 }
 // Somewhere out there, all of Veronium is fighting the orc king. Some weeks go well, and some do not.
 function war(w){
+ if(w.wall>0)w.wall--;
  w.war=Math.max(5,Math.min(95,w.war+int(w,-5,5)));w.king=Math.max(5,w.king-1.5);
  const z=rnd(w);
  if(z<.035){w.war=Math.max(5,w.war-14);w.news={bad:true,since:w.tick};mood(w,-4);log(w,'bad','A town somewhere in Veronium has fallen to the orc king.');if(!w.band)w.band={n:int(w,8,13),due:w.tick+36};if(chance(w,.6)){w.folk+=2;w.newcomers={since:w.tick};}}
@@ -227,7 +228,7 @@ function orcNight(w){
   if(happy&&chance(w,w.dragon.full>=85?.3:.55)){burned=Math.min(party,Math.max(0,n-4),int(w,3,7));party-=burned;w.orcs.n-=burned;battlefield(w,burned);grave(w,Math.floor(burned/2));
    if(party<=9){mood(w,3);log(w,'good','Orcs attacked the village at night, but they woke up the dragon. She burned some of them, and the rest ran.');return;}
    log(w,'info',`An army of orcs came to the village at night. The dragon burned ${num(burned).toLowerCase()} of them. Then she had enough and flew home, and the rest kept coming.`);}
-  const f=fight(w,party,w.posts.walls,.72,w.folk/8);
+  const f=fight(w,party,w.posts.walls,.74-(w.wall||0)*.002,w.folk/8);
   if(f.won){log(w,'good',`Orcs attacked the village at night. The warriors held the walls${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);mood(w,2);}
   else{const taken=Math.min(Math.max(0,w.folk-8),int(w,2,4)),food=Math.min(w.food,int(w,60,110));w.folk-=taken;w.food-=food;w.orcs.food+=food;if(taken)w.prisoners={n:taken+(w.prisoners?.n||0),since:w.tick};mood(w,-10);w.worry='walls';log(w,'bad',`Orcs broke into the village at night. They took food${taken?` and ${num(taken).toLowerCase()} people`:''}.`);}
   return;

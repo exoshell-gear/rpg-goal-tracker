@@ -61,6 +61,15 @@ export const VISITS={
   [()=>true,'You ask one of them what the meaning of life is. He thinks about it for a long time. “Up, up, down, down,” he says.'],
   [()=>true,'“The old blacksmith has the saddest story of all,” one of them says. “Somebody was not kind when they wrote that.” For a moment, none of them laughs.'],
   [()=>true,'“If you walk into that rock for long enough, you can get through it,” one of them says. You try it. It does not work, and all of them laugh.']]}
+,
+ shop:{label:'Talk to the shopkeeper',go:'You walk into the shop, and a little bell rings.',ok:()=>true,lines:[
+  [(w,s)=>!!m(s,'shop').secret,'The shopkeeper screams. Then he sees that it is you. “Oh, it is only you,” he says, and he puts down the broom. He gives you a chair. Nobody else gets a chair.'],
+  [()=>true,'The shopkeeper screams. “Do not do that!” he says. You ask him what you did. “You came in,” he says. He is short, he is round, and he is already smiling again.'],
+  [()=>true,'The shopkeeper is standing on a box behind the counter, so that he can look over it. “Welcome, welcome!” he says. The box makes a cracking sound. Both of you pretend that you did not hear it.']]},
+ healer:{label:'Visit the healers',go:'You go to the healing house, where two sisters take care of everybody who is hurt.',ok:()=>true,lines:[
+  [(w,s)=>w.wounded>=4,'All of the beds are full. One of the sisters runs past you with a bucket. “If you are not bleeding, hold this,” says the other one. You are holding a foot.'],
+  [()=>true,'You can hear them before you open the door. They are fighting about a spoon. “Come in!” they both shout, and then they fight about who said it first.'],
+  [()=>true,'It smells of herbs and soup. The older sister looks at you from top to bottom. “You are not hurt,” she says. She sounds almost disappointed. “Sit down anyway.”']]}
 };
 export function visitOptions(s,w){return Object.entries(VISITS).filter(([id,v])=>v.ok(w)&&!(s.visited||[]).includes(id)).map(([id,v])=>({id:'v:'+id,label:v.label}));}
 export function visit(s,w,id){

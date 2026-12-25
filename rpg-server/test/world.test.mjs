@@ -60,7 +60,7 @@ test('a brand new player is never told about anyone who has not been introduced'
 });
 
 test('every visit says who you are visiting, and every failed try says where things stand',async()=>{const {VISITS}=await import('../lib/visit.js'),{bridge}=await import('../lib/trouble.js');
- for(const [id,v] of Object.entries(VISITS))assert(({smith:/blacksmith/,wolf:/wolf/,witch:/witch/,mara:/Mara/,wizard:/wizard/,elves:/elves/})[id].test(v.go),id);
+ for(const [id,v] of Object.entries(VISITS))assert(({smith:/blacksmith/,wolf:/wolf/,witch:/witch/,mara:/Mara/,wizard:/wizard/,elves:/elves/,shop:/shop/,healer:/healing house/})[id].test(v.go),id);
  for(const [id,q] of Object.entries(QUESTS))for(const st of Object.keys(q.stages)){if(['0','search','talk'].includes(st))continue;assert(!/You still have to (find|get back)/.test(bridge({id,stage:st,seed:1,rolls:0,goal:q.goal instanceof Function?'x':q.goal},false)),id+':'+st);}
 });
 
@@ -71,4 +71,16 @@ test('every class has a power that works, and the boy meets his father',()=>{
   for(let t=0;t<60;t++){const a=r.scene.action,txt=r.scene.narration.join(' ');if(/old words/.test(txt))seen.Mage=1;if(/right hand/.test(txt))seen.Merchant=1;if(/how to fix it/.test(txt))seen.Artificer=1;if(/catches a rogue/.test(txt))seen.Rogue=1;if(/every tree in these woods/.test(txt))seen.Ranger=1;if(r.state.quest?.id==='father')seen['father'+(a.status==='completed'?' done':'')]=1;
    const p=a.options?.find(o=>o.id==='power'),o=a.options?.filter(x=>!['decline','more'].includes(x.id));r=turn(r.state,a.type==='roll'?{auto:true}:a.type==='end'?{id:'return'}:{id:p&&i%2?'power':(o.length?o:a.options)[Math.floor(Math.random()*(o.length||1))].id},w);}}
  console.log('seen',Object.keys(seen).join(', '));for(const k of ['Mage','Merchant','Artificer','Rogue','Ranger','father done'])assert(seen[k],k);
+});
+
+test('every conversation can be finished, every answer works, and nothing said is broken',async()=>{
+ const {TALKS}=await import('../lib/talk.js');const seen=new Set(),bad=[];
+ for(let i=0;i<900;i++){const w=pass(newWorld(i*3+1),200+i%500);w.boy.at='forge';w.witch.at='home';w.wizard.home=true;w.undead=i%16<8?6:0;w.boy.bold=i%4;if(i%5===0)w.smith.idle=true;
+  let r=begin({mode:'custom',name:'T',className:'Warrior'},w);const s=r.state;s.player.gold=200;s.player.hp=6;s.quest=null;s.turn=80;s.pending={type:'end',status:'quiet'};s.mem={father:i%3?0:'say',smith:{helped:3,refused:0,trust:true},boy:{helped:2,refused:0},witch:{helped:2,refused:0},mara:{helped:2,refused:0,secret:'keep'},shop:{helped:1,refused:0,secret:'carry'},wizard:{helped:1,refused:0}};s.known=['mara','smith','boy','wolf','witch','wizard','elves','dragon','shop','healer','orcs','undead','king','landlady','buttercup','griffin'];
+  const who=Object.keys(TALKS)[i%8];r=turn(s,{id:'v:'+who},w);if(!r.state.talk){bad.push(who+' did not open');continue}
+  for(let t=0;t<14;t++){const o=r.scene.action.options;assert(o?.length>=1&&o.length<=6,who+o?.length);for(const p of r.scene.narration)if(/undefined|null|NaN|\[object|” “/.test(p)||!/[.!?”]$/.test(p))bad.push(who+': '+p);
+   const pick=o[Math.floor(Math.random()*o.length)];seen.add(who+'/'+pick.label);if(pick.id==='decline'||pick.id==='offer'){r=turn(r.state,{id:pick.id},w);break}r=turn(r.state,{id:pick.id},w);if(!r.state.talk)break;}
+  assert(r.scene.action);sane(w);}
+ const all=Object.entries(TALKS).flatMap(([k,T])=>T.topics.flatMap(x=>[k+'/'+x.label,...(x.next||[]).map(o=>k+'/'+o.label)])),missed=all.filter(x=>!seen.has(x));
+ console.log('things you can say',all.length,'said',all.length-missed.length,'missed',missed.join('; '));assert.deepEqual([...new Set(bad)].slice(0,8),[]);assert(missed.length<6);
 });
