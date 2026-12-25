@@ -14,7 +14,7 @@ import {plain} from './price.js';
 import {makeFight,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B54',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B55',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -203,7 +203,7 @@ function fightTurn(s,input,w,random){
  if(input.id==='flee'){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);s.fight=null;return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
  const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
  const {beats,over}=round(s,w,c,id,random);
- if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:s.pos});
+ if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:f.practice?YARD:s.pos});
  if(f.practice)return practiceOver(s,w,beats,over);
  settle(w,f);s.fight=null;c.fought=true;c.dead=f.dead-(f.paid||0);c.fled=f.paid||0;pass(w,1);
  if(over==='lost'){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,['Everything goes dark.'],{beats,place:s.pos,end:'failed'});}

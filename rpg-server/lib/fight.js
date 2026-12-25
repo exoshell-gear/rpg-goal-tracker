@@ -17,9 +17,10 @@ const FOES={
  undead:{names:['the tall dead man','the dead warrior','the dead farmer','the dead orc'],attacks:[[4,'Scratch'],[6,'Grab'],[8,'Broken sword']]},
  spar:{names:['the tall warrior','the bearded warrior','the young warrior'],attacks:[[6,'Wooden sword'],[4,'Kick'],[8,'Charge'],[6,'Push']]}
 };
-const newFoe=(kind,i,L)=>{const hp=(i===0&&kind==='orc'?8:6)+Math.floor(L*.5);return {name:FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
+// Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.
+const newFoe=(kind,i,L,n)=>{const hp=Math.round((9+L*1.9)*(n>=3?.62:n===2?.78:1))+(i===0&&kind==='orc'?2:0);return {name:FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice}){
- const L=s.player.level,share=friends.length?Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L)};
+ const L=s.player.level,share=friends.length?Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share)};
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} take on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
@@ -44,11 +45,11 @@ export function round(s,w,c,id,r){
   const [d,name]=pick(FOES[f.kind].attacks,r),v=r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block){f.power=true;say('You block it! Your next hit will be stronger.');}
   else if(v<=missAt(d))say('He misses!');
-  else{const n=Math.max(1,v+Math.floor(f.L/4)-(p.gear.armor?1:0)-(cls==='Warrior'?1:0));p.hp=Math.max(0,p.hp-n);say(`${v===d&&d>4?'A perfect hit! ':''}You lose ${n} health.`,{shake:true});}
+  else{const n=Math.max(1,v+Math.floor(f.L*.45)-(p.gear.armor?1:0)-(cls==='Warrior'?1:0));p.hp=Math.max(0,p.hp-n);say(`${v===d&&d>4?'A perfect hit! ':''}You lose ${n} health.`,{shake:true});}
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){f.dead++;if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);
-  const nextFoe=()=>{f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L);};
+  const nextFoe=()=>{f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n);};
   if(f.left>0){f.left--;nextFoe();say(`${cap(f.foe.name)} wants to fight you!`);}
   else if(f.side>0){ // your friends fought in the background, and now you hear how it went
    const n=f.side,names=f.friends.map(a=>a.name).join(' and '),b=battle(w,{n:f.friends.reduce((k,a)=>k+a.n,0),p:.2},{n,p:.13});f.side=0;
