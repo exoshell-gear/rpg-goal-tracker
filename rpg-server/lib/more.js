@@ -1,3 +1,5 @@
+import {DEADQ} from './dead.js';
+import {SKYQ} from './sky.js';
 import {NEST} from './nest.js';
 // More quests from situations the simulation found. Every line is written by hand. A list means: one of these, chosen per quest.
 import {kill,log,mood,num,orcDays,foodDays,hurtWarriors} from './sim.js';
@@ -5,42 +7,8 @@ import {T,A} from './pieces.js';
 const n=x=>num(x).toLowerCase(),wolfHere=w=>w.boy.at==='forge';
 const ago=(x,w,h)=>!!x&&w.tick-x.since<h;
 export const MORE={
- undead:{who:'mara',title:'The dead are walking',goal:'Stop the undead before they reach the village',gold:50,xp:110,shuffle:true,
-  when:w=>(w.undead||0)>=5,weight:w=>w.undead>=10?9:7.4,ask:['Stop the undead','“The dead have stood up, and they are coming closer every night,” says Mara.'],
-  open:T(w=>['“The undead are back,” she says. “Warriors and orcs, side by side. They come at night, and they kill everybody they find. Stop them, and I will pay you 50 gold.”',`“There are about ${n(w.undead)} undead out there,” she says. “I knew some of them. Now they walk around at night and attack us. Please stop them. I have 50 gold for you.”`],'o'),
-  before:'walking around at night',after:'resting in peace',
-  stages:[[
-   A('watch','See where the undead come from at night','wits',0,'The battlefield','You lie down behind a broken wagon and wait until it is dark.',['Nobody buried the people who died here. One after the other, they stand up and walk around in the moonlight. Now you know where they come from.','The ground moves. A hand comes out, and then a helmet. You count all of them, and you see that they always come back here before morning.'],'You fall asleep. When you wake up, one of the undead is standing over you, and it hits you before you can run.',{next:1}),
-   A('heal','Ask the healers what the undead want','presence',0,'The healing house','You go to the healing house and ask how somebody can be dead and still walk.',['“They sleep on the old battlefield during the day,” says the healer. “If you bury them deep, they rest. But then new ones come. My patients say that somebody wakes them up. I do not know what I believe.”','“The witch and the wizard both say the same thing,” says the healer. “Somebody is doing this. A necromancer. But nobody has ever seen one.” She looks at the window. “All I know is that they sleep on the old battlefield.”'],'“I look after the living,” says the healer. She is too busy to talk today.',{harm:0,next:1}),
-   A('steps','Follow the footprints of the undead','wits',1,'The woods','Last night they walked around the village. You follow the footprints before the rain can wash them away.',['The footprints lead back to the old battlefield. There you find rows of open graves, and something is moving in them.'],'One of them did not go home this morning. It is slow, but you do not see it in time, and it hits you.',{next:1})
-  ],[
-   A('bury','Bury the undead again while they sleep','might',0,'The battlefield','During the day they do not move. You take a shovel and start to dig.',['It takes the whole day. You bury the orcs next to the warriors, because nobody is left to argue about it. That night, the field is quiet.'],'You are too slow. The sun goes down, and the ones you have not buried yet stand up. One of them hits you.',{fx:w=>{w.graves=0;}}),
-   A('pray','Bring a healer to pray for the undead','presence',1,'The battlefield','The healer is shaking, but she closes her eyes and starts to pray.',['One after the other, the undead stop walking. They look a bit surprised. Then they lie down, and this time they stay down.'],'They do not listen. You stand in front of the healer so that she can get away, and they hit you instead.',{fetch:'one of the healers',there:'Ask the healer to begin',ok:(w,s,c)=>!(c.failed||[]).includes('heal')}),
-   A('pit','Make the undead fall into a deep pit','wits',1,'The battlefield','You dig a deep hole and cover it with branches. Then you stand on the other side and shout at them.',['They walk straight to you, and they do not look down. All of them fall in. You spend the rest of the night filling the hole with earth.'],'They come from the other side. You have to jump over your own hole, and you do not make it all the way.'),
-   A('cut','Fight the undead','might',2,'The battlefield','They are slow, but they do not feel pain, and they do not run away. You raise your weapon.',['You fight until the sun comes up. When it does, you are the only one still standing.'],'For every one that you knock down, another one stands up. You take a bad hit.'),
-   A('wolfd','Ask the boy to bring the wolf','presence',0,'The battlefield','You ask the boy if the wolf is afraid of the undead. The boy laughs.',['It turns out that the wolf loves bones. The undead are not afraid of anything, but now they run.'],'The wolf smells them, sneezes, and walks home. The boy is very sorry.',{ok:wolfHere,harm:0,fetch:'the boy and the wolf',there:'Show the wolf the undead'})
-  ]],
-  done:w=>{w.undead=Math.max(0,w.undead-14);w.graves=Math.floor((w.graves||0)/3);mood(w,9);log(w,'good','A stranger sent the undead back to their graves.');},
-  end:T(['The next morning, the villagers go to the battlefield together and put a stone on every grave. Mara stays there the longest.','That night, nobody hears footsteps outside. Mara sleeps for ten hours, and nobody dares to wake her.'],'e'),
-  over:'The dead lie still again. Somebody was faster than you.'},
- griffin:{who:'farmer',title:'Cows can fly',goal:'Stop the griffins from taking more cows',gold:35,xp:85,shuffle:true,
-  when:w=>!!w.griffins&&w.tick-w.griffins.cow<40,weight:()=>6.3,ask:['Stop the griffins','“A griffin took one of my cows!” says a farmer.'],
-  open:T(['“A griffin came out of the sky, took my best cow, and flew away,” he says. “I could still hear her above the clouds. It will come back for the others. I will give you 35 gold if you can stop it.”','“I know how to stop orcs,” he says. “You build a fence. But how do I build a fence against griffins? They already took one cow. Please help me. I have 35 gold.”'],'o'),
-  before:'coming down for every cow',after:'looking for food somewhere else',
-  stages:[[
-   A('feather','Follow the griffin’s feathers','wits',0,'The mountain','There are feathers on the grass, and each one is as long as your arm. You follow them up the mountain.',['They lead you to a cliff. High up you see a nest as big as a house, and two griffins are sleeping in it.'],'You look at the ground and not at the sky. A griffin comes down and scratches you with its claws.',{next:1}),
-   A('climb','Climb the cliffs to the griffin’s nest','might',1,'The mountain','Griffins live in high places. You start to climb, and you try not to look down.',['Near the top you smell cow. Around the corner is a nest as big as a house, with two griffins sleeping in it.'],'A stone breaks off, and you slide down half of the cliff.',{next:1}),
-   A('bait','Hide between the cows and wait','wits',1,'The farms','You put on a brown blanket and stand in the middle of the cows.',['The griffin picks you. It is not a comfortable flight. It drops you into a nest as big as a house, looks at you, and is very disappointed. Then it goes to sleep next to another griffin.'],'The griffin does not come. But the bull does not like the new cow, and he runs at you.',{next:1})
-  ],[
-   A('roar','Roar like the dragon','presence',1,'The mountain','Griffins are afraid of only one thing. You climb into a cave above the nest, take a deep breath, and roar.',['The cave makes it ten times louder. Both griffins jump up, look at the sky, and fly away as fast as they can. They do not come back.'],'It sounds like a sick goat. One of the griffins comes to look, and it scratches you.'),
-   A('orcs','Lead the griffins to the orcs’ meat','wits',1,'The mountain','You leave small pieces of meat all the way from the nest to the orc camp.',['The griffins follow the meat and find the orc camp, with a whole pile of it. After that, they never look at a cow again. The orcs are not happy.'],'The orcs find the meat first, and then they find you. One of them hits you.',{fx:w=>{kill(w,3);w.orcs.food=Math.max(0,w.orcs.food-20);}}),
-   A('net','Catch the griffins with a big net','might',1,'The mountain','The fishermen gave you their biggest net. You climb above the nest and hold it with both hands.',['You drop it on both of them. When they finally get out, they are so embarrassed that they fly over the mountains and stay there.'],'You catch only one of them. The other one comes from behind and hits you with its wing.'),
-   A('fight','Fight one of the griffins','might',2,'The mountain','You throw a stone into the nest. One of the griffins opens its eyes and stands up. It is a lot bigger than you thought.',['It gets up, and it has had enough of you. It flies away over the mountains, and the other griffin goes with it.'],'It is too strong for you, and it scratches you badly.'),
-   A('pet','Scratch a griffin’s neck','presence',2,'The mountain','Half of it is a lion, and a lion is a cat. You walk up very slowly and hold out your hand.',['It closes its eyes and makes a sound like thunder. From that day on, it follows you around for a week, and it does not eat a single cow.'],'It does not like you. It bites your arm, and you have to climb down fast.')
-  ]],
-  done:w=>{w.griffins.n=Math.max(1,w.griffins.n-3);w.griffins.cow=-999;mood(w,4);log(w,'good','A stranger drove the griffins away from the farms.');},
-  end:T(['The farmer looks at the sky all evening. In the end he says, “Nothing,” and he goes to bed with a smile.','The next day, all of the cows are still there. The farmer gives you 35 gold and the biggest feather you have ever seen.'],'e'),
-  over:'The griffins have not been seen for a while. The farmer has stopped looking at the sky.'},
+ undead:DEADQ,
+ griffin:SKYQ,
  spiders:NEST,
  carried:{who:'mara',title:'Carried off',goal:'Bring the people back before the orcs eat them',gold:60,xp:120,shuffle:true,
   when:w=>ago(w.prisoners,w,60),weight:()=>10.5,ask:['Free the people the orcs took','“Orcs have our people, and they will eat them,” says Mara.'],
@@ -187,9 +155,9 @@ export const MORE={
 const night=w=>w.tick%24>=21||w.tick%24<5,day=w=>w.tick%24>=7&&w.tick%24<19;
 export const MOMENTS=[
  [w=>w.orcs.n>=16&&w.orcs.food/w.orcs.n<2.5,'A hunter has watched the orcs from far away. “There is one who always eats first,” he says. “The others wait until he is done. They are afraid of him.”'],
- [w=>w.dragon.full<55,'“The Landlady is looking at us again,” a woman whispers. “Shh!” says her husband. Both of them look up at the mountain and wave in a very friendly way.'],
- [w=>w.wizard.home&&w.dragon.full>=55,'“Buttercup! Dinner!” the wizard shouts up the mountain. The ground shakes. All over the village, people close their windows.'],
- [w=>w.wizard.home,'The wizard walks through the village with half of his coat burned off. “She was only playing,” he tells everybody. “Buttercup would never hurt anybody.”'],
+ [w=>w.dragon.full<55,'A woman stops in the middle of a sentence. A shadow goes over the village, from one end to the other. It takes a long time. Nobody breathes until it is gone.'],
+ [w=>w.wizard.home&&w.dragon.full>=55,'“Buttercup! Dinner!” the wizard shouts up the mountain. Mothers pull their children into the houses, and all of the doors close. He is the only one in the street, and he is smiling.'],
+ [w=>w.wizard.home,'The wizard walks through the village. Half of his coat is gone, and the other half is still burning. “She was only playing,” he says. Nobody laughs.'],
  [w=>w.boy.at==='forge'&&w.warriors>=6&&day(w),'The blacksmith’s boy is training with the warriors. He falls down, he gets up, and he falls down again. “Better, little man,” says one of them. He calls all of them uncle.'],
  [w=>w.boy.at==='forge','The giant wolf is trying to sleep in a basket. It is the basket that it had when it was a puppy. One of its paws fits. The old blacksmith will not throw the basket away.'],
  [w=>w.wounded>=1,'The two healers are fighting about how to make soup. They are sisters, and they have had this fight every day for thirty years. The patients are taking sides.'],
@@ -208,7 +176,7 @@ export const MOMENTS=[
  [w=>w.undead>=2&&w.undead<5&&night(w),'At night, somebody walks along the wall. The guard says good evening. Then he sees that it is somebody he buried last week.'],
  [w=>(w.griffins?.n||0)>=6&&day(w),'A griffin flies over the village with something big in its claws. It is a cow, and she looks very surprised.'],
  [w=>w.dragon.full<50,'The dragon is sitting on the edge of the mountain, white as snow, and she stares at the village with her blue eyes. She does this when she is getting hungry. Everybody walks a little faster.'],
- [w=>w.dragon.full>=60&&w.wizard.home,'You see the wizard sitting on the mountain next to the dragon. She has her huge head in his lap. When she notices you, she stops, and she looks somewhere else.'],
+ [w=>w.dragon.full>=60&&w.wizard.home,'High up on the mountain, you see the wizard. He is standing between the teeth of the dragon, and he is cleaning them with a broom. From down here, he looks like a crumb.'],
  [w=>w.weather==='storm','Thunder rolls over Briarwatch. Somebody has forgotten a goat outside, and it is screaming.'],
  [w=>w.weather==='fog','The fog is so thick that two warriors on the wall have been guarding each other since the morning.'],
  [w=>w.weather==='rain'&&w.boy.at==='forge','It is raining. The wolf comes out of the smithy, looks at the sky, and goes back inside.'],
@@ -217,7 +185,7 @@ export const MOMENTS=[
  [w=>w.wounded>=3&&day(w)&&w.weather==='clear','A row of wounded warriors is sitting in the sun in front of the healing house. They are betting on which one can stand up first.'],
  [w=>w.wizard.home,'There is a loud bang in the wizard’s house, and purple smoke comes out of the window. “That one was on purpose!” he shouts.'],
  [w=>!w.wizard.home,'The wizard’s house is dark. There is a note on the door: “Back soon. Do not touch the frog.”'],
- [w=>w.dragon.full>=70&&day(w),'A huge shadow glides over the farms. The cows do not even look up anymore. The dragon has eaten well.'],
+ [w=>w.dragon.full>=70&&day(w),'A huge shadow goes over the farms. All of the cows lie down at the same time, and they do not get up again until the evening.'],
  [w=>w.dragon.full<40,'You hear a long, deep growl from the mountain. All over the village, people stop talking for a moment.'],
  [w=>w.witch.guard>0,'The witch walks to the woods with her basket, and a big warrior walks behind her. He is there to protect her, but right now he is picking flowers.'],
  [w=>w.mood>=75,'Somebody is playing music by an open window, not very well. Nobody closes the window.']

@@ -40,7 +40,9 @@ export const VISITS={
   [(w,s)=>w.mood>=70,'She is standing in the street and listening. Somebody is laughing in a house nearby. “I have not heard that in a long time,” she says, and she smiles.'],
   [()=>true,'She is counting how much food and how many arrows the village has left. “It is enough for now,” she says. “But I count again every day.”']]},
  wizard:{label:'Knock on the wizard’s door',go:'You go to the wizard’s house and knock on the door.',ok:w=>w.wizard.home,lines:[
-  [(w,s)=>w.dragon.full>=50,'“Buttercup made this for me,” he says, and he shows you a rock. It is burned on one side. It looks like every other rock on the mountain. He has put it on a small pillow.'],
+  [(w,s)=>s.dragon?.fought&&!s.dragon.told,'He is not smiling today. “You hit her?” he asks. You do not know what to say. “She asked me what that was,” he says. “She thought that it was a fly.”',s=>{s.dragon.told=true;}],
+  [(w,s)=>s.dragon?.met&&!s.dragon.told,'“She told me about you!” he says, and he is very happy. “She never talks about people. Not when they are still alive.”',s=>{s.dragon.told=true;}],
+  [(w,s)=>w.dragon.full>=50,'“Buttercup made this for me,” he says, and he shows you a sword. It has melted, and it is bent like a flower. He does not say whose sword it was. You do not think that he has ever asked.'],
   [(w,s)=>w.news&&w.tick-w.news.since<96,(w,s)=>w.news.bad?'He has just come back from a long trip, and he has not unpacked. “A town has fallen to the orc king,” he says. “I sold them potions last month. They were good people.” He does not want to talk about anything else.':'He is in a very good mood. “The orc king has lost a big battle,” he says. “I sold them the potions for it.” He tells you the story three times, and every time he sells more potions.'],
   [(w,s)=>w.undead>=2,'There are maps all over his floor. “It is a necromancer,” he says. “Nobody believes me. Only the witch does.” You ask if he has ever seen this necromancer. “No,” he says. “That is what worries me.”'],
   [(w,s)=>w.dragon.full<30,'He comes out with a big bag of meat. “I have no time for you,” he says. “The dragon is my friend, and she is hungry.”'],

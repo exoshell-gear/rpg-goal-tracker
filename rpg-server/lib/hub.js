@@ -13,7 +13,7 @@ export const SIGNS={
  stormy:['The storm has broken a fence, and the cows are gone.','Ask about the lost cows',/storm/],
  griffin:['A griffin has taken a cow.','Ask about the griffins',/griffin/i],
  spiders:w=>w.spiders?.at==='The mine'?['Giant spiders are living in the mine, and nobody can work there.','Ask about the spiders in the mine',/spiders/]:['Giant spiders have taken a cow.','Ask about the spiders',/spiders/],
- undead:['The undead come closer every night.','Ask about the undead',/dead|undead/],
+ undead:['The dead are walking home to the village.','Ask about the undead',/dead|undead/],
  missing:['A few warriors went up the mountain, and they did not come back.','Ask about the missing warriors'],
  wounded:['The healing house is full of wounded warriors.','Ask about the wounded warriors'],
  forge:['The fire of the blacksmith is out.','Talk to the blacksmith',/out of iron/],

@@ -2,7 +2,7 @@
 export const FACTS={
  landlady:[/\bLandlady\b/,'People here call the dragon the Landlady. She lives upstairs, she is always in a bad mood, and everybody has to pay her. Nobody says it when she can hear it.'],
  buttercup:[/\bButtercup\b/,'The wizard calls the dragon Buttercup. Nobody else is allowed to do that.'],
- undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again. Some say that a necromancer wakes them up, a magician who works with the dead. But nobody has ever seen one.'],
+ undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again. They do not know that they are dead, and they want to go home. Some say that a necromancer wakes them up, a magician who works with the dead. But nobody has ever seen one.'],
  griffin:[/\bgriffins?\b/i,'Griffins live on the cliffs. They are half lion and half eagle, and they are big enough to carry a cow.'],
  spider:[/\bspiders?\b/i,'Giant spiders are as big as dogs, and they never come alone.'],
  mara:[/\bMara\b/,'Mara is the woman in charge of this village.'],

@@ -4,7 +4,7 @@ process.env.DEEPINFRA_API_KEY='local-only-test';
 // A player in the tests fights with any move that is ready. Every other test step sees fights as one step.
 const turn=(s,i,w,...r)=>{let x=turn_(s,i,w,...r);while(x.scene.action.type==='fight'){for(const p of x.scene.narration)assert(p&&!/undefined|NaN|null|\[object/.test(p),p);const a=x.scene.action,m=a.moves,k=m[Math.floor(Math.random()*m.length)];x=turn_(x.state,a.flee&&Math.random()<.02?{id:'flee'}:{id:'m:'+k.id},w,...r);}return x;};
 const begin=(who,w)=>{let r=first(who,w);while(r.scene.action.options?.[0]?.id==='go')r=turn(r.state,{id:'go'},w);return r;};
-const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(p.startsWith('out.')&&(k==='x'||k==='y'))assert(Number.isFinite(v));else if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='cow'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
+const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(/^(out|bodies)\./.test(p)&&(k==='x'||k==='y'))assert(Number.isFinite(v));else if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='cow'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
 const goTo=(r,w,id)=>r.scene.action.options?.some(o=>o.id==='q:'+id)?turn(r.state,{id:'q:'+id},w):r;
 test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
 test('hundreds of heroes play thousands of turns, and every line is complete',()=>{
@@ -34,7 +34,7 @@ test('every new quest can be played to the end, by every choice, and two people 
  for(const [id,f] of Object.entries(set)){const won=new Set();for(let i=0;i<120;i++){const w=pass(newWorld(i*7+3),30);Object.assign(w,{prisoners:null,digger:null,mourn:null,newcomers:null,stolen:null,mystery:null});w.mine.afraid=false;w.witch.at='home';w.boy.at='forge';w.orcs.food=200;w.mood=60;w.weather='clear';w.strays=null;f(w);
   let r=begin({mode:'custom',className:'Mage',name:'T'},w);if(r.scene.action.options.filter(o=>o.id.startsWith('q:')).length>1)forks++;r=goTo(r,w,id);
   if(r.state.quest?.id!==id)continue;
-  for(let t=0;t<20;t++){for(const p of r.scene.narration){assert(!/undefined|NaN|null|\[object/.test(p),id+': '+p);lines.add(p)}const a=r.scene.action;if(a.type==='end'){won.add(a.status);break}const o=a.options?.filter(x=>x.id!=='decline'&&x.id!=='more');r=turn(r.state,a.type==='roll'?{auto:true}:{id:o[(i+t)%o.length].id},w)}}
+  for(let t=0;t<20;t++){for(const p of r.scene.narration){assert(!/undefined|NaN|null|\[object/.test(p),id+': '+p);lines.add(p)}const a=r.scene.action;if(a.type==='end'){won.add(a.status);break}const o=a.options?.filter(x=>x.id!=='decline'&&x.id!=='more');r=turn(r.state,a.type==='roll'?{auto:true}:{id:(o.length?o:a.options)[(i+t)%(o.length||1)].id},w)}}
   assert(won.has('completed'),id+' '+[...won]);}
  const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);assert(r.scene.action.options.filter(o=>o.id.startsWith('q:')).length>1);r=goTo(r,w,'boy');assert.equal(r.state.quest.id,'boy');
  console.log('different lines seen',lines.size,'forks',forks);
