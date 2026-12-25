@@ -24,8 +24,9 @@ export const spot=at=>MAP[at]?at:'Briarwatch';
 export const inVillage=at=>spot(at)==='Briarwatch';
 export const far=(a,b)=>{const p=MAP[spot(a)],q=MAP[spot(b)];return Math.hypot(p.x-q.x,p.y-q.y);};
 const long=h=>h<.3?'After a few minutes':h<.8?'After half an hour':h<1.5?'After an hour':h<2.5?'After two hours':'After three hours';
+const SKY={storm:'The rain comes down so hard that it hurts.',rain:'It is raining.',fog:'There is a lot of fog.'};
 export const partOf=w=>{const h=w.tick%24;return h<5?'Night':h<11?'Morning':h<17?'Afternoon':h<21?'Evening':'Night';};
-const when=w=>({Night:'It is dark outside.',Morning:'It is still early.',Afternoon:'The sun is high.',Evening:'The sun is going down.'})[partOf(w)];
+const when=w=>SKY[w.weather]||({Night:'It is dark outside.',Morning:'It is still early.',Afternoon:'The sun is high.',Evening:'The sun is going down.'})[partOf(w)];
 // What you see on the way. It depends on the sky, the time and what is really going on.
 const VIEW=[
  [w=>w.weather==='storm','The wind is so strong that you have to hold on to your hat.'],
@@ -108,7 +109,7 @@ export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r)return r;if(
 // When a story says that it is night, or that it is the next morning, the clock agrees.
 export function clock(w,text){
  const t=text.replace(/last night|the night before/gi,''),last=re=>{let i=-1;for(const m of t.matchAll(re))i=m.index;return i;};
- const night=last(/until it is dark|\bin the dark\b|\bthe moon\b|\bat night\b|that night|moonlight|after dark|middle of the night|It is late|tonight,|in the dark woods|sun goes down/gi),day=last(/in the morning|during the day|(?:a|the) whole night|by morning|next morning|sun comes up|the next day|sun came up|until the morning/gi);
+ const night=last(/until it is dark|\bin the dark\b|\bthe moon\b|\bat night\b|that night|moonlight|after dark|middle of the night|It is late|tonight,|in the dark woods|sun goes down/gi),day=last(/in the morning|during the day|(?:a|the) whole night|by morning|next morning|then it is morning|sun comes up|the next day|sun came up|until the morning/gi);
  const go=h=>{let k=(h-w.tick%24+24)%24;if(k>0){pass(w,k);return true;}};
  if(day>night&&!(w.tick%24>=6&&w.tick%24<=11))return go(8)&&'You wait until the sun comes up.';else if(night>day&&!(w.tick%24>=20||w.tick%24<4))return go(21)&&'You wait until it is dark.';
 }

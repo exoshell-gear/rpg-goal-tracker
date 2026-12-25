@@ -2,9 +2,11 @@
 import {log,mood,num} from './sim.js';
 import {T,A} from './pieces.js';
 const B=(id,label,go,win)=>({...A(id,label,'presence',0,'Briarwatch',go,win,''),sure:true}),mem=(s,k)=>((s.mem??={})[k]??={helped:0,refused:0});
+// These stories only start when it is dark.
+const late=w=>w.tick%24>=20||w.tick%24<4;
 export const SECRETS={
  uncle:{who:null,title:'One uncle less',goal:'Get the boy down from the wall',gold:20,xp:100,shuffle:true,
-  when:(w,s)=>!!w.fallen&&w.tick-w.fallen.since<60&&w.boy.at==='forge'&&!!s?.known?.includes('boy'),weight:()=>7.9,
+  when:(w,s)=>late(w)&&!!w.fallen&&w.tick-w.fallen.since<60&&w.boy.at==='forge'&&!!s?.known?.includes('boy'),weight:()=>7.9,
   start:(w,s,c)=>{c.stage=0;c.who='boy';c.quiet=true;},still:w=>w.boy.at==='forge',
   open:T(['A warrior stops you. He has been crying, and he does not hide it. “We lost one of us,” he says. “The boy called him uncle. He calls all of us uncle. We knew his father, and we are teaching him to fight. Now he has put on a dead man’s helmet, and he is standing on the wall. He will not come down.” They have put 20 gold together.','There is a boy on the wall tonight, between the warriors. It is the blacksmith’s boy, and the helmet is too big for him. “One of his uncles died,” a warrior tells you. “We are not really his uncles. But his father was our friend, so yes, we are. Please get him down from there before the old man finds out. We have 20 gold.”'],'o'),
   before:'standing in a dead man’s place',after:(w,s,c)=>({wall:'he stood there, and he came home',home:'safe at the smithy',train:'training with his uncles'}[c.ending]),
@@ -22,7 +24,7 @@ export const SECRETS={
   end:T(['The next day, a new name is cut into the wall. The letters are not very straight. The boy did it himself.','That evening, there is an empty chair at the table of the warriors. The boy sits down next to it, and not on it. Everybody notices.'],'e'),
   over:'The boy has come down from the wall by himself. Nobody talks about it.'},
  scared:{who:null,title:'Behind the village hall',goal:'Help Mara, who is hiding behind the village hall',gold:0,xp:110,shuffle:true,
-  when:(w,s)=>(s?.turn||0)>30&&!!s?.known?.includes('mara')&&!s?.mem?.mara?.secret&&(w.orcs.food/Math.max(1,w.orcs.n)<1.6||w.mood<45||!!w.news?.bad&&w.tick-w.news.since<72),weight:()=>7.7,
+  when:(w,s)=>late(w)&&(s?.turn||0)>30&&!!s?.known?.includes('mara')&&!s?.mem?.mara?.secret&&(w.orcs.food/Math.max(1,w.orcs.n)<1.6||w.mood<45||!!w.news?.bad&&w.tick-w.news.since<72),weight:()=>7.7,
   start:(w,s,c)=>{c.stage=0;c.who='mara';c.quiet=true;},still:()=>true,
   open:()=>'It is late, and you are on your way to bed. Somebody is sitting behind the village hall, where it is dark. It is Mara. She is holding one hand with the other one, but both of them are shaking. She has not seen you yet. Tomorrow she has to stand in front of everybody and tell them that everything will be all right.',
   before:'afraid, and alone with it',after:'still afraid, but not alone',
@@ -39,7 +41,7 @@ export const SECRETS={
   end:(w,s,c)=>c.ending==='tell'?'That evening, people are sitting together in the street, and they are telling each other what they are afraid of. The list is long. Somebody is afraid of ducks.':'In the morning, she stands in front of everybody and tells them that everything will be all right. She sounds very sure. For one second, she looks at you.',
   over:'She is gone.'},
  refuge:{who:null,title:'The light in the cellar',goal:'Find out what the shopkeeper is hiding',gold:0,xp:95,shuffle:true,
-  when:(w,s)=>(s?.turn||0)>18&&!!s?.known?.includes('shop')&&!s?.mem?.shop?.secret&&(!!w.newcomers&&w.tick-w.newcomers.since<72||!!w.news?.bad&&w.tick-w.news.since<96),weight:()=>7.5,
+  when:(w,s)=>late(w)&&(s?.turn||0)>18&&!!s?.known?.includes('shop')&&!s?.mem?.shop?.secret&&(!!w.newcomers&&w.tick-w.newcomers.since<72||!!w.news?.bad&&w.tick-w.news.since<96),weight:()=>7.5,
   start:(w,s,c)=>{c.stage=0;c.who='shop';c.quiet=true;},still:()=>true,
   open:()=>'It is the middle of the night. The shopkeeper comes out of his back door with a big bag. He is short and round, and the bag is almost as big as he is. He looks left. He looks right. He looks left again. Then he runs, as well as he can, and he disappears behind an old barn.',
   before:'hiding something',after:'your secret too, now',
