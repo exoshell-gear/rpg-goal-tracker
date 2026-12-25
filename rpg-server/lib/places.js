@@ -32,7 +32,7 @@ const VIEW=[
  [w=>w.weather==='rain','It is raining, and after a while your boots make a funny noise with every step.'],
  [w=>w.weather==='fog','The fog is so thick that you can only see the next few steps.'],
  [w=>partOf(w)==='Night'&&w.weather==='clear','There are a lot of stars, and they are bright enough to walk by.'],
- [w=>partOf(w)==='Morning'&&w.weather==='clear','The grass is still wet, and the birds are very loud.'],
+ [w=>w.tick%24>=5&&w.tick%24<9&&w.weather==='clear','The grass is still wet, and the birds are very loud.'],
  [w=>partOf(w)==='Evening'&&w.weather==='clear','The sky turns red, and then it turns purple.'],
  [w=>partOf(w)==='Afternoon'&&w.weather==='clear','It is warm, and you walk with your coat over your arm.'],
  [w=>w.dragon.full>=70,'Far away on the mountain, something white turns over in its sleep.'],
@@ -69,7 +69,7 @@ export const REAL_MEET=[
   text:(w,p)=>`You hear voices and lie down in the grass. ${cap(N(p.n,'orc is','orcs are'))} walking home to the camp, and they have ${p.loot.people?'people from the village':p.loot.cows===1?'a cow':N(p.loot.cows,'cow','cows')} with them.`,
   opts:[['Cut the rope when they stop to drink',(s,w)=>{const p=find(s,w);if(!p)return 'But they do not stop, and then they are gone.';const people=p.loot?.people;drop(w,p);log(w,'good',people?'A stranger freed the people the orcs had taken.':'A stranger cut the rope, and the stolen cows ran home.');return people?'You crawl to the rope and cut it. Nobody says a word. The people run home through the high grass, and the orcs only notice it when the rope gets very light.':'You crawl to the rope and cut it. The cows know the way home, and they are a lot faster than they look.';}],
         ['Stay in the grass until they are gone',()=>'You lie still and count their feet. You feel bad about it for a long time. Then you walk on.']]},
- {kind:(w,p)=>SIDE[p.k]==='orc'&&p.k!=='band'&&!p.loot,
+ {kind:(w,p)=>SIDE[p.k]==='orc'&&p.k!=='band'&&!p.loot&&p.n>=2,
   text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the same road as you. They are looking for food, and they have not seen you yet.`,
   opts:[['Hide until they are gone',()=>'You hide behind a rock. They walk past you, very close. One of them is talking about soup. He sounds sad.'],
         ['Throw a stone far away',(s,w)=>{const p=find(s,w);if(p){p.path=['The orc camp'];p.wait=0;}return '“Rabbit!” shouts one of them, and they all run after the sound. You can hear them fight about whose rabbit it is for a long time.';}]]},
@@ -102,14 +102,14 @@ export function leave(s,w,to,extra){
  const start=extra||(inVillage(from)?`You leave the village and take ${p.how}.`:inVillage(to)?'You start to walk back to the village.':`From here, you take ${p.how}.`);
  return start+' '+view;
 }
-export const arriveAt=(s,w,to,h)=>`${long(h)}, ${MAP[spot(to)].see}.`+(h>=.8?' '+when(w):'');
+export const arriveAt=(s,w,to,h)=>`${long(h)}, ${MAP[spot(to)].see}.`+(s.toldPart!==partOf(w)?(s.toldPart=partOf(w),' '+when(w)):'');
 export function walk(s,w,to){const h=far(s.pos||'Briarwatch',to);s.legs=(s.legs||0)+h;const whole=Math.floor(s.legs);if(whole>0){pass(w,whole);s.legs-=whole;}s.pos=to;return h;}
 export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r)return r;if(Math.random()>.25)return null;const met=s.metOnRoad??=[],l=MEET.map((m,i)=>[m,i]).filter(([m,i])=>!met.includes(i)&&m.ok(w,to));if(!l.length)return null;const [,i]=l[Math.floor(Math.random()*l.length)];met.push(i);if(met.length>6)met.shift();return {event:i,text:MEET[i].text};}
 // When a story says that it is night, or that it is the next morning, the clock agrees.
 export function clock(w,text){
  const t=text.replace(/last night|the night before/gi,''),last=re=>{let i=-1;for(const m of t.matchAll(re))i=m.index;return i;};
  const night=last(/until it is dark|\bin the dark\b|\bthe moon\b|\bat night\b|that night|moonlight|after dark|middle of the night|It is late|tonight,|in the dark woods/gi),day=last(/in the morning|(?:a|the) whole night|by morning|next morning|sun comes up|the next day|sun came up|until the morning/gi);
- const go=h=>{let k=(h-w.tick%24+24)%24;if(k>0&&k<=16){pass(w,k);return true;}};
+ const go=h=>{let k=(h-w.tick%24+24)%24;if(k>0){pass(w,k);return true;}};
  if(day>night&&!(w.tick%24>=6&&w.tick%24<=11))return go(8)&&'You wait until the sun comes up.';else if(night>day&&!(w.tick%24>=20||w.tick%24<4))return go(21)&&'You wait until it is dark.';
 }
 export {INSIDE};
