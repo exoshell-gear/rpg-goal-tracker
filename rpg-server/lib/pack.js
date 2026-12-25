@@ -16,7 +16,8 @@ export const packs=(s,w,c,from,to)=>!c.trouble&&!c.packed&&!c.went&&from&&LONG.t
 export function trip(w,to,r=Math.random){const l=Object.keys(E).filter(k=>E[k][0](w,to)).map(k=>[r(),k]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,3);while(l.length<3)l.push(Object.keys(E).find(k=>!l.includes(k)&&k!=='bell'&&k!=='lamp'));return l;}
 export const ask=(w,to,l)=>['The guard at the gate opens a big box for you. You can carry three things.',`“${E[l[0]][1](to,w)}” says the guard. “And ${E[l[1]][1](to,w).replace(/^(The|There|This|It|After|A|Nobody)\b/,m=>m.toLowerCase())}”`.replace(/\.” says/,',” says')];
 export function result(s,l,take){
- const text=l.map(k=>E[k][take.includes(k)?2:3]),good=l.filter(k=>take.includes(k)).length,hit=Math.max(1,Math.round(s.player.maxHp*.08));
+ // What went wrong is always told. What went well only fills up to two lines.
+ const bad=l.filter(k=>!take.includes(k)),told=[...bad,...l.filter(k=>take.includes(k)).slice(0,Math.max(0,(bad.length?2:1)-bad.length))],text=l.filter(k=>told.includes(k)).map(k=>E[k][take.includes(k)?2:3]),good=l.filter(k=>take.includes(k)).length,hit=Math.max(1,Math.round(s.player.maxHp*.08));
  s.player.hp=Math.max(1,s.player.hp-hit*(3-good));
  if(good===3)text.push('You took exactly the right things, and you are still full of energy.');
  return {text,good};

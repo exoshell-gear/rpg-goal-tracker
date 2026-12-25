@@ -1,0 +1,6 @@
+/* LOCKED. This file is only for reading the story: the font, the size and the space between the lines.
+   Only Reesh decides to change it. Buttons, icons, menus and the village are in style.css and must not touch the story text.
+   How much text fits on one page is set in rpg-server/lib/pages.js, and it is locked too. */
+.playing #game:not(.in-village) #storyText{font-family:Georgia,'Times New Roman',serif;font-weight:500;font-size:clamp(31px,7.8vw,42px);line-height:1.32;letter-spacing:-.02em;color:#eff8ef}
+.playing #game:not(.in-village) #storyText p{margin:0 0 12px}
+.playing #game:not(.in-village) #storyText p:last-child{margin-bottom:0}

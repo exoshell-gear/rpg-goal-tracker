@@ -31,7 +31,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B81',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B82',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -150,7 +150,7 @@ export function turn(s,input,w,random=rollDie){
  if(input.id==='decline'&&!c.trouble&&!c.tried.length&&!c.went&&!c.quiet){if(c.id==='siege')w.hold=0;(s.offered??={})[c.id]={t:w.tick,g:c.giver||null};return hub(s,w);} // you can come back for it, but the world does not wait
  if(input.id==='decline'&&!c.trouble){remember(s,c,'refused',w);(s.saidNo??={})[c.id]={t:w.tick,tried:c.tried.length>0};s.recent.push({id:c.id,t:w.tick,wait:waits(c.id,c.tried.length?18:12)});if(c.tried.length&&QUESTS[c.id].fail){s.recent.pop();return failed(s,w,['You turn around and walk away.']);}return show(s,w,['You turn around and walk away. Somebody else has to do it now.'],{end:'abandoned'});}
  if(input.id==='more'){c.page=(c.page||0)+1;return show(s,w,s.history.at(-1).narration.slice(-1),{again:true});}
- if(input.id==='power'){const p=power(s,w);if(!p)return show(s,w,['That is not possible right now.']);const to=say(p.a.at,w,s,c);if(spot(to)!==spot(s.pos||'Briarwatch')){c.went=true;const t=leave(s,w,to),h=walk(s,w,to);s.pending={type:'step',kind:'travel',act:p.a.id,power:true,h,event:null,pre:[t],opts:[['go','Keep walking']]};return turn(s,{id:'go'},w,random);}return usePower(s,w,random,p.a);}
+ if(input.id==='power'){const p=power(s,w);if(!p)return show(s,w,['That is not possible right now.']);const to=say(p.a.at,w,s,c);if(spot(to)!==spot(s.pos||'Briarwatch')){c.went=true;const h=walk(s,w,to);s.pending={type:'step',kind:'travel',act:p.a.id,power:true,h,event:null,pre:[],opts:[['go','Keep walking']]};return turn(s,{id:'go'},w,random);}return usePower(s,w,random,p.a);}
  const pick=options(s,w).find(o=>o.id===input.id);if(!pick){if(!QUESTS[c.id].live&&!stageOf(s,w).some(o=>o.id===input.id))throw Error('Choose an available action.');return show(s,w,['Things have changed while you were thinking, and that is not possible anymore.']);}
  // Everything has a place. If you are somewhere else, you have to walk there first.
  const to=say(pick.at,w,s,c),here=s.pos||'Briarwatch';
@@ -158,7 +158,7 @@ export function turn(s,input,w,random=rollDie){
  if(!c.trouble&&(spot(to)!==spot(here)||missing)&&!(pick.sure&&inVillage(to))){
   if(!missing&&packs(s,w,c,inVillage(here),spot(to))){s.packedAt=s.turn;c.packed=true;const l=trip(w,spot(to));s.pending={type:'pack',act:pick.id,trip:l};return show(s,w,ask(w,spot(to),l),{pack:true,place:'Briarwatch'});}
   c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?['father','iron'].includes(c.id)?`You leave the village with ${pick.fetch} and take ${MAP[spot(to)].how}.`:`First you go and get ${pick.fetch}. Then you leave the village${/^a /.test(pick.fetch)?'':' together'} and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. ${/^a /.test(pick.fetch)?'Then':'Together,'} you take ${MAP[spot(to)].how}.`);
-  const waited=clock(w,String(say(pick.label,w,s,c))),text=[(waited?waited+' ':'')+leave(s,w,to,get||null)];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2?meeting(s,w,here,to):null,event=m?m.event:null;if(c.trip){text.push(...c.trip);delete c.trip;}if(m){c.events=(c.events||0)+1;text.push(m.text);}
+  const waited=clock(w,String(say(pick.label,w,s,c))),road=leave(s,w,to,get||null),text=[];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2?meeting(s,w,here,to):null,event=m?m.event:null;const plain=m||c.trip?road.slice(0,-(s.lastView.length+1)):road;if(waited||get||m&&!c.trip)text.push((waited?waited+' ':'')+plain);if(c.trip){text.push(...c.trip);delete c.trip;}if(m){c.events=(c.events||0)+1;text.push(m.text);}
   if(event===null){s.pending={type:'step',kind:'travel',act:pick.id,h,event,pre:text,opts:[['go','Keep walking']]};return turn(s,{id:'go'},w,random);} // nothing happens on the way, so there is nothing to press
   return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:eventOf(event).opts.map((o,i)=>['e'+i,o[0]])},place:'On the way'});
  }
@@ -343,7 +343,7 @@ function wake(s,w){
  const p=s.player,bill=Math.floor(p.gold/4);p.gold-=bill;p.hp=p.maxHp;pass(w,24);log(w,'info','A stranger was carried into the healing house and woke up a day later.');
  const q=lostQ&&QUESTS[lostQ.id],still=!!q?.when(w,s),back=q?fell(s,lostQ,still,say(q.over,w,s,lostQ)):null;if(q&&!still)for(const x of s.recent)if(x.id===lostQ.id&&!x.wait)x.wait=WAIT[x.id]||48; // it is over, so it does not start again tomorrow
  if(q)note(s,w,lostQ.who||q.who,'lost',lostQ.id);const first=!(s.known??=[]).includes('healer');if(first)s.known.push('healer');
- return arrive(s,w,[`You wake up in the healing house${first?', where people who are hurt are taken care of':''}. A whole day has passed, and the village did not wait for you.${bill?` The healers take ${bill} gold for their work.`:' You have no gold, so the healers let you go for free.'}`,...(cost&&q?.live?[fell(s,lostQ,false,''),cost]:cost?[cost]:back?[back]:[]),...(s.lostTo?[WAKE(s.lostTo==='dragon-fight')]:[]),(s.lostTo=null,'You put on your boots and walk out into the street.')]);
+ return arrive(s,w,[`You wake up in the healing house${first?', where people who are hurt are taken care of':''}. A whole day has passed, and the village did not wait for you.${bill?` The healers take ${bill} gold for their work.`:' You have no gold, so the healers let you go for free.'}`,...(cost&&q?.live?[fell(s,lostQ,false,''),cost]:cost?[cost]:back?[back]:[]),...(s.lostTo?[WAKE(s.lostTo==='dragon-fight')]:[]),(s.lostTo=null,'')]);
 }
 const GOODS=[['minor','potion','Healing potion',8,'Made by the witch. Heals some of your wounds.'],['greater','great','Wizard’s potion',60,'Made by the wizard. Heals all of your wounds.'],['ration','food','Food',4,'Heals a little. Orcs like it too.'],['weapon','weapon','Better weapon',40,'Made by the blacksmith. Helps in every fight.'],['armor','armor','Armor',50,'Made by the blacksmith. You get hurt less.']];
 const healPrice=s=>Math.max(2,Math.ceil((s.player.maxHp-s.player.hp)*.8));

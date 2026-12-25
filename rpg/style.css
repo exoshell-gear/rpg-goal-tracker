@@ -94,8 +94,8 @@
 .undead{margin-top:6px;font-size:14px;font-weight:600;color:var(--muted2)}.undead[data-level=low]{color:var(--green)}.undead[data-level=some]{color:#f0c14b}.undead[data-level=high]{color:#ff7b7b}
 .head-side .ic{width:22px;height:22px}.menu-btn .ic{width:28px!important;height:28px!important}
 .village-title{margin:4px 0 2px;font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:32px;line-height:1.2}
-.playing .story-text.long{font-size:clamp(23px,6vw,30px);line-height:1.38;letter-spacing:-.01em}.playing .in-village .story-text,.playing .in-village .story-text.long{font-size:18px;line-height:1.45;letter-spacing:0;color:var(--muted)}.in-village .audio-tools{display:none}
-.playing .story-text .note{font-family:system-ui,sans-serif;font-size:16px;letter-spacing:0;color:#8fe0c0;margin-top:10px}
+.playing .in-village .story-text{font-size:18px;line-height:1.45;letter-spacing:0;color:var(--muted)}.in-village .audio-tools{display:none}
+.playing #game #storyText .note{font-family:system-ui,sans-serif;font-size:16px;letter-spacing:0;color:#8fe0c0;margin-top:10px}
 .actions .group{margin:14px 0 8px;font-size:14px;color:var(--muted)}.actions .group:first-child{margin-top:0}.actions .quiet{margin:0 0 8px;font-size:15px;line-height:1.45;color:var(--muted)}
 .places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.places .choice{margin:0;display:flex;align-items:center;gap:9px;font-size:15px;padding:12px;min-height:54px}.places .ic{width:22px;height:22px;color:#8fe0c0}
 .actions .way-out{text-align:center;color:var(--muted)}
