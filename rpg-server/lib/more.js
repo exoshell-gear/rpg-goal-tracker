@@ -186,7 +186,7 @@ export const MORE={
   end:T(['They only have 15 gold, and they want you to take it. A week later there is a new curtain in a window that was dark for a long time.','The little boy gives you his wooden sword. “You need it more than me,” he says. The next day you see the goat on the roof of the village hall.'],'e'),
   over:'The road is empty. There are fresh wheel tracks, and they lead to the village. They made it without you.'},
  stormy:{who:'farmer',title:'After the storm',goal:'Find the cows that ran away in the storm',gold:25,xp:65,shuffle:true,
-  when:w=>w.weather==='storm'&&w.cattle>=6,weight:()=>5.6,ask:['Find the cattle that ran from the storm','“The thunder broke the fence, and the cows are gone!” says a farmer.'],
+  when:w=>!!w.strays,weight:()=>5.6,ask:['Find the cattle that ran from the storm','“The thunder broke the fence, and the cows are gone!” says a farmer.'],
   open:T(['It is raining so hard that you can hardly see him. “The lightning hit the big tree, and the tree hit the fence,” he says. “Now my cows are everywhere. If the orcs find them first, we can forget them. I will pay you 25 gold.”','“The storm broke my fence!” he shouts over the wind. “All of my cows ran away. Help me find them before the orcs do. I will give you 25 gold!”'],'o'),
   before:'lost in the storm',after:'dry and safe in the barn',
   stages:[[
@@ -194,9 +194,9 @@ export const MORE={
    A('bull','Catch the bull, the cows will follow','might',1,'The farms','The bull is standing on the hill in the lightning, as if he had ordered the storm himself. You walk up to him with a rope.',['You look at each other for a long time. Then he puts his head down and walks home behind you, and every cow in the valley follows him.'],'The bull runs at you and throws you into the mud.'),
    A('barn','Light the lamps and call the cows','presence',0,'The farms','The sky is black, and the rain is very loud. You open the big doors, light every lamp you can find, and call for the cows.',['They come out of the rain one by one, wet and offended. The last one brings a small deer. Nobody has the heart to send it away.'],'An orc sees the light too. He comes into the barn and hits you.')
   ]],
-  done:w=>{w.cattle+=1;mood(w,3);log(w,'good','A stranger brought back the cattle that ran away in the storm.');},
+  done:w=>{w.cattle+=(w.strays?.n||0)+1;w.strays=null;mood(w,3);log(w,'good','A stranger brought back the cattle that ran away in the storm.');},
   end:T(['The farmer gives you a dry shirt and something very strong to drink. All of the cows are back in the barn.','He counts the cows, and there is one more than before. “That one is not mine,” he says. “But she can stay.”'],'e'),
-  over:'The storm is over. The cows came home on their own when they got hungry.'}
+  over:'It is too late. A few of the cows came home on their own, and the orcs found the others.'}
 };
 // Small things that happen between quests. Only shown when they are true.
 const night=w=>w.tick%24>=21||w.tick%24<5,day=w=>w.tick%24>=7&&w.tick%24<19;
@@ -220,7 +220,6 @@ export const MOMENTS=[
  [(w,s)=>!s.saw&&(s.turn||0)>40&&w.wizard.home&&w.witch.at==='home','The witch and the wizard come around the same corner. They stop. “Hello,” she says. “Yes,” he says. Then both of them turn around and go back the way they came.'],
  [w=>w.undead>=2&&w.undead<5&&night(w),'At night, somebody walks along the wall. The guard says good evening. Then he sees that it is somebody he buried last week.'],
  [w=>(w.griffins?.n||0)>=6&&day(w),'A griffin flies over the village with something big in its claws. It is a cow, and she looks very surprised.'],
- [w=>w.dragon.full>=85,'Nobody can use the mountain road today. The dragon is lying across it, asleep, and nobody wants to be the one who wakes her up.'],
  [w=>w.dragon.full<50,'The dragon is sitting on the edge of the mountain, white as snow, and she stares at the village with her blue eyes. She does this when she is getting hungry. Everybody walks a little faster.'],
  [w=>w.dragon.full>=60&&w.wizard.home,'You see the wizard sitting on the mountain next to the dragon. She has her huge head in his lap. When she notices you, she stops, and she looks somewhere else.'],
  [w=>w.weather==='storm','Thunder rolls over Briarwatch. Somebody has forgotten a goat outside, and it is screaming.'],

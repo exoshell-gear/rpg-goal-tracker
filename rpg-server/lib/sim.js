@@ -106,8 +106,13 @@ function war(w){
  if(!w.band&&w.orcs.n<46&&chance(w,.2+(100-w.war)/400+w.king/350+(w.orcs.n<14?.25:0))){w.band={n:int(w,4,9)+(w.king>60?3:0),due:w.tick+30};log(w,'bad',`Drums in the night. The orc king is sending ${w.king>60?'a big group of ':''}new orcs.`);}
  if(!w.help&&w.warriors+w.wounded<19&&chance(w,.04+w.war/560)){w.help={n:int(w,3,6),due:w.tick+30};log(w,'info','A messenger rode into the village. New warriors are on their way to Briarwatch.');}
 }
+// A storm can break the fence. Then the cows are really gone, until somebody finds them or somebody else does.
+function strays(w){
+ if(w.strays&&w.tick-w.strays.since>=36){const n=w.strays.n,home=Math.floor(n/2);w.cattle+=home;w.orcs.food+=(n-home)*20;w.strays=null;log(w,'bad',`${home?`${num(home)} of the cows that ran away in the storm came home on ${home===1?'its':'their'} own.`:'None of the cows came home after the storm.'} The orcs found the others first.`);}
+ if(!w.strays&&w.weather==='storm'&&w.cattle>=8&&w.tick-(w.strayLast??-999)>140){const n=int(w,3,5);w.cattle-=n;w.strays={n,since:w.tick};w.strayLast=w.tick;log(w,'bad',`The storm broke a fence at the farms, and ${num(n).toLowerCase()} cows ran away.`);}
+}
 function dawn(w){
- const sky=rnd(w);w.weather=sky<.12?'storm':sky<.22?'fog':sky<.42?'rain':'clear';
+ const sky=rnd(w);w.weather=sky<.12?'storm':sky<.22?'fog':sky<.42?'rain':'clear';strays(w);if(w.strays)w.weather='storm';
  // Farms, meals and the herd.
  const eat=people(w),grown=Math.round(w.farmers*7);w.food+=grown-eat;
  if(w.cattle>=2&&chance(w,Math.min(.8,w.cattle*.03)*(w.cattle>30?.4:1)))w.cattle++;
@@ -194,7 +199,8 @@ function rescues(w){
  }
 }
 function orcNight(w){
- if(w.truce>w.tick)return; // without their captain, nobody tells them to attack
+ if(w.truce>w.tick||w.hold>w.tick)return; // hold: a hero is getting the village ready right now, and the attack waits for the end of that story
+ // without their captain, nobody tells them to attack
  const d=orcDays(w),n=w.orcs.n;
  if(w.field.scrap>0&&chance(w,.5)){w.orcs.food+=Math.min(18,w.field.scrap*3);w.field.scrap=Math.max(0,w.field.scrap-3);}
  if(d>=3.2)return;
@@ -217,6 +223,7 @@ function raidArrives(w,p){
   return;
  }
  const party=p.n;
+ if(p.warned){log(w,'good',`Orcs came to ${p.x===0?'the farms':'the mine'}, but somebody had warned the people there. The orcs found nothing.`);return;}
  if(p.x===0){
   if(happy&&chance(w,w.dragon.full>=85?.3:.5)){const dead=Math.min(Math.max(0,n-4),int(w,1,3));w.orcs.n-=dead;battlefield(w,dead);log(w,'good','Orcs came for the cattle, but the dragon thinks that the cows are hers. She burned some of the orcs and chased off the rest.');return;}
   const f=fight(w,party,w.posts.farms,.85);back(f);w.worry='farms';
@@ -238,12 +245,16 @@ function dragonHour(w){
   w.mourn={d:d+l.dead,since:w.tick};log(w,'bad',`The dragon was starving, so she attacked the village. ${num(d+l.dead)} ${d+l.dead===1?'person':'people'} died.`);
  }
 }
-const NEEDS=['orc teeth','glowing mushrooms','crystals from the mine','ash from a battlefield'];
+// The wizard only asks for something when he has a reason. Each of them helps the village in its own way.
+export const NEEDS=[
+ [w=>w.wounded>=2,'glowing mushrooms','wounded'],[w=>(w.undead||0)>=2&&w.field.since>0,'ash from a battlefield','undead'],
+ [w=>w.orcs.n>=20,'orc teeth','orcs'],[w=>w.shop.great===0,'crystals from the mine','potions']];
 function wizardDay(w){
  if(w.tick>=w.wizard.until){w.wizard.home=!w.wizard.home;w.wizard.until=w.tick+(w.wizard.home?int(w,100,170):int(w,40,80));w.wizard.need=null;w.exes=null;log(w,'info',w.wizard.home?'The wizard came back to the village.':'The wizard left to sell his spells and potions in other towns.');}
  if(!w.wizard.home)return;
  if(++w.wizard.brew>=4&&w.shop.great<2){w.shop.great++;w.wizard.brew=0;}
- if(!w.wizard.need&&chance(w,.45))w.wizard.need=NEEDS[int(w,0,NEEDS.length-1)];
+ w.wizard.job??=w.tick;const now=NEEDS.find(n=>n[1]===w.wizard.need);if(w.wizard.need&&!now?.[0](w)&&w.tick-(w.wizard.job??-99)>72)w.wizard.need=null;
+ if(!w.wizard.need&&chance(w,.45)){const l=NEEDS.filter(n=>n[0](w));if(l.length)w.wizard.need=l[int(w,0,l.length-1)][1];}
  // His best friend comes first. He brings her something himself when she is close to starving.
  if(w.dragon.full<22&&chance(w,.3)){feed(w,22);log(w,'info','The wizard was seen carrying food up the mountain to the dragon.');}
 }

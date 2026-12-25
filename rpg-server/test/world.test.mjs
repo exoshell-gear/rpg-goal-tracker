@@ -5,6 +5,7 @@ process.env.DEEPINFRA_API_KEY='local-only-test';
 const turn=(s,i,w,...r)=>{let x=turn_(s,i,w,...r);while(x.scene.action.type==='fight'){for(const p of x.scene.narration)assert(p&&!/undefined|NaN|null|\[object/.test(p),p);const a=x.scene.action,m=a.moves,k=m[Math.floor(Math.random()*m.length)];x=turn_(x.state,a.flee&&Math.random()<.02?{id:'flee'}:{id:'m:'+k.id},w,...r);}return x;};
 const begin=(who,w)=>{let r=first(who,w);while(r.scene.action.options?.[0]?.id==='go')r=turn(r.state,{id:'go'},w);return r;};
 const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(p.startsWith('out.')&&(k==='x'||k==='y'))assert(Number.isFinite(v));else if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='cow'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
+const goTo=(r,w,id)=>r.scene.action.options?.some(o=>o.id==='q:'+id)?turn(r.state,{id:'q:'+id},w):r;
 test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
 test('hundreds of heroes play thousands of turns, and every line is complete',()=>{
  const ends={},per={},rolls=[];let r0=0;
@@ -28,21 +29,21 @@ test('saves work, old characters move over, and a turn never happens twice',asyn
 });
 
 test('every new quest can be played to the end, by every choice, and two people can need you at once',()=>{
- const set={band:w=>{w.band={n:7,due:w.tick+24}},escort:w=>{w.help={n:4,due:w.tick+24}},exes:w=>{w.wizard.home=true;w.exes={since:w.tick,from:w.tick%2?'witch':'wizard'}},undead:w=>{w.undead=9},griffin:w=>{w.griffins={n:5,cow:w.tick}},spiders:w=>{w.spiders={n:9,out:w.tick}},carried:w=>{w.prisoners={n:3,since:w.tick}},digger:w=>{w.digger={since:w.tick}},forge:w=>{w.smith.idle=true;w.boy.at='forge'},mourn:w=>{w.mourn={d:4,since:w.tick}},hope:w=>{w.mood=20},recruits:w=>{w.warriors=5;w.folk=30},horde:w=>{w.orcs.n=44},hungry:w=>{w.food=40},family:w=>{w.newcomers={since:w.tick}},stormy:w=>{w.weather='storm';w.cattle=20},wounded:w=>{w.wounded=6}};
+ const set={band:w=>{w.band={n:7,due:w.tick+24}},escort:w=>{w.help={n:4,due:w.tick+24}},undead:w=>{w.undead=9},griffin:w=>{w.griffins={n:5,cow:w.tick}},spiders:w=>{w.spiders={n:9,out:w.tick}},carried:w=>{w.prisoners={n:3,since:w.tick}},digger:w=>{w.digger={since:w.tick}},forge:w=>{w.smith.idle=true;w.boy.at='forge'},mourn:w=>{w.mourn={d:4,since:w.tick}},hope:w=>{w.mood=20},recruits:w=>{w.warriors=5;w.folk=30},horde:w=>{w.orcs.n=44},hungry:w=>{w.food=40},family:w=>{w.newcomers={since:w.tick}},stormy:w=>{w.weather='storm';w.cattle=20;w.strays={n:4,since:w.tick}},wounded:w=>{w.wounded=6}};
  let forks=0;const lines=new Set();
- for(const [id,f] of Object.entries(set)){const won=new Set();for(let i=0;i<120;i++){const w=pass(newWorld(i*7+3),30);Object.assign(w,{prisoners:null,digger:null,mourn:null,newcomers:null,stolen:null,mystery:null});w.mine.afraid=false;w.witch.at='home';w.boy.at='forge';w.orcs.food=200;w.mood=60;w.weather='clear';f(w);
-  let r=begin({mode:'custom',className:'Mage',name:'T'},w);if(r.scene.action.options?.length===3&&r.state.fork){forks++;assert(r.state.fork.includes(id)||true);r=turn(r.state,{id:r.state.fork.includes(id)?id:r.state.fork[0]},w)}
+ for(const [id,f] of Object.entries(set)){const won=new Set();for(let i=0;i<120;i++){const w=pass(newWorld(i*7+3),30);Object.assign(w,{prisoners:null,digger:null,mourn:null,newcomers:null,stolen:null,mystery:null});w.mine.afraid=false;w.witch.at='home';w.boy.at='forge';w.orcs.food=200;w.mood=60;w.weather='clear';w.strays=null;f(w);
+  let r=begin({mode:'custom',className:'Mage',name:'T'},w);if(r.scene.action.options.filter(o=>o.id.startsWith('q:')).length>1)forks++;r=goTo(r,w,id);
   if(r.state.quest?.id!==id)continue;
   for(let t=0;t<20;t++){for(const p of r.scene.narration){assert(!/undefined|NaN|null|\[object/.test(p),id+': '+p);lines.add(p)}const a=r.scene.action;if(a.type==='end'){won.add(a.status);break}const o=a.options?.filter(x=>x.id!=='decline'&&x.id!=='more');r=turn(r.state,a.type==='roll'?{auto:true}:{id:o[(i+t)%o.length].id},w)}}
   assert(won.has('completed'),id+' '+[...won]);}
- const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);assert(r.state.fork);assert.equal(r.scene.action.options.length,3);r=turn(r.state,{id:'boy'},w);while(r.scene.action.options?.[0]?.id==='go')r=turn(r.state,{id:'go'},w);assert.equal(r.state.quest.id,'boy');
+ const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);assert(r.scene.action.options.filter(o=>o.id.startsWith('q:')).length>1);r=goTo(r,w,'boy');assert.equal(r.state.quest.id,'boy');
  console.log('different lines seen',lines.size,'forks',forks);
 });
 
 test('the boy can be found in every way, and everyone can be visited',async()=>{
  const {VISITS,visit}=await import('../lib/visit.js');const paths=new Set(),types=new Set();
  for(let i=0;i<1500;i++){const w=pass(newWorld(i+1),40);Object.assign(w,{prisoners:null,digger:null,mourn:null});w.boy.at='missing';w.boy.since=w.tick;w.orcs.food=200;w.dragon.full=80;w.witch.at='home';w.mystery=null;w.mine.afraid=false;w.stolen=null;
-  let r=begin({mode:'custom',name:'T',className:['Mage','Rogue','Warrior'][i%3]},w);if(r.state.quest?.id!=='boy')continue;const path=[r.state.quest.type];
+  let r=begin({mode:'custom',name:'T',className:['Mage','Rogue','Warrior'][i%3]},w);r=goTo(r,w,'boy');if(r.state.quest?.id!=='boy')continue;const path=[r.state.quest.type];
   for(let t=0;t<30;t++){for(const p of r.scene.narration)assert(!/undefined|NaN|null|\[object/.test(p),p);const a=r.scene.action;if(a.type==='end'){path.push(a.status);break}if(a.type==='roll'){r=turn(r.state,{auto:true},w);continue}const o=a.options.filter(x=>!['decline','more'].includes(x.id)),k=o[Math.floor(Math.random()*o.length)];path.push(k.id);r=turn(r.state,{id:k.id},w)}
   if(path.at(-1)==='completed'){types.add(path[0]);paths.add(path.join())}}
  assert.equal(types.size,5);const w=pass(newWorld(3),200),r=begin({name:'T',mode:'custom'},w);let c=0;for(const id of Object.keys(VISITS))for(let i=0;i<9;i++){const t=visit(r.state,w,id);assert(t.length>20&&!/undefined/.test(t));c++}

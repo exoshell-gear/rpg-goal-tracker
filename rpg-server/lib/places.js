@@ -39,57 +39,53 @@ const VIEW=[
  [w=>w.dragon.full>=70,'Far away on the mountain, something white turns over in its sleep.'],
  [w=>w.dragon.full<40,'Up on the mountain, something white is sitting very still and looking down at you.'],
  [w=>w.orcs.n>=30,'You can see smoke in the east. The orcs have a lot of fires today.'],
- [w=>w.war<=40,'You pass an empty farm. The door is open, and nobody lives there anymore.'],
  [w=>true,'For a while, you do not see anybody.'],
  [w=>true,'You try to walk quietly, but your boots do not agree.'],
  [w=>true,'A small bird follows you from tree to tree. Then it finds something better to do.'],
- [w=>true,'You eat something while you walk, and you think about what you will do when you get there.'],
- [w=>w.food>=80&&partOf(w)!=='Night','People are working in the fields, and one of them lifts his hat.'],
- [w=>w.warriors>=12,'Two warriors are on their way back from their round. They nod at you.'],
+ [w=>true,'You eat something while you walk.'],
  [w=>true,'You pass an old stone with a name on it. The rain has washed most of the letters away.']
 ];
 const pick=(l,n)=>l[n%l.length];
 // Things you can see on the way that really exist in this world. No random strangers.
-export const MEET=[
- {ok:(w)=>(w.griffins?.n||0)>=3&&!['storm','fog'].includes(w.weather)&&partOf(w)!=='Night',text:'A big shadow moves over the grass. A griffin is flying in a circle, right above you.',opts:[
-  ['Stand very still','You do not even breathe. The griffin looks at you, decides that you are not a cow, and flies on.'],
-  ['Wave your arms and shout','The griffin comes down to see what is wrong with you. For a moment you look right into one big yellow eye. Then it leaves. It looks like it feels sorry for you.']]},
- {ok:w=>!!w.newcomers&&w.tick-w.newcomers.since<=24&&partOf(w)!=='Night',text:'A family is walking toward you with everything they own on their backs. They have lost their home in the war. “Is it safe in Briarwatch?” the mother asks.',opts:[
-  ['Tell them yes','The family smiles, and they walk faster. You hope that you did not lie to them.'],
-  ['Tell the old miner the truth','“Not really,” you say. “But the people are good.” The mother nods. “That is more than we had,” she says.']]},
- {ok:w=>w.dragon.full>=60&&w.dragon.full<90&&partOf(w)!=='Night'&&!['storm','fog'].includes(w.weather),text:'The dragon flies over you, very high up. She is white, and for a second she covers the whole sun.',opts:[
-  ['Take off your hat','She does not look at you. But you could swear that she flies a little slower, so that you can see all of her.'],
-  ['Hide in the ditch','You jump into the ditch and wait. When you look up again, the dragon is gone. Your boots are full of water.']]}
-];
+export const MEET=[];
 // Real groups that are walking around right now. If one of them is near your road, you meet it.
 const N=(n,one,many)=>n===1?'one '+one:num(n).toLowerCase()+' '+many,cap=t=>t[0].toUpperCase()+t.slice(1);
 const find=(s,w)=>out(w).find(p=>p.id===s.metParty);
 const spotted=(w,me)=>out(w).filter(p=>p!==me&&SIDE[p.k]==='orc').map(p=>`${cap(N(p.n,'orc','orcs'))} ${p.n===1?'is':'are'} ${whereIs(p)}`);
+// Every group on the road is really there. You hear who they are, where they are going, and what your choice changed.
+const goal=p=>MAP[spot(p.path?.at(-1)||'')]?p.path.at(-1).replace(/^The /,'the '):'';
+const home=p=>{p.back=true;p.path=['The orc camp'];p.wait=0;p.stay=0;};
+const target=p=>p.army?'Briarwatch':p.path?.includes('The mine')?'the mine':'the farms';
 export const REAL_MEET=[
  {kind:(w,p,s)=>['hunt','raid'].includes(p.k)&&(p.loot?.cows||p.loot?.people)&&p.n>=2&&p.n<=12&&!['cattle','carried'].includes(s.quest?.id),
-  text:(w,p)=>`You hear voices and lie down in the grass. ${cap(N(p.n,'orc is','orcs are'))} walking home to the camp, and they have ${p.loot.people?'people from the village':p.loot.cows===1?'a cow':N(p.loot.cows,'cow','cows')} with them.`,
-  opts:[['Cut the rope when they stop to drink',(s,w)=>{const p=find(s,w);if(!p)return 'But they do not stop, and then they are gone.';const people=p.loot?.people;drop(w,p);log(w,'good',people?'A stranger freed the people the orcs had taken.':'A stranger cut the rope, and the stolen cows ran home.');return people?'You crawl to the rope and cut it. Nobody says a word. The people run home through the high grass, and the orcs only notice it when the rope gets very light.':'You crawl to the rope and cut it. The cows know the way home, and they are a lot faster than they look.';}],
-        ['Stay in the grass until they are gone',()=>'You lie still and count their feet. You feel bad about it for a long time. Then you walk on.']]},
- {kind:(w,p,s)=>s.quest?.id!=='band'&&SIDE[p.k]==='orc'&&p.k!=='band'&&!p.loot&&p.n>=2,
-  text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the same road as you. They are looking for food, and they have not seen you yet.`,
-  opts:[['Hide until they are gone',()=>'You hide behind a rock. They walk past you, very close. One of them is talking about soup. He sounds sad.'],
-        ['Throw a stone far away',(s,w)=>{const p=find(s,w);if(p){p.path=['The orc camp'];p.wait=0;}return '“Rabbit!” shouts one of them, and they all run after the sound. You can hear them fight about whose rabbit it is for a long time.';}]]},
- {kind:(w,p)=>p.k==='undead'&&p.n>0,
-  text:(w,p)=>`${cap(N(p.n,'of the undead is','of the undead are'))} walking on the road in front of you. They are slow, and they have not noticed you.`.replace(/They are slow, and they have/,p.n===1?'It is slow, and it has':'They are slow, and they have'),
-  opts:[['Walk around them',()=>'You make a big circle through the grass. You do not hear any breathing. You only notice that when you are far away.'],
-        ['Wait until they are gone',()=>'You sit down behind a tree and wait. The steps get quieter and quieter. They never once stop or turn around.']]},
+  text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on their way back to their camp, and they have ${p.loot.people?'people from the village':p.loot.cows===1?'a stolen cow':N(p.loot.cows,'stolen cow','stolen cows')} with them. They have not seen you.`,
+  opts:[['Cut the rope and free them',(s,w)=>{const p=find(s,w);if(!p)return 'You wait too long, and they are gone.';const people=p.loot?.people;drop(w,p);log(w,'good',people?'A stranger freed the people the orcs had taken.':'A stranger cut the rope, and the stolen cows ran home.');return people?'When the orcs stop to drink, you cut the rope. The people run home, and all of them are safe.':'When the orcs stop to drink, you cut the rope. The cows run home to the farms.';}],
+        ['Let them go',()=>'You stay in the grass until they are gone. They take everything to their camp.']]},
+ {kind:(w,p)=>p.k==='raid'&&!p.loot&&!p.back&&!p.warned&&p.n>=2,
+  text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on their way to ${target(p)}. They want to ${p.army?'attack the village':target(p)==='the mine'?'attack the miners':'steal cows'}. They have not seen you.`,
+  opts:[['Lead them away with a noise',(s,w)=>{const p=find(s,w);if(p){home(p);log(w,'good','A stranger led a group of orcs away before they could attack.');}return 'You throw a stone far away. “Rabbit!” shouts one of them, and they all run after the sound. Nobody will be robbed tonight.';}],
+        ['Run ahead and warn the people',(s,w)=>{const p=find(s,w),t=p?target(p):'the farms';if(p){if(p.army)w.wall=Math.min(100,(w.wall||0)+25);else p.warned=true;}return `You are faster than they are. You reach ${t} first, and everybody has time to ${t==='the farms'?'hide the cows':t==='the mine'?'hide':'get ready'}.`;}],
+        ['Let them pass',(s,w)=>{const p=find(s,w);return `You hide, and they walk past you. They go on to ${p?target(p):'the farms'}.`;}]]},
+ {kind:(w,p,s)=>s.quest?.id!=='band'&&p.k==='hunt'&&!p.loot&&!p.back&&p.n>=2,
+  text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the road. They are looking for something to eat, and they have not seen you.`,
+  opts:[['Lead them away with a noise',(s,w)=>{const p=find(s,w);if(p)home(p);return 'You throw a stone far away. “Rabbit!” shouts one of them, and they all run after the sound. In the end, they go home hungry.';}],
+        ['Let them pass',()=>'You hide behind a rock until they are gone. They keep looking for food.']]},
+ {kind:(w,p)=>p.k==='undead'&&!p.back&&p.n>0,
+  text:(w,p)=>`${cap(N(p.n,'of the undead is','of the undead are'))} walking toward ${goal(p)||'the village'}. ${p.n===1?'It is':'They are'} slow, and ${p.n===1?'it has':'they have'} not noticed you.`,
+  opts:[['Lead them back to the battlefield',(s,w)=>{const p=find(s,w);if(p){p.back=true;p.path=['The battlefield'];p.stay=0;p.wait=0;}return 'You walk in front of them and make a lot of noise. They follow you all the way back to the battlefield. For tonight, that is where they stay.';}],
+        ['Walk around them',(s,w)=>{const p=find(s,w);return `You walk around them, and they do not notice you. They go on to ${(p&&goal(p))||'the village'}.`;}]]},
  {kind:(w,p)=>p.k==='team'&&!!w.team.cargo,
-  text:(w)=>`${cap(N(w.team.n,'warrior is','warriors are'))} walking on the road with ${w.team.cargo.what}. ${w.team.n===1?'“It is for the dragon,” he says. “There were more of us this morning.”':'“It is for the dragon,” says the first one. “We drew straws. We lost.”'}`,
-  opts:[['Walk with them for a while',(s,w)=>{const p=find(s,w);if(p)p.friend=true;return 'You walk next to them and look into every bush. They tell you a joke about the dragon, very quietly. It is a good joke.';}],
-        ['Wish them luck',(s,w)=>'“Thank you,” '+(w.team.n===1?'he says':'says the last one')+'. “If I do not come back, my brother gets my boots.” He is not joking.']]},
+  text:(w)=>`${cap(N(w.team.n,'warrior is','warriors are'))} on the road with ${w.team.cargo.what}. It is food for the dragon. Orcs often attack them on the way.`,
+  opts:[['Walk with them for a while',(s,w)=>{const p=find(s,w);if(p)p.friend=true;return 'You walk next to them and look into every bush. If orcs come now, you will help them fight.';}],
+        ['Wish them luck',()=>'“Thank you,” says one of them, and you both go on.']]},
  {kind:(w,p)=>['patrol','chase'].includes(p.k)&&p.n>0,
-  text:(w,p)=>`${cap(N(p.n,'warrior','warriors'))} from the village ${p.n===1?'comes':'come'} toward you. ${p.n===1?'He puts':'They put'} away ${p.n===1?'his sword':'their swords'} when they see that it is only you.`.replace(/when they see(?= that it is only you)/,p.n===1?'when he sees':'when they see'),
-  opts:[['Ask what they have seen',(s,w)=>{const l=spotted(w);return l.length?`“${l.slice(0,2).join('. ')},” one of them says. “Be careful.”`:'“Nothing at all today,” one of them says. “I do not like it.”';}],
-        ['Share your food with them',(s,w)=>{const p=find(s,w);if(p)p.n+=1;w.mood=Math.min(100,w.mood+1);return 'You sit down together for ten minutes. Nobody talks about orcs. Then they stand up, and they walk a little faster than before.';}]]},
+  text:(w,p)=>p.k==='chase'?`${cap(N(p.n,'warrior','warriors'))} from the village ${p.n===1?'runs':'run'} toward you. ${p.n===1?'He is':'They are'} looking for the orcs who robbed us.`:`You meet ${N(p.n,'warrior','warriors')} from the village. ${p.n===1?'He is':'They are'} keeping the road safe.`,
+  opts:[['Ask if they have seen orcs',(s,w)=>{const l=spotted(w);return l.length?`“${l.slice(0,2).join('. ')},” one of them says. “Be careful.”`:'“No orcs today,” one of them says. “The road is safe.”';}],
+        ['Keep walking',()=>'You nod at each other, and you both go on.']]},
  {kind:(w,p)=>p.k==='help'&&w.help,
-  text:(w)=>`${cap(N(w.help.n,'warrior is','warriors are'))} coming up the road. You have never seen them before. “Is this the way to Briarwatch?” asks the first one.`,
-  opts:[['Show them the way',()=>'You point at the smoke of the village. “It is smaller than I thought,” says one of them. “Everything is,” says another one.'],
-        ['Ask them how the war is going',(s,w)=>w.war>=60?'“Better,” says the first one. “We have won a few times. People are starting to plant things again.”':w.war<=40?'They look at each other. “We were more when we started,” says the first one.':'“Some days we win,” says the first one. “Some days they do. It has been like that since I was a child.”']]}
+  text:(w)=>`${cap(N(w.help.n,'new warrior is','new warriors are'))} on the road. They have come to help Briarwatch, and they do not know the way.`,
+  opts:[['Show them the safest way',(s,w)=>{if(w.help)w.help.safe=true;return 'You tell them which roads the orcs use, and which ones they do not. “Thank you,” says the first one. Now they will get there safely.';}],
+        ['Ask them how the war is going',(s,w)=>w.war>=60?'“Better,” says the first one. “We have won a few times. People are starting to plant things again.”':w.war<=40?'“Badly,” says the first one. “There were more of us when we started.”':'“Some days we win,” says the first one. “Some days they do.”']]}
 ];
 export const eventOf=e=>typeof e==='string'?REAL_MEET[Number(e.slice(1))]:MEET[e];
 function real(s,w,from,to){
@@ -105,7 +101,9 @@ export function leave(s,w,to,extra){
 }
 export const arriveAt=(s,w,to,h)=>`${long(h)}, ${MAP[spot(to)].see}.`+(s.toldPart!==partOf(w)?(s.toldPart=partOf(w),' '+when(w)):'');
 export function walk(s,w,to){const h=far(s.pos||'Briarwatch',to);s.legs=(s.legs||0)+h;const whole=Math.floor(s.legs);if(whole>0){pass(w,whole);s.legs-=whole;}s.pos=to;return h;}
-export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r)return r;if(Math.random()>.25)return null;const met=s.metOnRoad??=[],l=MEET.map((m,i)=>[m,i]).filter(([m,i])=>!met.includes(i)&&m.ok(w,to));if(!l.length)return null;const [,i]=l[Math.floor(Math.random()*l.length)];met.push(i);if(met.length>6)met.shift();return {event:i,text:MEET[i].text};}
+export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r){
+ const p=find(s,w);if(p?.k!=='patrol')return r;if(w.tick-(s.metPatrol??-99)>96){s.metPatrol=w.tick;return r;}} // the same friendly warriors every day would be noise
+ if(Math.random()>.25)return null;const met=s.metOnRoad??=[],l=MEET.map((m,i)=>[m,i]).filter(([m,i])=>!met.includes(i)&&m.ok(w,to));if(!l.length)return null;const [,i]=l[Math.floor(Math.random()*l.length)];met.push(i);if(met.length>6)met.shift();return {event:i,text:MEET[i].text};}
 // When a story says that it is night, or that it is the next morning, the clock agrees.
 export function clock(w,text){
  const t=text.replace(/last night|the night before/gi,''),last=re=>{let i=-1;for(const m of t.matchAll(re))i=m.index;return i;};

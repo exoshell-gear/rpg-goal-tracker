@@ -24,6 +24,7 @@ const PEOPLE={
 export function meet(s,who){const first=!s.met.includes(who);if(first){s.met.push(who);learn(s,PEOPLE[who][0]);}return PEOPLE[who][first?0:1];}
 const mush=(w,s)=>s.player.mushrooms>0;
 const cow=n=>`${num(n).toLowerCase()} ${n===1?'cow':'cows'}`;
+export const wizardWhy=w=>({'glowing mushrooms':'“There are wounded warriors in the healing house, and I can make something for them,” he says. “But I need glowing mushrooms.','ash from a battlefield':'“I want to know who is waking up the dead,” he says. “For that, I need ash from a battlefield.','orc teeth':'“I am making a smell that orcs are afraid of,” he says. “For that, I need orc teeth.','crystals from the mine':'“My potions are sold out,” he says. “I cannot make new ones without crystals from the mine.'})[w.wizard.need]||'“I am working on something new,” he says. “I need your help.';
 export const QUESTS={
  boy:BOY,
  witch:WITCH,
@@ -65,7 +66,7 @@ export const QUESTS={
   end:'Mara writes three names on the wall of the village hall. There are already many names there. “At least we know,” she says.',
   over:'The village already knows what happened. Time has passed, and the village has stopped waiting for them.'},
  siege:{who:'mara',title:'They are coming tonight',goal:'Stop the orcs from attacking the village',gold:50,xp:110,
-  when:w=>orcDays(w)<1&&w.orcs.n>=16&&!(w.truce>w.tick),weight:()=>8.5,
+  when:w=>orcDays(w)<1&&w.orcs.n>=16&&!(w.truce>w.tick),still:w=>w.orcs.n>=8,weight:()=>8.5,
   open:w=>[`“The orcs have run out of food,” she says. “There are about ${Math.round(w.orcs.n/5)*5} of them, and hungry orcs attack. When they get in, they take people and eat them. Help us stop them and I will pay you 50 gold.”`],
   before:'orcs ready to attack',after:'the attack is stopped',
   stages:[[
@@ -146,7 +147,7 @@ export const QUESTS={
   over:'The battlefield is empty now. Orcs and the rain took what was left.'},
  wizard:{who:'wizard',title:'An odd job for the wizard',goal:w=>'Bring the wizard '+(w.wizard.need||'what he needs'),gold:55,xp:70,
   when:w=>w.wizard.home&&!!w.wizard.need,weight:()=>2.5,
-  open:w=>[`“I am working on something new, and I need ${w.wizard.need},” he says. “I would get it myself, but my time is worth more than the 55 gold I am going to pay you. Do you want the job or not?”`],
+  open:w=>[`${wizardWhy(w)} I will pay you 55 gold.”`],
   before:'missing one thing',after:'the wizard can work again',
   stages:[[
    {id:'teeth',label:'Take the teeth from a sleeping orc',ok:w=>w.wizard.need==='orc teeth',how:'wits',tier:2,at:'The orc camp',go:'You find an orc sleeping with his mouth wide open. You take out your pliers and hold your breath.',win:'He turns over, says “Mama”, and goes on sleeping. You have three teeth in your pocket.',lose:'He wakes up and bites your hand.'},
@@ -158,11 +159,11 @@ export const QUESTS={
    {id:'ash',label:'Collect ash from the last battle',ok:w=>w.wizard.need==='ash from a battlefield',how:'wits',tier:0,at:'The battlefield',go:'You walk across the quiet battlefield with a small jar in your hand.',win:'You fill the jar, and then you stand there for a moment longer than you have to.',lose:'You are not alone. An orc is looking for something to eat, and he thinks he has found it.'},
    {id:'burn',label:'Ask a warrior where to find ash',ok:w=>w.wizard.need==='ash from a battlefield',how:'presence',tier:0,at:'The battlefield',go:'You ask one of the warriors to take you to the place where they fought.',win:'He shows you where his friend fell. You ask before you take the ash. “He would laugh about it,” the warrior says.',lose:'He looks at you for a while. “No,” he says, and walks away.',harm:0}
   ]],
-  done:w=>{w.wizard.need=null;if(w.shop.great<2)w.shop.great++;log(w,'info','A stranger did an odd job for the wizard.');},
-  end:'You bring everything to the wizard. He looks into your bag and nods. “You are faster than the last person I sent,” he says. “I turned him into a frog.” You hope that he is joking.',
-  over:'The wizard does not need it anymore. He has already moved on to something else.'},
+  done:w=>{const n=w.wizard.need;w.wizard.need=null;w.wizard.last=n;if(n==='glowing mushrooms'){const k=Math.min(2,w.wounded);w.wounded-=k;w.warriors+=k;}else if(n==='ash from a battlefield')w.undead=Math.max(0,(w.undead||0)-2);else if(n==='orc teeth')w.truce=Math.max(w.truce||0,w.tick+48);else w.shop.great=Math.min(3,w.shop.great+2);log(w,'info','A stranger did an odd job for the wizard.');},
+  end:w=>'You bring everything to the wizard. He looks into your bag and nods. '+({'glowing mushrooms':'The next morning, two of the wounded warriors are back on their feet.','ash from a battlefield':'He throws the ash into the fire, and he looks at the smoke for a long time. That night, fewer of the undead get up.','orc teeth':'In the evening, a terrible smell goes over the woods. No orc will come near the village for two days.','crystals from the mine':'“Now the shop will have good potions again,” he says.'}[w.wizard.last]||''),
+  over:'The wizard does not need it anymore.'},
  patrol:{who:'mara',title:'Eyes on the woods',goal:'Find out what the orcs are doing',gold:20,xp:50,
-  when:w=>w.orcs.n>=8,weight:()=>1,
+  when:w=>w.orcs.n>=26&&w.orcs.n<38,weight:()=>1,
   open:w=>[`“It is quiet today, and that worries me,” she says. “There are orcs in the woods. They have no food of their own, so sooner or later they come for ours. Find out what they are doing, and I will pay you 20 gold.”`],
   before:'nobody knew their plans',after:'the village is ready',
   stages:[[

@@ -53,3 +53,5 @@ export function giver(s,w,id,crying){
  const last=s.gave?.[id],fresh=l.filter(g=>g.id!==last),from=fresh.length?fresh:l;return from[Math.floor(Math.random()*from.length)];
 }
 export const giverOf=c=>c?.giver?GIVERS[c.id]?.find(g=>g.id===c.giver):null;
+
+export const asks=(id,who)=>(GIVERS[id]||[]).find(g=>g.meet===who);
