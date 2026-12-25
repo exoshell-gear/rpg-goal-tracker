@@ -14,7 +14,7 @@ import {plain} from './price.js';
 import {makeFight,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B55',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B56',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -214,9 +214,10 @@ const YARD='The training yard',YARD_OPTS=[['spar1','Fight one warrior'],['spar3'
 function practice(s,w,input){
  if(input.id==='leave'){s.yard=false;return stay(s,w);}
  const n=Number(String(input.id).slice(4));if(![1,3].includes(n))throw Error('Choose an available action.');
- s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeFight(s,w,{kind:'spar',n,practice:true});return show(s,w,['Somebody throws you a wooden sword. '+s.fight.intro],{fight:true,place:YARD});
+ s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeFight(s,w,{kind:'spar',n,practice:true,tough:(n===1?5:0)+((s.arena??={})[n]||0)});return show(s,w,['Somebody throws you a wooden sword. '+s.fight.intro],{fight:true,place:YARD});
 }
 function practiceOver(s,w,beats,over){
+ const n=s.fight?.n===3?3:1;if(over){s.arena??={};s.arena[n]=Math.max(-5,Math.min(30,(s.arena[n]||0)+(over==='won'?1:-1)));} // the warriors learn how good you are
  s.fight=null;s.player.hp=Math.max(1,s.hpBefore||s.player.hp);pass(w,1);s.yard=true;
  return show(s,w,[(over==='won'?pick_(['The warriors clap. One of them pays another one, very quietly.','“Again!” shouts the blacksmith’s boy. He has been watching the whole time.','“I let you win,” says the last one. Nobody believes him.'],s):over==='lost'?pick_(['You are lying on your back. A hand comes down and pulls you up. “Again?” somebody asks.','“You were thinking,” says one of the warriors. “Do not think.”'],s):'You put the wooden sword down.')+' It was only practice, so you are as healthy as before.'],{beats:beats.length?beats:undefined,end:'quiet',place:YARD});
 }
