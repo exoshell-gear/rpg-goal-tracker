@@ -20,7 +20,7 @@ export function log(w,k,x){w.events.push({t:w.tick,k,x});if(w.events.length>160)
 export function mood(w,n){w.mood=Math.max(5,Math.min(100,w.mood+n));}
 export function feed(w,n){w.dragon.full=Math.min(100,w.dragon.full+n);}
 export function hurtWarriors(w,total){total=Math.min(w.warriors,Math.max(0,Math.round(total)));let dead=0;for(let i=0;i<total;i++)if(chance(w,.38))dead++;w.warriors-=total;w.wounded+=total-dead;let old=0;for(let i=0;i<dead;i++)if(w.vets>0&&chance(w,.55*w.vets/Math.max(1,w.warriors+total))){w.vets--;old++;}
- w.vets=Math.min(w.vets||0,w.warriors+w.wounded+(w.team?.away?3:0));if(dead)mood(w,-2*dead-2*old);return {dead,hurt:total-dead};}
+ w.vets=Math.min(w.vets||0,w.warriors+w.wounded+(w.team?.away?3:0));if(dead){mood(w,-2*dead-2*old);w.fallen={n:dead,since:w.tick};}return {dead,hurt:total-dead};}
 // Whoever lives through a won fight may become a veteran.
 function learned(w,n){for(let i=0;i<n;i++)if(w.vets<w.warriors&&chance(w,.05))w.vets++;}
 function battlefield(w,n){if(n>0){w.field.scrap+=Math.ceil(n);w.field.since=w.tick;}}

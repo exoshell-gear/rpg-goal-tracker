@@ -150,7 +150,7 @@ export const MORE={
    A('fish','Fish with everybody who can hold a net','wits',0,'The river','You tie every sheet and curtain in the village together. It makes one very ugly net.',['The first pull is empty. The second one is not. It is so full of fish that ten people have to pull it out.'],'You catch no fish. The net pulls you into the river, and you hit a rock.'),
    A('hunt','Hunt the giant boar','might',2,'The woods','A giant boar lives in the woods, and even the hunters are afraid of it. You find its tracks. They are as big as plates.',['It takes the whole day, two spears and one tree. It also feeds the whole village for a week.'],'The boar sees you first. It runs at you and knocks you down.'),
    A('raid','Take food back from the orcs','wits',1,'The orc camp','The orcs have a cave full of stolen food. You bring a small cart with quiet wheels.',['Two bags of flour have the name of the village on them. It was your food anyway.'],'A stolen chicken starts to scream when you pick it up. The orcs wake up, and one of them hits you.',{ok:w=>w.orcs.food>40,fx:w=>{w.orcs.food=Math.max(0,w.orcs.food-45);}}),
-   A('shopk','Ask the shopkeeper what is in his cellar','presence',1,'Briarwatch','“How are you, my friend?” says the shopkeeper. He is standing in front of a door that you have never seen before.',['“It is for bad times,” he says. You look at him. You look at the street. He sighs, and he opens the door. There are forty bags of flour. “Everybody pays me back,” he says. He never writes down who took what.'],'“There is no food in my cellar,” he says, and he will not open the door.',{harm:0})
+   A('shopk','Ask the shopkeeper what is in his cellar','presence',1,'Briarwatch','“How are you, my friend?” says the shopkeeper. He is standing in front of a door that you have never seen before.',['“It is empty!” he says. You look at him. You look at the hungry people in the street. He looks left and right, and then he opens the door. There are forty bags of flour. “You found this,” he whispers. “In the woods. I was never here.”'],'“There is no food in my cellar,” he says, and he will not open the door.',{harm:0})
   ]],
   done:w=>{w.food+=150;mood(w,8);log(w,'good','A stranger found food when the village had almost none left.');},
   end:T(['In the evening everybody in the village has something to eat. Mara waits until all the others have had some, and only then she eats too.'],'e'),
@@ -182,6 +182,14 @@ export const MORE={
 };
 // Small things that happen between quests. Only shown when they are true.
 export const MOMENTS=[
+ [w=>w.dragon.full<55,'“The Landlady is looking at us again,” a woman whispers. “Shh!” says her husband. Both of them look up at the mountain and wave in a very friendly way.'],
+ [w=>w.wizard.home&&w.dragon.full>=55,'“Buttercup! Dinner!” the wizard shouts up the mountain. The ground shakes. All over the village, people close their windows.'],
+ [w=>w.wizard.home,'The wizard walks through the village with half of his coat burned off. “She was only playing,” he tells everybody. “Buttercup would never hurt anybody.”'],
+ [w=>w.boy.at==='forge'&&w.warriors>=6,'The blacksmith’s boy is training with the warriors. He falls down, he gets up, and he falls down again. “Better, little man,” says one of them. He calls all of them uncle.'],
+ [w=>w.boy.at==='forge','The giant wolf is trying to sleep in a basket. It is the basket that it had when it was a puppy. One of its paws fits. The old blacksmith will not throw the basket away.'],
+ [w=>w.wounded>=1,'The two healers are fighting about how to make soup. They are sisters, and they have had this fight every day for thirty years. The patients are taking sides.'],
+ [w=>true,'You hear a loud scream from the shop. It was a mouse. The shopkeeper is standing on his table, and he asks you to tell people that it was a very big mouse.'],
+ [w=>w.newcomers&&w.tick-w.newcomers.since<72,'The shopkeeper gives a new family their change, and it is more than they paid. “I am very bad with numbers,” he says loudly. He is not bad with numbers at all.'],
  [w=>w.undead>=2,'“It is a necromancer,” an old man says to his friend. “Somebody has to wake them up.” His friend shakes his head. “My cousin says that too,” he says. “My cousin also says that the moon is a cheese.”'],
  [w=>w.undead>=3,'Somebody has drawn a face on a wall, with a big black hood. Under it are the words: “Have you seen this man?” Nobody has. Nobody knows who drew it, either.'],
  [w=>w.undead>=2&&w.wizard.home,'The wizard is standing on the road at night and looking at the woods. “Good evening,” he says to nobody. He waits. Nobody answers. He looks almost disappointed.'],

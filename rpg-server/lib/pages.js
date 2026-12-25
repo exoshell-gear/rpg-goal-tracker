@@ -6,6 +6,6 @@ export function pages(list){
  const out=[];
  for(const para of list){let cur='';const got=[];for(const u of units(para)){if(cur&&(cur+' '+u).length>MAX){got.push(cur);cur=u;}else cur=cur?cur+' '+u:u;}
   if(cur){if(got.length&&cur.length<45&&(got.at(-1)+' '+cur).length<=HARD)got[got.length-1]+=' '+cur;else got.push(cur);}
-  if(out.length&&got.length===1&&(out.at(-1)+' '+got[0]).length<=130)out[out.length-1]+=' '+got[0];else out.push(...got);}
+  if(out.length&&got.length===1&&!(/”$/.test(out.at(-1))&&/^“/.test(got[0]))&&(out.at(-1)+' '+got[0]).length<=130)out[out.length-1]+=' '+got[0];else out.push(...got);}
  return out;
 }

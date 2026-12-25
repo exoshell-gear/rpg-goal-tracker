@@ -4,6 +4,7 @@ import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
 import {WITCH} from './witch.js';
 import {MORE} from './more.js';
 import {LORE} from './lore.js';
+import {SECRETS} from './secrets.js';
 import {learn} from './know.js';
 import {BOY} from './boy.js';
 const PEOPLE={
@@ -11,9 +12,9 @@ const PEOPLE={
  mara:['A woman named Mara comes to see you. She is in charge of this village.','Mara comes to see you.'],
  smith:['An old man stops you on the road. He is the village blacksmith.','The blacksmith stops you.'],
  witch:['A young woman with a basket of herbs walks up to you. She is a witch. She lives in the enchanted forest next to the village, and she makes healing potions.','The witch walks up to you with a friendly smile.'],
- shop:['A man waves you over from his doorway. He runs the only shop in the village.','The shopkeeper waves you over.'],
+ shop:['A short, round man looks left, looks right, and then waves you over to his doorway. He runs the only shop in the village.','The shopkeeper waves you over.'],
  wizard:['A man in a burned robe walks up to you. He is a wizard. He is more than 300 years old, which is still young for a wizard.','The wizard walks up to you. He looks busy, as always.'],
- healer:['A tired woman in a white apron finds you. She is a healer, and she runs the healing house.','The healer from the healing house finds you.'],
+ healer:['A tired woman in a white apron finds you. She is a healer, and she runs the healing house together with her sister.','The healer from the healing house finds you.'],
  farmer:['A farmer runs up to you, out of breath. He raises the cattle for the village.','One of the farmers runs up to you.'],
  miner:['A man covered in dust stops you. He is one of the miners who dig iron for the village.','One of the miners stops you.'],
  boy:['A boy runs up to you. He is learning to be a blacksmith. Beside him walks a magical wolf that is as tall as a cow, and it licks your whole arm.','The blacksmith’s boy runs up to you, and the wolf is right behind him.']
@@ -36,7 +37,7 @@ export const QUESTS={
   ],[
    {id:'bow',label:'Put the food down, bow, and walk away slowly',how:'presence',tier:1,at:'The mountain',go:'The dragon is white, with blue eyes, and she is bigger than any house. You put the food down in front of her, bow your head, and take one slow step back.',win:'She looks at the food. She looks at you. She does not touch it until you have turned around and walked away.',lose:'You step on a dry branch. She turns and hits you with her tail, and you fly into the rocks. You crawl behind a stone with the food still beside you.'},
    {id:'throw',label:'Leave the food on a rock and hide',how:'wits',tier:1,at:'The mountain',go:'You pull the food onto a flat rock where the wind will carry the smell. Then you hide and wait.',win:'Her shadow passes over you. She lands, eats everything, and never looks in your direction. You are quite sure she knew you were there.',lose:'She smells you before she smells the food. Fire hits the ground next to you and burns your arm.'},
-   {id:'friend',label:'Let the wizard go first',ok:(w,s)=>s.quest.wizard,sure:true,how:'presence',tier:0,at:'The mountain',go:'You stay behind the wizard as he walks up to the dragon like she is an old friend.',win:'She puts her huge head down next to him, and he scratches her behind the horn. You ask him how they became friends. “That is a long story,” he says, and he does not tell it.',lose:''},
+   {id:'friend',label:'Let the wizard go first',ok:(w,s)=>s.quest.wizard,sure:true,how:'presence',tier:0,at:'The mountain',go:'You stay behind the wizard as he walks up to the dragon like she is an old friend.',win:'She puts her huge head down next to him, and he scratches her behind the horn. You ask him how they became friends. “Buttercup and I?” he says. “That is a long story.” He does not tell it.',lose:''},
    {id:'talk',label:'Speak to her with respect',how:'presence',tier:2,at:'The mountain',go:'You know she understands you. You look her in the eyes and say, “I brought you food, and I am not here to hurt you.”',win:(w,s)=>{feed(w,8);return 'For a while she just looks at you. “Most humans lie,” she says at last. Then she eats, and you walk home on shaking legs.';},lose:'“The men who killed my mother said that too,” she says. The fire burns your back while you run.'}
   ]],
   done:(w,s)=>{feed(w,s.quest.meal||30);w.team.none=false;if(w.mystery?.cause==='dragon')w.mystery=null;log(w,'good','A stranger went up the mountain and fed the dragon.');},
@@ -182,7 +183,7 @@ export const QUESTS={
   end:'You go back to the village and tell Mara what you saw. She listens carefully and moves some of her warriors before you have even finished. “You have good eyes,” she says.',
   over:'Things changed while you were getting ready. There is something more important to do now.'}
 };
-Object.assign(QUESTS,MORE,LORE);
+Object.assign(QUESTS,MORE,LORE,SECRETS);
 // One short plea each, for when two people need you at the same time.
 const ASK={boy:['Look for the blacksmith’s boy','“My boy is gone,” says the old blacksmith.'],witch:['Look for the witch','“The witch has not come home,” says one of them.'],dragon:['Bring food to the dragon','“If nobody feeds the dragon today, she comes down here,” says Mara.'],missing:['Find out what happened to the warriors','“Three of my warriors never came back,” says Mara.'],siege:['Help to stop the attack','“The orcs are starving, and they are coming tonight,” says Mara.'],mine:['Clear the orcs out of the mine','“There are orcs in our mine,” says one of the miners.'],cattle:['Get the stolen cattle back','“They took our cows last night!” says a farmer.'],wounded:['Help in the healing house','“I have more wounded people than beds,” says the healer.']};
 for(const [k,v] of Object.entries(ASK))QUESTS[k].ask=v;

@@ -10,7 +10,7 @@ import {learn,introduce,explain,fewest} from './know.js';
 import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {VISITS,visit,visitOptions} from './visit.js';
-export const BUILD='B44',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B45',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -27,13 +27,13 @@ function arrive(s,w,before,only){
  if(both.length===2&&!(w.tick-s.forkAt<40)){s.forkAt=w.tick;s.quest=null;s.fork=both.map(([id])=>id);s.asks=Object.fromEntries(s.fork.map(id=>[id,giver(s,w,id,true)?.id]));return show(s,w,[...before,'Two people get to you at the same time, and both of them are out of breath. '+both.map(([id,q])=>giverOf({id,giver:s.asks[id]})?.cry||q.ask[1]).join(' ')+' They look at each other, and then at you.'],{fork:true});}
  s.sinceQuiet=(s.sinceQuiet||0)+1;const [id,q]=list.find(([id])=>id===only)||list[0],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const g=only&&giverOf({id,giver:s.asks?.[id]})||giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
  q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
- const who=g?g.meet:q.start?c.who:q.who,open=g?.open?say(g.open,w,s,c):q.open(w,s,c);
+ const who=g?g.meet:c.quiet?null:q.start?c.who:q.who,open=g?.open?say(g.open,w,s,c):q.open(w,s,c);
  return show(s,w,[...before,(who?meet(s,who)+' ':'')+(Array.isArray(open)?open[0]:open)],{fresh:true});
 }
 const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
 const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the giant wolf is asleep in the sun. Children are using it as a pillow.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
 // How long until the same job may come back, in game hours. Small jobs stay away much longer.
-const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:60,griffin:72};
+const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:60,griffin:72};
 const waits=(id,least=12)=>Math.max(least,['patrol','wizard','herbs','family','exes','father'].includes(id)?WAIT[id]:0);
 const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
 const DAYS=h=>h<20?'A few hours go by.':h<36?'A day goes by.':h<60?'Two days go by.':'A few days go by.';

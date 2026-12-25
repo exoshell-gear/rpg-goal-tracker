@@ -1,5 +1,7 @@
 // What a player has been told so far. Nobody and nothing is mentioned before it has been introduced.
 export const FACTS={
+ landlady:[/\bLandlady\b/,'People here call the dragon the Landlady. She lives upstairs, she is always in a bad mood, and everybody has to pay her. Nobody says it when she can hear it.'],
+ buttercup:[/\bButtercup\b/,'The wizard calls the dragon Buttercup. Nobody else is allowed to do that.'],
  undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again. Some say that a necromancer wakes them up, a magician who works with the dead. But nobody has ever seen one.'],
  griffin:[/\bgriffins?\b/i,'Griffins live on the cliffs. They are half lion and half eagle, and they are big enough to carry a cow.'],
  mara:[/\bMara\b/,'Mara is the woman in charge of this village.'],
@@ -19,7 +21,7 @@ const BOTH='The blacksmith has a helper, a young boy. The boy has a magical wolf
 export const learn=(s,text)=>{s.known??=[];for(const [k,[re]] of Object.entries(FACTS))if(!s.known.includes(k)&&re.test(text))s.known.push(k);};
 export const unknown=(s,text)=>Object.entries(FACTS).filter(([k,[re]])=>!(s.known||[]).includes(k)&&re.test(text)).map(([k])=>k);
 const teach=(s,keys)=>{if(keys.includes('wolf')&&!s.known.includes('wolf')&&!s.known.includes('boy')){s.known.push('smith','boy','wolf');return [BOTH,...teach(s,keys.filter(k=>!['smith','boy','wolf'].includes(k)))];}
- const out=[];for(const k of keys){if(s.known.includes(k))continue;s.known.push(k);out.push(FACTS[k][1]);learn(s,FACTS[k][1]);}return out;};
+ const out=[];for(const k of keys){if(s.known.includes(k))continue;if(k==='buttercup'&&!s.known.includes('wizard')){s.known.push('wizard');out.push(FACTS.wizard[1]);}s.known.push(k);out.push(FACTS[k][1]);learn(s,FACTS[k][1]);}return out;};
 // The last place before "at" where a new sentence can start without cutting somebody off while they speak.
 function gap(text,at){let open=0,last=0;for(let i=0;i<=at&&i<text.length;i++){if(i>0&&!open&&text[i-1]===' '&&/[.!?”]/.test(text[i-2]||''))last=i;if(text[i]==='“')open=1;if(text[i]==='”')open=0;}return last;}
 export function introduce(s,para){
