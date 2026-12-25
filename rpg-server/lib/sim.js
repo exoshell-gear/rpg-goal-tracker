@@ -153,7 +153,8 @@ export function kill(w,n){n=Math.min(n,Math.max(0,w.orcs.n-4));w.orcs.n-=n;w.fie
 export const witchGone=w=>!['home','woods'].includes(w.witch.at);
 // The witch is smart. She stays home when it is too dangerous, and she is careful after something went wrong.
 function witchDay(w){
- const h=w.tick%24,x=w.witch;if(witchGone(w))return;
+ const h=w.tick%24,x=w.witch;if(!x.strong){x.strong=true;x.lostAt=w.tick;if(witchGone(w)){x.at='home';x.since=0;log(w,'good','The witch came home. She says that she was never lost, and that the others were looking in the wrong place.');}}
+ x.afraid=false;x.wary=0;if(witchGone(w))return; // she is a real witch: she is not scared of the woods, and almost nothing can stop her
  if(h===9){
   if(x.guard>0)x.guard--;const danger=orcDays(w)<1.5&&!(x.guard>0);
   if(x.wary>0){x.wary--;return;}
@@ -161,12 +162,16 @@ function witchDay(w){
   if(x.afraid&&orcDays(w)>2){x.afraid=false;log(w,'info','The witch thinks that the woods are safe enough again.');}
   if(!x.afraid&&x.herbs<14){x.at='woods';x.far=x.near<4;}
  }
+ if(h===15&&x.at==='woods'&&w.tick-(x.lostAt??-999)<24*240){ // orcs who try it are sorry
+  if(w.orcs.n>8&&chance(w,.02)){const d=int(w,1,2);w.orcs.n-=d;log(w,'good',`${d===1?'An orc':'Two orcs'} tried to catch the witch in the woods. She came home with a basket full of herbs, and nobody has seen ${d===1?'him':'them'} since.`);}
+  x.at='home';const got=x.far?5:Math.min(6,x.near);if(!x.far)x.near-=got;x.herbs+=got;
+ }
  if(h===15&&x.at==='woods'){
   const guard=x.guard>0?.3:1,storm=w.weather==='storm'?.3:w.weather==='fog'?.2:0,hungry=orcDays(w)<2.2?.13:.04,far=x.far?.15:0;
   if(chance(w,(storm+hungry+far)*guard)){
    const r=rnd(w)*(storm+hungry+far),orcs=r<hungry,rare=w.tick-(x.taken??-9999)>24*45;
    x.at=orcs?(rare&&chance(w,.3)?'captive':'hiding'):r<hungry+storm?(chance(w,.6)?'lost':'hurt'):chance(w,.5)?'hurt':'lost';if(x.at==='captive')x.taken=w.tick;
-   x.since=w.tick;x.count=(x.count||0)+1;x.afraid=false;mood(w,-3);log(w,'bad','The witch went into the woods for herbs and did not come home.');
+   x.since=w.tick;x.lostAt=w.tick;x.count=(x.count||0)+1;x.afraid=false;mood(w,-3);log(w,'bad','The witch went into the woods for herbs and did not come home.');
    w.events.at(-1).s={captive:'Orcs caught her.',hiding:'She is hiding from orcs.',lost:'She got lost in bad weather.',hurt:'She fell and cannot walk.'}[x.at];return;
   }
   x.at='home';const got=x.far?5:Math.min(6,x.near);if(!x.far)x.near-=got;x.herbs+=got;

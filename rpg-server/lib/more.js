@@ -200,6 +200,8 @@ export const MOMENTS=[
  [w=>w.undead>=2&&w.wizard.home&&night(w),'The wizard is standing on the road at night and looking at the woods. “Good evening,” he says to nobody. He waits. Nobody answers. He looks almost disappointed.'],
  [w=>w.news?.bad&&w.tick-w.news.since<72,'People are standing around a messenger, and nobody is talking. A town has fallen to the orc king. Somebody asks which one. Then somebody sits down on the ground.'],
  [w=>w.news&&!w.news.bad&&w.tick-w.news.since<72,'Bells are ringing. A town somewhere in Veronium has beaten the orc king’s army. People who do not even like each other are hugging in the street.'],
+ [w=>w.witch.at==='home'&&w.orcs.n>8,'An orc is standing next to the path to the enchanted forest. He does not move, and a bird is sitting on his head. “He shouted at me,” says the witch. “He may go home tomorrow.”'],
+ [w=>w.witch.at==='home','The witch carries a tree through the village. It is a whole tree, and she uses one finger. “It was in the way,” she says, and she smiles at everybody.'],
  [w=>w.war<30,'A man has put a map of Veronium on the wall of the village hall, and he paints a town red when the orcs have taken it. He has bought a second pot of red paint.'],
  [w=>w.war>70,'“They are losing!” a child shouts, and runs through the street with a wooden sword. For once, it might be true. The orc king has had a bad month.'],
  [(w,s)=>!s.saw&&(s.turn||0)>40&&w.wizard.home&&w.witch.at==='home','The witch and the wizard come around the same corner. They stop. “Hello,” she says. “Yes,” he says. Then both of them turn around and go back the way they came.'],
