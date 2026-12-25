@@ -1,5 +1,6 @@
 // The world. Everything here runs by itself, one game hour at a time, with no AI.
 // Every rule comes from the world map Reesh approved. Change a number here and the whole world follows.
+import {walkAll,send,orcMorning,warriorMorning,orcsAtHome,chase} from './roads.js';
 export const VERSION=1,HOUR_MS=300000;
 export function newWorld(seed=Date.now()%2147483647){return {v:VERSION,tick:6,rng:seed||1,
  folk:34,farmers:12,miners:8,warriors:18,wounded:0,food:300,cattle:22,mood:65,gear:60,
@@ -22,9 +23,9 @@ export function feed(w,n){w.dragon.full=Math.min(100,w.dragon.full+n);}
 export function hurtWarriors(w,total){total=Math.min(w.warriors,Math.max(0,Math.round(total)));let dead=0;for(let i=0;i<total;i++)if(chance(w,.38))dead++;w.warriors-=total;w.wounded+=total-dead;let old=0;for(let i=0;i<dead;i++)if(w.vets>0&&chance(w,.55*w.vets/Math.max(1,w.warriors+total))){w.vets--;old++;}
  w.vets=Math.min(w.vets||0,w.warriors+w.wounded+(w.team?.away?3:0));if(dead){mood(w,-2*dead-2*old);w.fallen={n:dead,since:w.tick};}return {dead,hurt:total-dead};}
 // Whoever lives through a won fight may become a veteran.
-function learned(w,n){for(let i=0;i<n;i++)if(w.vets<w.warriors&&chance(w,.05))w.vets++;}
-function battlefield(w,n){if(n>0){w.field.scrap+=Math.ceil(n);w.field.since=w.tick;}}
-const lost=l=>l.dead&&l.hurt?`${num(l.dead)} died and ${l.hurt===1?'one was':num(l.hurt).toLowerCase()+' were'} hurt`:l.dead?`${num(l.dead)} died`:l.hurt?`${num(l.hurt)} ${l.hurt===1?'was':'were'} hurt`:'';
+export function learned(w,n){for(let i=0;i<n;i++)if(w.vets<w.warriors&&chance(w,.05))w.vets++;}
+export function battlefield(w,n){if(n>0){w.field.scrap+=Math.ceil(n);w.field.since=w.tick;}}
+export const lost=l=>l.dead&&l.hurt?`${num(l.dead)} died and ${l.hurt===1?'one was':num(l.hurt).toLowerCase()+' were'} hurt`:l.dead?`${num(l.dead)} died`:l.hurt?`${num(l.hurt)} ${l.hurt===1?'was':'were'} hurt`:'';
 export const num=n=>['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve'][n]||String(n);
 // A real fight, round by round. Everybody who is still standing rolls to hit. A side that loses too many people may lose its nerve and run.
 export function battle(w,a,b){
@@ -38,8 +39,8 @@ export function battle(w,a,b){
  return {won:won==='a'||!won&&x>=y,downA:s.a-x,downB:s.b-y};
 }
 // Better weapons help everybody. Veterans hit harder. Villagers are brave, but nobody has ever taught them how to fight.
-const steel=w=>.125+w.gear/520+.09*Math.min(1,(w.vets||0)/Math.max(1,w.warriors)),VILLAGER=.08,ORC=.17,DEAD=.13,GRIFFIN=.3;
-const grave=(w,n)=>{w.graves=Math.min(40,(w.graves||0)+n);};
+export const steel=w=>.125+w.gear/520+.09*Math.min(1,(w.vets||0)/Math.max(1,w.warriors)),VILLAGER=.08,ORC=.17,DEAD=.13,GRIFFIN=.3;
+export const grave=(w,n)=>{w.graves=Math.min(40,(w.graves||0)+n);};
 // Orcs against warriors. Better weapons and good cover help the village.
 function fight(w,orcs,guards,cover=1,villagers=0){
  orcs=Math.max(1,Math.round(orcs));guards=Math.round(guards);villagers=Math.round(villagers);const all=guards+villagers;if(all<=0)return {won:false,dead:0,l:{dead:0,hurt:0}};
@@ -47,29 +48,42 @@ function fight(w,orcs,guards,cover=1,villagers=0){
  let lostFolk=0;for(let i=0;i<folk;i++)if(w.folk>8&&chance(w,.35)){w.folk--;lostFolk++;}l.dead+=lostFolk;
  w.orcs.n-=dead;w.king=Math.min(100,w.king+dead*.8);battlefield(w,dead+l.dead);grave(w,dead+l.dead);if(f.won)learned(w,guards);return {won:f.won,dead,l};
 }
-const cost=l=>lost(l)?', but '+lost(l).toLowerCase():'';
-// By day, warriors and orcs run into each other in the woods. Sometimes the warriors go looking for them.
-function woods(w){
- if(w.warriors>=15&&w.orcs.n<30&&chance(w,.07)){
-  const f=fight(w,w.orcs.n*.6,Math.round(w.warriors*.6),1.1);
-  log(w,f.won?'good':'bad',f.won?`Mara sent warriors to attack the orc camp. They won and killed ${num(f.dead).toLowerCase()} orcs${cost(f.l)}.`:`Mara sent warriors to attack the orc camp. The orcs were too strong${lost(f.l)?'. '+lost(f.l):''}.`);if(f.won){mood(w,4);w.orcs.food*=.7;}else mood(w,-4);return;
- }
- if(!chance(w,Math.min(.5,.12+w.orcs.n*.008)))return;
- const us=Math.min(w.warriors,Math.max(2,w.posts.road+int(w,0,2))),them=Math.min(w.orcs.n,int(w,2,6));if(us<1)return;
- const f=fight(w,them,us);if(!f.dead&&!f.l.dead&&!f.l.hurt)return;
- log(w,f.won?'good':'bad',f.won?`Warriors and orcs fought in the woods, and the orcs ran away${f.dead?`. ${num(f.dead)} ${f.dead===1?'orc':'orcs'} died`:''}${lost(f.l)?(f.dead?'. On our side, '+lost(f.l).toLowerCase():'. '+lost(f.l)):''}.`:`Warriors and orcs fought in the woods, and our warriors had to run${lost(f.l)?'. '+lost(f.l):''}.`);
- if(!f.won)w.worry='road';
-}
+export const cost=l=>lost(l)?', but '+lost(l).toLowerCase():'';
 // The dead who are not buried in time get up again. They do not eat, they are not afraid, and they attack anybody.
+// The warriors who were sent to the camp have arrived. Orcs who are out looking for food are not there.
+function attackCamp(w,p){
+ const f=fight(w,Math.max(4,orcsAtHome(w)*.7),p.n,1.1);p.n=Math.max(1,p.n-f.l.dead-f.l.hurt);
+ log(w,f.won?'good':'bad',f.won?`The warriors reached the orc camp. They won and killed ${num(f.dead).toLowerCase()} orcs${cost(f.l)}.`:`The warriors reached the orc camp, but the orcs were too strong${lost(f.l)?'. '+lost(f.l):''}.`);if(f.won){mood(w,4);w.orcs.food*=.7;}else mood(w,-4);
+}
+const home=w=>{const t=w.team;w.warriors+=t.n;w.wounded+=t.hurt;t.away=false;t.n=0;t.hurt=0;};
+function atDragon(w){
+ const t=w.team,{cargo}=t;if(!cargo)return;
+ if(w.dragon.full<40){feed(w,cargo.fill+12);t.away=false;t.cargo=null;t.lost+=3;t.lastLost=w.tick;t.n=0;t.hurt=0;w.mystery={cause:'dragon',since:w.tick};mood(w,-6);log(w,'bad','The warriors who took food to the dragon did not come back. Nobody knows why.');w.events.at(-1).s='The dragon was so hungry that she ate them too.';return 'gone';}
+ feed(w,cargo.fill);t.cargo=null;t.fed=true;
+}
+// Somebody has reached the place they were walking to.
+function arrive(w,p,place){
+ if(p.k==='team'){if(place==='The mountain')return atDragon(w);const all=w.team.n===3,fed=w.team.fed;home(w);if(fed){w.team.lost=0;w.mystery=null;log(w,'good',all?'The dragon was fed, and all three warriors came home.':'The dragon was fed, and the warriors who were left came home.');}return;}
+ if(p.k==='attack'&&place==='The orc camp')return void attackCamp(w,p);
+ if(p.k==='band'){const n=w.band.n;w.orcs.n+=n;w.orcs.food+=n*1.5;log(w,'bad',`${num(n)} new orcs reached the camp in the woods.`);w.band=null;return;}
+ if(p.k==='help'){const n=w.help.n;w.help=null;w.warriors+=n;if(chance(w,.3)&&w.vets<w.warriors)w.vets++;mood(w,3);log(w,'good',`${num(n)} new warriors from other towns in Veronium reached the village.`);return;}
+ if(p.k==='hunt'){if(place==='The orc camp'){w.orcs.food+=(p.food||0)+(p.loot?.dragon||0);return;}p.food=int(w,2,5);if(place==='The battlefield'){const s=Math.min(4,w.field.scrap);w.field.scrap-=s;p.food+=s*2;}return;}
+ if(p.k==='raid'){if(place==='The orc camp'){if(p.loot)w.orcs.food+=(p.loot.food||0)+(p.loot.cows||0)*20+(p.loot.dragon||0);return;}return raidArrives(w,p);}
+ if(p.k==='undead'&&p.night){if(place==='The orc camp')return deadAtCamp(w,p);return deadAtWall(w,p);}
+}
 function undeadNight(w){
  w.graves??=0;w.undead??=0;
- const up=w.weather==='fog'?.2:.12;let rise=0;for(let i=0;i<w.graves;i++)if(chance(w,up))rise++;
+ const up=w.weather==='fog'?.24:.16;let rise=0;for(let i=0;i<w.graves;i++)if(chance(w,up))rise++;
  rise=Math.min(rise,30-w.undead);if(rise>0){w.graves-=rise;const first=w.undead<=0;w.undead+=rise;if(first)log(w,'bad','Some of the dead on the old battlefield have stood up again.');}
- if(w.undead<24&&chance(w,.035)){const k=int(w,2,4);w.undead+=k;log(w,'bad',`${num(k)} undead came out of the woods at night. Nobody in the village knows who they used to be.`);}
+ if(w.undead<24&&chance(w,.06)){const k=int(w,2,4);w.undead+=k;log(w,'bad',`${num(k)} undead came out of the woods at night. Nobody in the village knows who they used to be.`);}
  if(w.undead<4||!chance(w,.16+w.undead*.008))return;
- const party=Math.min(w.undead,int(w,4,10));
- if(chance(w,.4)){const f=battle(w,{n:Math.round(w.orcs.n*.5),p:ORC},{n:party,p:DEAD,fearless:true}),dead=Math.min(Math.max(0,w.orcs.n-4),f.downA);w.orcs.n-=dead;w.undead-=f.downB;grave(w,dead);log(w,'info',`The undead attacked the orc camp at night.${dead?` ${num(dead)} ${dead===1?'orc':'orcs'} died.`:''}`);return;}
- const f=battle(w,{n:Math.max(1,w.posts.walls+2),p:steel(w)},{n:party,p:DEAD*.75,fearless:true}),l=hurtWarriors(w,f.downA);w.undead-=f.downB;grave(w,l.dead);
+ send(w,'undead',Math.min(w.undead,int(w,4,10)),'The battlefield',[chance(w,.4)?'The orc camp':'Briarwatch'],{night:true});
+}
+function deadAtCamp(w,p){
+ const f=battle(w,{n:Math.max(2,Math.round(orcsAtHome(w)*.5)),p:ORC},{n:p.n,p:DEAD,fearless:true}),dead=Math.min(Math.max(0,w.orcs.n-4),f.downA);w.orcs.n-=dead;p.n-=f.downB;w.undead=Math.max(0,w.undead-f.downB);grave(w,dead);log(w,'info',`The undead attacked the orc camp at night.${dead?` ${num(dead)} ${dead===1?'orc':'orcs'} died.`:''}`);
+}
+function deadAtWall(w,p){
+ const f=battle(w,{n:Math.max(1,w.posts.walls+2),p:steel(w)},{n:p.n,p:DEAD*.75,fearless:true}),l=hurtWarriors(w,f.downA);p.n-=f.downB;w.undead=Math.max(0,w.undead-f.downB);grave(w,l.dead);
  if(f.won){log(w,'good',`The undead came to the village at night. The warriors stopped them at the wall${cost(l)}.`);return;}
  const d=Math.min(Math.max(0,w.folk-8),int(w,1,3));w.folk-=d;grave(w,d);mood(w,-7);w.worry='walls';log(w,'bad',`The undead got into the village at night. ${d?`${num(d)} ${d===1?'villager':'villagers'} died.`:'Everybody hid, and nobody died.'}`);
 }
@@ -89,19 +103,8 @@ function war(w){
  const z=rnd(w);
  if(z<.035){w.war=Math.max(5,w.war-14);w.news={bad:true,since:w.tick};mood(w,-4);log(w,'bad','A town somewhere in Veronium has fallen to the orc king.');if(!w.band)w.band={n:int(w,8,13),due:w.tick+36};if(chance(w,.6)){w.folk+=2;w.newcomers={since:w.tick};}}
  else if(z<.07){w.war=Math.min(95,w.war+14);w.news={bad:false,since:w.tick};mood(w,5);log(w,'good','A town somewhere in Veronium has beaten the orcs of the king.');if(!w.help)w.help={n:int(w,4,6),due:w.tick+36};}
- if(!w.band&&w.orcs.n<46&&chance(w,.15+(100-w.war)/400+w.king/350+(w.orcs.n<14?.25:0))){w.band={n:int(w,4,9)+(w.king>60?3:0),due:w.tick+30};log(w,'bad',`Drums in the night. The orc king is sending ${w.king>60?'a big group of ':''}new orcs.`);}
+ if(!w.band&&w.orcs.n<46&&chance(w,.2+(100-w.war)/400+w.king/350+(w.orcs.n<14?.25:0))){w.band={n:int(w,4,9)+(w.king>60?3:0),due:w.tick+30};log(w,'bad',`Drums in the night. The orc king is sending ${w.king>60?'a big group of ':''}new orcs.`);}
  if(!w.help&&w.warriors+w.wounded<19&&chance(w,.04+w.war/560)){w.help={n:int(w,3,6),due:w.tick+30};log(w,'info','A messenger rode into the village. New warriors are on their way to Briarwatch.');}
-}
-function arrivals(w){
- if(w.band&&w.tick>=w.band.due){w.orcs.n+=w.band.n;w.orcs.food+=w.band.n*1.5;log(w,'bad',`${num(w.band.n)} new orcs reached the camp in the woods.`);w.band=null;}
- if(w.help&&w.tick>=w.help.due){
-  let {n}=w.help;const safe=w.help.safe;w.help=null;
-  if(!safe&&chance(w,.15+w.orcs.n*.009+(w.undead||0)*.01)){
-   const f=battle(w,{n,p:steel(w)},{n:Math.min(w.orcs.n,int(w,2,8)),p:ORC}),k=Math.min(Math.max(0,w.orcs.n-4),f.downB);w.orcs.n-=k;grave(w,k+f.downA);battlefield(w,k+f.downA);const left=n-f.downA;w.warriors+=left;
-   log(w,left?'info':'bad',left?`Orcs attacked the new warriors on the road. ${num(left)} of ${num(n).toLowerCase()} made it to the village.`:'Orcs attacked the new warriors on the road. None of them made it to the village.');if(!left)mood(w,-6);return;
-  }
-  w.warriors+=n;if(chance(w,.3)&&w.vets<w.warriors)w.vets++;mood(w,3);log(w,'good',`${num(n)} new warriors from other towns in Veronium reached the village.`);
- }
 }
 function dawn(w){
  const sky=rnd(w);w.weather=sky<.12?'storm':sky<.22?'fog':sky<.42?'rain':'clear';
@@ -115,7 +118,7 @@ function dawn(w){
  if(w.wounded){const care=w.healers.herbs>0;const well=Math.min(w.wounded,care?int(w,0,2):chance(w,.4)?1:0);w.wounded-=well;w.warriors+=well;if(care)w.healers.herbs-=Math.min(w.healers.herbs,Math.ceil(w.wounded/4)||1);else if(w.wounded&&chance(w,.25)){w.wounded--;mood(w,-2);log(w,'bad','A wounded warrior died because the healers had no herbs left.');}}
  if(w.smith.hurt>0)w.smith.hurt--;
  // The camp near Briarwatch is one small piece of a big war. Both armies send new people here, in groups, by road.
- w.orcs.food+=int(w,7,12)-w.orcs.n*.9;if(w.orcs.food<=0){w.orcs.food=0;if(w.orcs.n>10&&chance(w,.5))w.orcs.n--;}w.orcs.food=Math.min(w.orcs.n*7,w.orcs.food);
+ w.orcs.food+=int(w,4,8)-w.orcs.n*.9;if(w.orcs.food<=0){w.orcs.food=0;if(w.orcs.n>10&&chance(w,.5))w.orcs.n--;}w.orcs.food=Math.min(w.orcs.n*7,w.orcs.food);
  war(w);
  // The village buries its dead when it can. The oldest undead fall apart.
  w.graves=Math.max(0,(w.graves||0)-(w.mood<30?0:1));if(w.undead>0&&chance(w,.2))w.undead--;
@@ -137,31 +140,8 @@ function sendTeam(w){
  if(w.team.lastLost!==null&&w.tick-w.team.lastLost<48)return;
  if(w.warriors<6){if(!w.team.none){w.team.none=true;log(w,'bad','There are not enough warriors left to take food to the dragon.');}return;}
  w.team.none=false;let cargo;if(w.cattle>=3){w.cattle--;cargo={what:'a cow',fill:42};}else if(chance(w,.6))cargo={what:'a deer they hunted',fill:25};else return log(w,'bad','The village had nothing to send the dragon today.');
- w.warriors-=3;w.team={...w.team,n:3,hurt:0,met:false,away:true,due:w.tick+8,cargo};log(w,'info',`Three warriors left for the mountain with ${cargo.what} for the dragon.`);
-}
-// Halfway up the road, anything can happen. The three warriors really fight it out, and each of them can fall, get hurt or get away.
-const home=(w)=>{const t=w.team;w.warriors+=t.n;w.wounded+=t.hurt;t.away=false;t.n=0;t.hurt=0;};
-function teamMeets(w){
- const t=w.team;t.met=true;t.n??=3;t.hurt??=0;
- const hungry=orcDays(w)<2.5,orc=Math.max(.05,(hungry?.5:.28)*Math.min(1.3,w.orcs.n/28)-w.posts.road*.02),dead=Math.min(.25,(w.undead||0)*.03),fly=['storm','fog'].includes(w.weather)?0:.03*(w.griffins?.n||0),z=rnd(w);
- const who=z<orc?'orcs':z<orc+dead?'undead':z<orc+dead+fly?'griffin':null;if(!who)return;
- const helped=chance(w,w.posts.road*.12)?w.posts.road:0,us=t.n+helped,them=who==='orcs'?Math.min(w.orcs.n,int(w,3,hungry?8:6)):who==='undead'?Math.min(w.undead,int(w,2,6)):chance(w,.25)?2:1;
- const f=battle(w,{n:us,p:steel(w)+.03},{n:them,p:who==='orcs'?ORC:who==='undead'?DEAD:GRIFFIN,fearless:who==='undead'});
- let down=Math.min(t.n,Math.round(f.downA*t.n/us));if(who!=='orcs'&&down>=t.n)down=t.n-1;
- let d=0;for(let i=0;i<down;i++)if(chance(w,who==='griffin'?.25:.5))d++;if(who==='orcs'&&!f.won&&down>=t.n)d=t.n;
- t.n-=down;t.hurt+=down-d;const fell={dead:d,hurt:down-d},name={orcs:'Orcs',undead:'The undead',griffin:them>1?'Two griffins':'A griffin'}[who];
- if(d)mood(w,-2*d);grave(w,d);
- if(who==='orcs'){const k=Math.min(Math.max(0,w.orcs.n-4),f.downB);w.orcs.n-=k;grave(w,k);battlefield(w,k+d);}else if(who==='undead')w.undead-=f.downB;else if(f.downB&&w.griffins.n>2)w.griffins.n-=Math.min(f.downB,w.griffins.n-2);
- if(f.won&&t.n+t.hurt>0&&t.n>0){log(w,'good',`${name} attacked the warriors on the way to the dragon. The warriors won${cost(fell)}. They still have the food.`);return;}
- // The food is gone.
- const {cargo}=t;if(who==='orcs'){w.orcs.food+=cargo.fill;w.worry='road';}if(who==='griffin')w.griffins.cow=w.tick;
- if(t.n+t.hurt<=0){t.away=false;t.lost+=3;t.lastLost=w.tick;w.mystery={cause:'orcs',since:w.tick};mood(w,-4);log(w,'bad','The warriors who took food to the dragon did not come back. Nobody knows why.');w.events.at(-1).s='Orcs killed them on the road.';return;}
- log(w,'bad',who==='griffin'?`${name} came down on the warriors on the mountain road and took the food for the dragon${cost(fell)}.`:`${name} attacked the warriors on the way to the dragon, and the food is lost${lost(fell)?'. '+lost(fell):''}. The rest got away.`);home(w);
-}
-function teamArrives(w){
- const t=w.team,{cargo}=t;t.n??=3;t.hurt??=0;
- if(w.dragon.full<40){feed(w,cargo.fill+12);t.away=false;t.lost+=3;t.lastLost=w.tick;t.n=0;t.hurt=0;w.mystery={cause:'dragon',since:w.tick};mood(w,-6);log(w,'bad','The warriors who took food to the dragon did not come back. Nobody knows why.');w.events.at(-1).s='The dragon was so hungry that she ate them too.';return;}
- feed(w,cargo.fill);const all=t.n===3;home(w);t.lost=0;w.mystery=null;log(w,'good',all?'The dragon was fed, and all three warriors came home.':'The dragon was fed, and the warriors who were left came home.');
+ w.warriors-=3;w.team={...w.team,n:3,hurt:0,fed:false,away:true,due:w.tick+8,cargo};log(w,'info',`Three warriors left for the mountain with ${cargo.what} for the dragon.`);
+ send(w,'team',3,'Briarwatch',['The mountain road','The mountain']);
 }
 export function kill(w,n){n=Math.min(n,Math.max(0,w.orcs.n-4));w.orcs.n-=n;w.field.scrap+=n;w.field.since=w.tick;w.graves=Math.min(40,(w.graves||0)+n);return n;}
 export const witchGone=w=>!['home','woods'].includes(w.witch.at);
@@ -223,29 +203,35 @@ function orcNight(w){
  if(w.field.scrap>0&&chance(w,.5)){w.orcs.food+=Math.min(18,w.field.scrap*3);w.field.scrap=Math.max(0,w.field.scrap-3);}
  if(d>=3.2)return;
  const happy=dragonMood(w)==='happy';
- if(d<1&&n>=16&&chance(w,.55)){ // starving: attack the village
-  let party=Math.round(n*.7),burned=0;
-  if(happy&&chance(w,w.dragon.full>=85?.3:.55)){burned=Math.min(party,Math.max(0,n-4),int(w,3,7));party-=burned;w.orcs.n-=burned;battlefield(w,burned);grave(w,Math.floor(burned/2));
+ if(orcsAtHome(w)<6)return;
+ if(d<1&&n>=16&&chance(w,.55))return void send(w,'raid',Math.round(orcsAtHome(w)*.75),'The orc camp',['Briarwatch'],{army:true}); // starving: attack the village
+ if(!chance(w,d<1.8?.72:.42))return;
+ send(w,'raid',Math.min(orcsAtHome(w),int(w,6,10)),'The orc camp',[rnd(w)<.73?'The farms':'The mine']);
+}
+function raidArrives(w,p){
+ const n=w.orcs.n,happy=dragonMood(w)==='happy',back=(f)=>{p.n=Math.max(1,p.n-f.dead);};
+ if(p.army){
+  let party=p.n,burned=0;
+  if(happy&&chance(w,w.dragon.full>=85?.3:.55)){burned=Math.min(party,Math.max(0,n-4),int(w,3,7));party-=burned;p.n=Math.max(1,party);w.orcs.n-=burned;battlefield(w,burned);grave(w,Math.floor(burned/2));
    if(party<=9){mood(w,3);log(w,'good','Orcs attacked the village at night, but they woke up the dragon. She burned some of them, and the rest ran.');return;}
    log(w,'info',`An army of orcs came to the village at night. The dragon burned ${num(burned).toLowerCase()} of them. Then she had enough and flew home, and the rest kept coming.`);}
-  const f=fight(w,party,w.posts.walls,.74-(w.wall||0)*.002,w.folk/8);
+  const f=fight(w,party,w.posts.walls,.74-(w.wall||0)*.002,w.folk/8);back(f);
   if(f.won){log(w,'good',`Orcs attacked the village at night. The warriors held the walls${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);mood(w,2);}
-  else{const taken=Math.min(Math.max(0,w.folk-8),int(w,2,4)),food=Math.min(w.food,int(w,60,110));w.folk-=taken;w.food-=food;w.orcs.food+=food;if(taken)w.prisoners={n:taken+(w.prisoners?.n||0),since:w.tick};mood(w,-10);w.worry='walls';log(w,'bad',`Orcs broke into the village at night. They took food${taken?` and ${num(taken).toLowerCase()} people`:''}.`);}
+  else{const taken=Math.min(Math.max(0,w.folk-8),int(w,2,4)),food=Math.min(w.food,int(w,60,110));w.folk-=taken;w.food-=food;p.loot={food,people:taken};if(taken)w.prisoners={n:taken+(w.prisoners?.n||0),since:w.tick};mood(w,-10);w.worry='walls';log(w,'bad',`Orcs broke into the village at night. They took food${taken?` and ${num(taken).toLowerCase()} people`:''}.`);chase(w,'Briarwatch',p);}
   return;
  }
- if(!chance(w,d<1.8?.72:.42))return;
- const party=Math.min(n,int(w,6,10)),r=rnd(w),place=r<.55?'farms':r<.82?'mine':'farms';
- if(place==='farms'){
+ const party=p.n;
+ if(p.x===0){
   if(happy&&chance(w,w.dragon.full>=85?.3:.5)){const dead=Math.min(Math.max(0,n-4),int(w,1,3));w.orcs.n-=dead;battlefield(w,dead);log(w,'good','Orcs came for the cattle, but the dragon thinks that the cows are hers. She burned some of the orcs and chased off the rest.');return;}
-  const f=fight(w,party,w.posts.farms,.85);w.worry='farms';
-  if(f.won)return log(w,'good',`Orcs tried to rob the farms. The warriors stopped them${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);
-  const cows=Math.min(Math.max(0,w.cattle-2),int(w,2,4)),food=Math.min(w.food,int(w,25,50));w.cattle-=cows;w.food-=food;w.orcs.food+=food+cows*20;w.stolen={cows,food,since:w.tick};mood(w,-3);
+  const f=fight(w,party,w.posts.farms,.85);back(f);w.worry='farms';
+  if(f.won)return void log(w,'good',`Orcs tried to rob the farms. The warriors stopped them${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);
+  const cows=Math.min(Math.max(0,w.cattle-2),int(w,2,4)),food=Math.min(w.food,int(w,25,50));w.cattle-=cows;w.food-=food;p.loot={food,cows};w.stolen={cows,food,since:w.tick};mood(w,-3);
   if(chance(w,.25)&&w.farmers>6)w.farmers--;
-  return log(w,'bad',`Orcs robbed the farms at night. They took ${cows?`${num(cows).toLowerCase()} ${cows===1?'cow':'cows'} and `:''}food.`);
+  log(w,'bad',`Orcs robbed the farms at night. They took ${cows?`${num(cows).toLowerCase()} ${cows===1?'cow':'cows'} and `:''}food.`);chase(w,'The farms',p);return;
  }
- const f=fight(w,party,w.posts.mine,.8);
- if(f.won)return log(w,'good',`Orcs came to the mine. The warriors there stopped them${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);
- w.worry='mine';w.orcs.food+=int(w,10,25);if(!w.mine.afraid){w.mine.afraid=true;w.mine.since=w.tick;}
+ const f=fight(w,party,w.posts.mine,.8);back(f);
+ if(f.won)return void log(w,'good',`Orcs came to the mine. The warriors there stopped them${lost(f.l)?', but '+lost(f.l).toLowerCase():''}.`);
+ w.worry='mine';p.loot={dragon:int(w,10,25)};if(!w.mine.afraid){w.mine.afraid=true;w.mine.since=w.tick;}
  if(w.miners>4&&chance(w,.5)){w.miners--;w.digger={since:w.tick};log(w,'bad','Orcs attacked the mine and took a miner. The other miners will not go back.');}else log(w,'bad','Orcs attacked the mine. The miners got away, but they will not go back.');
  mood(w,-3);
 }
@@ -269,11 +255,11 @@ export function hour(w){
  w.vets??=Math.round(w.warriors*.3);w.war??=50;w.king??=20;w.band??=null;w.help??=null;
  if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;const h=w.tick%24;dragonHour(w);
  if(h===6)dawn(w);if(h===7){assign(w);wizardDay(w);rescues(w);}if(h===8)sendTeam(w);
- if(w.team.away&&!w.team.met&&w.tick>=w.team.due-4)teamMeets(w);if(w.team.away&&w.tick>=w.team.due)teamArrives(w);
- if(h===12)exesDay(w);arrivals(w);witchDay(w);if(h===10)boyDay(w);
+ if(h===5)orcMorning(w);if(h===9||h===15)warriorMorning(w,h===15);if(h===23)orcNight(w);if(h===2)undeadNight(w);walkAll(w,arrive);
+ if(h===12)exesDay(w);witchDay(w);if(h===10)boyDay(w);
  if(h===12&&!w.mine.afraid)w.smith.iron=Math.min(30,w.smith.iron+Math.round(w.miners*.4));
  if(h===14&&smithWorks(w)){if(w.smith.iron>=2){w.smith.iron-=2;w.gear=Math.min(100,w.gear+5);if(chance(w,.3)&&w.shop.weapon<3)w.shop.weapon++;else if(chance(w,.3)&&w.shop.armor<2)w.shop.armor++;w.smith.idle=false;}else if(!w.smith.idle){w.smith.idle=true;log(w,'bad','The blacksmith ran out of iron and had to stop working.');}}
- if(h===2)orcNight(w);if(h===4)undeadNight(w);if(h===11)woods(w);if(h===13)griffinDay(w);
+ if(h===13)griffinDay(w);
  if(h===20){w.witch.near=Math.min(20,w.witch.near+2);if(w.shop.potion>0&&chance(w,.5))w.shop.potion--;if(w.elves.mushrooms<=0){w.elves.mushrooms=6;log(w,'info','The high elves ran out of glowing mushrooms, so they finally got up and picked some more.');}else if(chance(w,.5))w.elves.mushrooms--;}
  if(w.prisoners&&w.tick-w.prisoners.since>=60){w.orcs.food+=w.prisoners.n*18;mood(w,-8);log(w,'bad','The people who were carried off by orcs never came home.');w.prisoners=null;}
  if(w.digger&&w.tick-w.digger.since>=48){w.orcs.food+=18;w.digger=null;}

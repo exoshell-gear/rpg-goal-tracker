@@ -9,11 +9,11 @@ import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
 import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
-import {inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,MEET,MAP,clock} from './places.js';
+import {inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
 import {plain} from './price.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B47',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B48',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -79,7 +79,7 @@ export function turn(s,input,w,random=rollDie){
   const d=s.pending;if(!d.opts.some(o=>o[0]===input.id))throw Error('Choose an available action.');
   if(d.kind==='between'){if(input.id==='village'){s.quest=null;s.visited=[];s.sinceQuiet=0;return stay(s,w);}return arrive(s,w,[],d.only,true);}
   if(d.kind==='home'){s.pending=null;const h=walk(s,w,'Briarwatch');return complete(s,w,[arriveAt(s,w,'Briarwatch',h)],{best:d.best});}
-  if(d.kind==='travel'){const e=d.event===null?null:MEET[d.event].opts[Number(String(input.id).slice(1))],text=[];if(e){text.push(e[1]);e[2]?.(s,w);}
+  if(d.kind==='travel'){const e=d.event===null?null:eventOf(d.event).opts[Number(String(input.id).slice(1))],text=[];if(e){text.push(typeof e[1]==='function'?e[1](s,w):e[1]);e[2]?.(s,w);}
    const o=options(s,w).find(x=>x.id===d.act);text.push(arriveAt(s,w,s.pos,d.h));if(!o){s.pending={type:'choice'};return show(s,w,[...text,'But something has changed while you were walking. You need another plan.']);}
    return doIt(s,w,random,o,text);}
  }
@@ -114,9 +114,9 @@ export function turn(s,input,w,random=rollDie){
  // Everything has a place. If you are somewhere else, you have to walk there first.
  const to=say(pick.at,w,s,c),here=s.pos||'Briarwatch';
  if(!c.trouble&&spot(to)!==spot(here)&&!(pick.sure&&inVillage(to))){
-  c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?`First you go and get ${pick.fetch}. Then you leave the village together and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. Then you take ${MAP[spot(to)].how} together.`);
-  const waited=clock(w,String(say(pick.label,w,s,c))),text=[(waited?waited+' ':'')+leave(s,w,to,get||null)];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),event=h>=.3&&!c.event&&random(100)<=55?meeting(s,w,to):null;if(event!==null){c.event=true;text.push(MEET[event].text);}
-  return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:MEET[event].opts.map((o,i)=>['e'+i,o[0]])},place:'On the way'});
+  c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?`First you go and get ${pick.fetch}. Then you leave the village${/^a /.test(pick.fetch)?'':' together'} and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. Then you take ${MAP[spot(to)].how}${/^a /.test(pick.fetch)?'':' together'}.`);
+  const waited=clock(w,String(say(pick.label,w,s,c))),text=[(waited?waited+' ':'')+leave(s,w,to,get||null)];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2?meeting(s,w,here,to):null,event=m?m.event:null;if(m){c.events=(c.events||0)+1;text.push(m.text);}
+  return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:eventOf(event).opts.map((o,i)=>['e'+i,o[0]])},place:'On the way'});
  }
  if(!c.trouble){if(pick.sure&&spot(to)!==spot(here))walk(s,w,to);else s.pos=to;}
  return doIt(s,w,random,pick,[]);
