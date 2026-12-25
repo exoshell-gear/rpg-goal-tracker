@@ -29,8 +29,8 @@ export const BOSS_HITS=11,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
 const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
 const newFoe=(kind,i,L,n,t=0)=>{const hp=Math.round((9+L*1.9)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0);return {name:FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
-export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0}){
- const L=s.player.level,share=friends.length?Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
+export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own}){
+ const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
@@ -54,7 +54,7 @@ export function round(s,w,c,id,r){
  if(f.boss&&!f.half&&f.foe.hp>0&&f.foe.hp<=f.foe.max/2){f.half=true;say(BOSSES[f.boss].half);}
  if(f.foe.hp>0){
   const [d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
-  if(block){f.power=true;say('You block it! Your next hit will be stronger.');}
+  if(block){f.power=true;say((['vanish','back','duck'].includes(id)?'He does not hit you!':'You block it!')+' Your next hit will be stronger.');}
   else if(v<=(f.boss?1:missAt(d)))say('He misses!');
   else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,v+Math.floor(f.L*.45+(f.tough||0)*.4)-(p.gear.armor?1:0)-(cls==='Warrior'?1:0));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
  }

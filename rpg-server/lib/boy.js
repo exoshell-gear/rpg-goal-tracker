@@ -15,7 +15,7 @@ function opening(w,s,c){
  return p.join(' ');
 }
 const found=(w,s,c)=>vary(c,'f'+c.type,{
- tower:['An old watchtower stands on a hill. The wolf is in the doorway, and six orcs are sitting outside and waiting. The boy waves at you from the top window.','You hear a deep growl from an old watchtower. The wolf is blocking the door, six orcs are standing in front of it, and nobody wants to go first.'],
+ tower:['An old watchtower stands on a hill. The wolf is in the doorway, and five orcs are sitting outside and waiting. The boy waves at you from the top window.','You hear a deep growl from an old watchtower. The wolf is blocking the door, six orcs are standing in front of it, and nobody wants to go first.'],
  shaft:['The wolf is lying next to a hole in the ground and will not move. From deep down, a small voice says, “I am fine! I think I am fine.”','In the middle of a field, the wolf is digging, and it has been digging for hours. Under it there is an old mine shaft, and the boy is at the bottom.'],
  elves:['You find him in the grass with three high elves. They are looking at clouds. “They said that I could stay for five minutes,” he says. “How long was that?”','You find the boy and the wolf with a few high elves. The boy is wearing a crown of flowers and laughing at a joke that they told him yesterday.'],
  scared:['He is sitting under the old bridge with his arms around the wolf. Next to him is the old man’s best hammer, in two pieces. “I cannot go home,” he says.','You find them in an empty barn. He is hiding something behind his back. It is the old blacksmith’s favorite hammer, and it is broken.'],

@@ -10,7 +10,7 @@ export const VISITS={
   [(w,s)=>m(s,'boy').cover,'“I know that you lied to me about the boy,” he says. “But you brought him home, so I am not angry.” He gives you something to drink.'],
   [(w,s)=>m(s,'smith').refused>m(s,'smith').helped,'He asked you for help before, and you said no. He has not forgotten it. He keeps working and does not talk to you.'],
   [(w,s)=>m(s,'smith').helped>0,'He is happy to see you, because you helped him before. He takes your weapon, makes it sharp again, and does not want any money for it.'],
-  [()=>true,'He looks at the scars on your hands. “You have been in a few fights,” he says. “Be careful out there.” Then he goes back to work.'],
+  [(w,s)=>s.player.level>1,'He looks at the scars on your hands. “You have been in a few fights,” he says. “Be careful out there.” Then he goes back to work.'],
   [(w,s)=>w.boy.at==='forge','You ask him where he found the wolf. “It was this small,” he says, and he holds up one hand. “Somebody had left it in the snow.” He looks at the wolf, which is as tall as a cow. “I thought that it was a dog,” he says.'],
   [()=>true,'He is making a very small horseshoe. “The boy found a hurt goat,” he explains. “Now he wants shoes for it.” He shakes his head, but he keeps working on it.']]},
  wolf:{label:'Pet the wolf',go:'You go to the smithy to pet the giant wolf.',ok:w=>w.boy.at==='forge',heal:1,lines:[
@@ -26,7 +26,7 @@ export const VISITS={
   [(w,s)=>w.witch.wary>0,'“Come in! I am very well!” she says. But she has locked all of her windows, and there is a chair in front of the back door. She is still scared after what happened in the woods.'],
   [(w,s)=>w.witch.afraid,'She does not open. “I cannot let you in, my house is a mess,” she calls through the window. The house looks clean. You think that she is afraid of the orcs out there, even though they cannot get into her forest.'],
   [(w,s)=>s.mem?.exes&&w.wizard.home,'“Did you see the wizard today?” she asks, and she looks at her plants. You say yes. “Oh,” she says. “I was not really asking.” She gives you a cookie, and then she asks what he was wearing.'],
-  [(w,s)=>w.undead>=2,'She has heard about the undead. “The wizard says that it is a necromancer,” she says. “We do not agree on much, he and I. But somebody is waking them up.” She checks the lock on her door, for the first time since you know her.'],
+  [(w,s)=>w.undead>=2,'She has heard about the undead. “The wizard says that it is a necromancer,” she says. “We do not agree on much, he and I. But somebody is waking them up.” She checks the lock on her door.'],
   [(w,s)=>orcDays(w)<1.6,'You ask her if the woods are safe today. “Oh yes, you will be fine!” she says. Then she gives you a bandage to take with you, so maybe it is not that safe.'],
   [(w,s)=>m(s,'witch').helped>0,'She has told everybody how you helped her. “Thank you again,” she says, and she makes you a cup of tea.'],
   [()=>true,'She opens and smiles at you. “You look wonderful today,” she says. There is mud all over your face. She is just being nice.'],
