@@ -73,4 +73,4 @@ export function round(s,w,c,id,r){
  return {beats,over};
 }
 export function runAway(s,r){const f=s.fight,p=s.player,beats=[],say=(text,x={})=>beats.push({text,hp:p.hp,foe:bar(f),...x});say('You run away!');const v=r(6);if(v>1){const n=Math.max(1,v-(p.gear.armor?1:0));p.hp=Math.max(1,p.hp-n);say(`${cap(f.foe.name)} hits you from behind.`,{shake:true});}return beats;}
-export function settle(w,f){if(f.practice)return;const n=f.dead-(f.paid||0);if(f.kind==='orc')kill(w,n);else w.undead=Math.max(0,w.undead-n);}
+export function settle(w,f){if(f.practice||f.boss)return;const n=f.dead-(f.paid||0);if(f.kind==='orc')kill(w,n);else w.undead=Math.max(0,w.undead-n);}
