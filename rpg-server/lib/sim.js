@@ -252,6 +252,13 @@ function wizardDay(w){
  // His best friend comes first. He brings her something himself when she is close to starving.
  if(w.dragon.full<22&&chance(w,.3)){feed(w,22);log(w,'info','The wizard was seen carrying food up the mountain to the dragon.');}
 }
+// Giant spiders live deep in the woods. When there are too many of them, they come out at night, and they do not care who they catch.
+function spiderNight(w){
+ const g=w.spiders??={n:4,out:0};if(g.n<14&&chance(w,.45))g.n++;
+ if(g.n<6||!chance(w,.22))return;
+ if(w.orcs.n>8&&chance(w,.5)){const d=int(w,1,2);w.orcs.n-=d;log(w,'info',`${d===1?'An orc':'Two orcs'} walked into a giant web in the woods and did not come home.`);return;}
+ if(w.cattle<4)return;w.cattle--;g.out=w.tick;mood(w,-1);log(w,'bad','Giant spiders came out of the woods at night and took a cow.');
+}
 export function hour(w){
  w.vets??=Math.round(w.warriors*.3);w.war??=50;w.king??=20;w.band??=null;w.help??=null;
  if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;const h=w.tick%24;dragonHour(w);
@@ -260,7 +267,7 @@ export function hour(w){
  if(h===12)exesDay(w);witchDay(w);if(h===10)boyDay(w);
  if(h===12&&!w.mine.afraid)w.smith.iron=Math.min(30,w.smith.iron+Math.round(w.miners*.4));
  if(h===14&&smithWorks(w)){if(w.smith.iron>=2){w.smith.iron-=2;w.gear=Math.min(100,w.gear+5);if(chance(w,.3)&&w.shop.weapon<3)w.shop.weapon++;else if(chance(w,.3)&&w.shop.armor<2)w.shop.armor++;w.smith.idle=false;}else if(!w.smith.idle){w.smith.idle=true;log(w,'bad','The blacksmith ran out of iron and had to stop working.');}}
- if(h===13)griffinDay(w);
+ if(h===13)griffinDay(w);if(h===22)spiderNight(w);
  if(h===20){w.witch.near=Math.min(20,w.witch.near+2);if(w.shop.potion>0&&chance(w,.5))w.shop.potion--;if(w.elves.mushrooms<=0){w.elves.mushrooms=6;log(w,'info','The high elves ran out of glowing mushrooms, so they finally got up and picked some more.');}else if(chance(w,.5))w.elves.mushrooms--;}
  if(w.prisoners&&w.tick-w.prisoners.since>=60){w.orcs.food+=w.prisoners.n*18;mood(w,-8);log(w,'bad','The people who were carried off by orcs never came home.');w.prisoners=null;}
  if(w.digger&&w.tick-w.digger.since>=48){w.orcs.food+=18;w.digger=null;}

@@ -16,7 +16,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B62',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B63',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -51,7 +51,7 @@ function arrive(s,w,before,only,now,waited,talked){
 const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
 const CALM=['For now, nobody needs you. The hammer of the blacksmith rings through the village, and the giant wolf is asleep in the sun. Children are using it as a pillow.','It is a quiet day in Briarwatch. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You sit on the wall and look at the mountain. The dragon is up there somewhere, and she is quiet too.'];
 // How long until the same job may come back, in game hours. Small jobs stay away much longer.
-const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:60,griffin:72};
+const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:60,griffin:72,spiders:72};
 const waits=(id,least=12)=>Math.max(least,['patrol','wizard','herbs','family','exes','father'].includes(id)?WAIT[id]:0);
 const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
 const DAYS=h=>h<20?'A few hours go by.':h<36?'A day goes by.':h<60?'Two days go by.':'A few days go by.';
@@ -240,9 +240,9 @@ const pick_=(l,s)=>l[(s.turn||0)%l.length];
 const q0=c=>QUESTS[c.id];
 // If you stand and fight, it is worth something. You learn from it, and they do not need their things anymore.
 function loot(s,f,random){
- if(f.practice||f.boss)return '';const p=s.player,n=f.i+1,gold=n*(2+random(4))+Math.floor(f.L/2);p.gold+=gold;const got=[gold+' gold'],luck=random(100);
+ if(f.practice||f.boss)return '';const p=s.player,tiny=f.kind==='spider',n=tiny?2:f.i+1,gold=n*(2+random(4))+Math.floor(f.L/2);p.gold+=gold;const got=[gold+' gold'],luck=random(100);
  if(luck<=30){p.items.minor++;got.push('a healing potion');}else if(luck<=50){p.items.ration++;got.push('some food');}else if(luck<=52){p.items.greater++;got.push('a small bottle that looks very expensive');}
- const up=gainXp(p,15*n);return `You look through ${n>1?'their':'his'} pockets and find ${got.join(' and ')}.${up?` You have learned something in this fight. You are level ${p.level} now.`:''}`;
+ const up=gainXp(p,15*n);return `${tiny?'An old bag is hanging in the web. In it you':f.kind==='griffin'?'You look into the nest. Between the bones you':`You look through ${n>1?'their':'his'} pockets and`} find ${got.join(' and ')}.${up?` You have learned something in this fight. You are level ${p.level} now.`:''}`;
 }
 // A failed mission has a price, and people tell you what it is.
 function failed(s,w,text,x={}){const c=s.quest,q=QUESTS[c.id],cost=q.fail?.(w,s,c);s.recent.push({id:c.id,t:w.tick,wait:24});(s.saidNo??={})[c.id]={t:w.tick,tried:true};remember(s,c,'refused');s.pos='Briarwatch';return show(s,w,[...text,...(cost?[cost]:[])],{...x,end:'abandoned',place:'Briarwatch'});}

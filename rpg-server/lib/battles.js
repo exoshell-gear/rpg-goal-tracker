@@ -6,6 +6,7 @@ export const BATTLES={
  'missing/1/fight':{kind:'orc',n:3},'cattle/1/fight':{kind:'orc',n:3},'herbs/1/watch':{kind:'orc',n:2},'iron/1/fight':{kind:'orc',n:2},
  'wizard/0/orc':{kind:'orc',n:1},'patrol/0/prison':{kind:'orc',n:1},'carried/1/storm':{kind:'orc',n:3},
  'siege/1/wall':{kind:'orc',n:4,friends:the('the warriors',5)},'escort/0/front':{kind:'orc',n:4,friends:the('the new warriors',4)},
+ 'spiders/1/fight':{kind:'spider',n:6},'griffin/1/fight':{kind:'griffin',n:1},
  'undead/1/cut':{kind:'undead',n:3}
 };
 // The player has just fought this fight, so the story does not tell it a second time.
