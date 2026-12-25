@@ -31,7 +31,7 @@ const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
 const newFoe=(kind,i,L,n,t=0)=>{const hp=Math.round((9+L*1.9)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0);return {name:FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0}){
  const L=s.player.level,share=friends.length?Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
- f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} take on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
+ f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
 export function view(s){
@@ -65,7 +65,7 @@ export function round(s,w,c,id,r){
   else if(f.side>0){ // your friends fought in the background, and now you hear how it went
    const n=f.side,names=f.friends.map(a=>a.name).join(' and '),b=battle(w,{n:f.friends.reduce((k,a)=>k+a.n,0),p:.2},{n,p:.13});f.side=0;
    if(b.downA&&f.friends.some(a=>a.k==='miners')&&c)c.hurt='fight';
-   if(b.won){f.dead+=n;f.news=`${cap(names)} have won their fight too.`;over='won';}
+   if(b.won){f.dead+=n;f.news=`${cap(names)} ${f.friends.length>1||f.friends[0].many?'have':'has'} won too.`;over='won';}
    else{f.dead+=n-1;nextFoe();say(`${cap(names)} could not stop the last one. ${cap(f.foe.name)} wants to fight you!`);}
   }else over='won';
   if(over==='won')say('You have won the fight!');}
