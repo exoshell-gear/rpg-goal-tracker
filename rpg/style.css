@@ -44,4 +44,3 @@
 .shake{animation:hitShake .32s}@keyframes hitShake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 @media (prefers-reduced-motion:reduce){.shake{animation:none}}
 .bars{display:grid;gap:10px;margin:4px 0 22px}.bar-row{display:grid;gap:5px}.bar-row strong{font:600 14px Inter,system-ui,sans-serif}.bar{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden}.bar span{display:block;height:100%;border-radius:6px;background:#2dff7f;transition:width .5s ease-out,background .3s}.bar .mid{background:#e6c068}.bar .low{background:#ff6b6b}
-.bar.endless{width:calc(100% + 100vw);margin-right:-100vw;border-radius:6px 0 0 6px}.bar.endless span{border-radius:6px 0 0 6px}.game:has(.endless){overflow-x:clip}

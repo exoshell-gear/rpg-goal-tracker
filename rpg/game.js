@@ -157,7 +157,7 @@ let fightRun=0;
 function setHealth(hp,max){$('health').textContent='♥ '+hp+'/'+max+(hp<=3?' · Critical':'');$('health').classList.toggle('critical',hp<=3)}
 function fightBars(foe,hp,max){
  const box=el('div',null,'bars'),make=()=>{const r=el('div',null,'bar-row'),n=el('strong'),t=el('div',null,'bar'),f=el('span');t.append(f);r.append(n,t);box.append(r);return {n,f}},a=make(),b=make();b.n.textContent='You';
- const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));if(w===a)a.f.parentNode.classList.toggle('endless',!!foe.boss);w.f.style.width=w===a&&foe.boss&&p<1?'calc('+p+' * (100% - 100vw + 18px))':p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
+ const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));w.f.style.width=p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
  box.update=(foe,hp)=>{a.n.textContent=foe.name;set(a,foe.hp,foe.max);set(b,hp,max);setHealth(hp,max)};box.update(foe,hp);return box;
 }
 async function playBeats(scene,done){
