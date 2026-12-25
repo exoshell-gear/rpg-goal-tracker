@@ -173,7 +173,7 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=scene.location;$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');$('location').textContent=scene.location+(scene.time?' · '+scene.time:'');$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(play)narrate(scene);else finishNarration(scene)}
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
@@ -201,9 +201,10 @@ function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Qu
 function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
  if(a.type==='choice'){
-  area.append(el('p','What do you do?','action-title'));const extra=el('div',null,'choice-extra');
+  if(!a.step)area.append(el('p','What do you do?','action-title'));const extra=el('div',null,'choice-extra');
   for(const o of a.options){
-   if(o.id==='more'||o.id==='decline'){const b=el('button',o.label,'secondary');b.onclick=()=>advance({id:o.id});extra.append(b);continue}
+   if(o.id==='go'){const b=el('button',o.label,'primary');b.onclick=()=>advance({id:o.id});area.append(b);continue}
+   if(o.id==='more'||o.id==='decline'||o.id==='village'){const b=el('button',o.label,'secondary');b.onclick=()=>advance({id:o.id});extra.append(b);continue}
    const b=el('button',null,'choice');b.append(el('span',o.label,'choice-label'),el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}
   if(extra.childNodes.length)area.append(extra);
  }else if(a.type==='roll')renderDice(area);

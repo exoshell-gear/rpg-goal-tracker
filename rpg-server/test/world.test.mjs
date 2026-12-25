@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin,turn,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
+import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first,turn,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
 process.env.DEEPINFRA_API_KEY='local-only-test';
+const begin=(who,w)=>{let r=first(who,w);while(r.scene.action.options?.[0]?.id==='go')r=turn(r.state,{id:'go'},w);return r;};
 const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='cow'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
 test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
 test('hundreds of heroes play thousands of turns, and every line is complete',()=>{
@@ -32,7 +33,7 @@ test('every new quest can be played to the end, by every choice, and two people 
   if(r.state.quest?.id!==id)continue;
   for(let t=0;t<20;t++){for(const p of r.scene.narration){assert(!/undefined|NaN|null|\[object/.test(p),id+': '+p);lines.add(p)}const a=r.scene.action;if(a.type==='end'){won.add(a.status);break}const o=a.options?.filter(x=>x.id!=='decline'&&x.id!=='more');r=turn(r.state,a.type==='roll'?{auto:true}:{id:o[(i+t)%o.length].id},w)}}
   assert(won.has('completed'),id+' '+[...won]);}
- const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);assert(r.state.fork);assert.equal(r.scene.action.options.length,3);r=turn(r.state,{id:'boy'},w);assert.equal(r.state.quest.id,'boy');
+ const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);assert(r.state.fork);assert.equal(r.scene.action.options.length,3);r=turn(r.state,{id:'boy'},w);while(r.scene.action.options?.[0]?.id==='go')r=turn(r.state,{id:'go'},w);assert.equal(r.state.quest.id,'boy');
  console.log('different lines seen',lines.size,'forks',forks);
 });
 
@@ -48,7 +49,7 @@ test('the boy can be found in every way, and everyone can be visited',async()=>{
 test('a brand new player is never told about anyone who has not been introduced',async()=>{
  const {FACTS}=await import('../lib/know.js');const bad={};let players=0;const lens=[];
  for(let i=0;i<4000;i++){const w=pass(newWorld(i*3+1),i%1300);if(i%4===0){w.witch.at=['captive','hiding','lost','hurt'][i%16/4|0];w.witch.since=w.tick}if(i%9===0){w.boy.at='missing';w.boy.since=w.tick}
-  let r=begin({mode:'custom',name:'N',className:['Warrior','Mage','Rogue','Merchant'][i%4]},w),told='';players++;
+  let r=first({mode:'custom',name:'N',className:['Warrior','Mage','Rogue','Merchant'][i%4]},w),told='';players++;
   for(let t=0;t<14;t++){const a=r.scene.action,page=r.scene.narration.join(' ')+(a.options?' '+a.options.map(o=>o.label).join('. '):'');if(t===0)lens.push(r.scene.narration.join(' ').split(' ').length);
    for(const [k,[re]] of Object.entries(FACTS)){if(re.test(told))continue;const at=page.search(re);if(at<0)continue;
     const ok={mara:/Mara is the woman|A woman named Mara/,smith:/The village has an old blacksmith|He is the village blacksmith|The blacksmith has a helper|learning to be a blacksmith/,boy:/The blacksmith has a helper|A boy runs up/,wolf:/magical wolf that is as tall/,witch:/A witch lives in|She is a witch/,king:/at war with the orc king/,wizard:/A wizard lives|He is a wizard/,elves:/High elves live/,dragon:/[Aa] ((hungry|white) )?dragon lives/,undead:/The undead are dead/,griffin:/Griffins live on/,shop:/only one shop|runs the only shop/,healer:/healing house for people|She is a healer|where people who are hurt/,landlady:/call the dragon the Landlady/,buttercup:/calls the dragon Buttercup/,orcs:/Orcs camp near|Orcs in the woods/}[k].exec(page);
