@@ -54,7 +54,7 @@ export function round(s,w,c,id,r){
   else if(f.side>0){ // your friends fought in the background, and now you hear how it went
    const n=f.side,names=f.friends.map(a=>a.name).join(' and '),b=battle(w,{n:f.friends.reduce((k,a)=>k+a.n,0),p:.2},{n,p:.13});f.side=0;
    if(b.downA&&f.friends.some(a=>a.k==='miners')&&c)c.hurt='fight';
-   if(b.won==='a'){f.dead+=n;f.news=`${cap(names)} have won their fight too.`;over='won';}
+   if(b.won){f.dead+=n;f.news=`${cap(names)} have won their fight too.`;over='won';}
    else{f.dead+=n-1;nextFoe();say(`${cap(names)} could not stop the last one. ${cap(f.foe.name)} wants to fight you!`);}
   }else over='won';
   if(over==='won')say('You have won the fight!');}
