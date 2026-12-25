@@ -35,7 +35,7 @@ export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.playe
 export const BOSS_HITS=11,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
 const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
-const newFoe=(kind,i,L,n,t=0)=>{const hp=kind==='spider'?3:Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);return {name:FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
+const newFoe=(kind,i,L,n,t=0)=>{const hp=kind==='spider'?3:Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);return {name:kind==='spider'&&n===1?'the giant spider':FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own}){
  const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
@@ -80,7 +80,7 @@ export function round(s,w,c,id,r){
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){f.dead++;if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);
-  const nextFoe=()=>{f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough);if(K==='spider'&&f.left===0)f.foe.name='the last spider';};
+  const nextFoe=()=>{f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough);if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
   if(f.left>0){f.left--;nextFoe();if(K==='spider'){bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
   else if(f.side>0){ // your friends fought in the background, and now you hear how it went
    const n=f.side,names=f.friends.map(a=>a.name).join(' and '),b=battle(w,{n:f.friends.reduce((k,a)=>k+a.n,0),p:.2},{n,p:.13});f.side=0;

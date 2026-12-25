@@ -3,7 +3,7 @@ import {inVillage} from './places.js';
 const STILL={
  herbs:'The witch lost all of her herbs, so she still needs help.',boy:'The boy and the wolf have still not come home.',witch:'The witch has still not come home.',dragon:'Nobody has brought the dragon any food yet.',
  missing:'Nobody knows yet what happened to the missing warriors.',cattle:'The orcs still have the cows.',wounded:'The wounded warriors still need help.',iron:'The blacksmith still has no iron.',wizard:'The wizard is still waiting for the things he needs.',
- patrol:'Nobody knows yet what the orcs are doing.',undead:'The undead still walk around every night.',griffin:'The griffins are still up there, and they still like cows.',spiders:'The spiders are still in the woods next to the farms.',
+ patrol:'Nobody knows yet what the orcs are doing.',undead:'The undead still walk around every night.',griffin:'The griffins are still up there, and they still like cows.',spiders:'The spiders are still out there.',
  carried:'The people from the village are still in the orc camp.',digger:'The missing miner has still not come home.',forge:'The blacksmith still has no iron.',mourn:'The crowd is still angry.',horde:'The orc camp is still much too big.',
  hungry:'There is still not enough food for everybody.',family:'The family is still out there.',stormy:'The cows are still out there somewhere.',band:'The new orcs are still on their way.',escort:'The new warriors are still waiting on the road.',
  exes:'The witch and the wizard still do not talk to each other.',father:'The boy’s father is still out there, in his old coat.',uncle:'The boy is still standing on the wall.'
@@ -30,7 +30,7 @@ const RETRY={
  exes:w=>w.exes?.from==='witch'?'I need a crystal from the wizard again. Could you ask him for one? He was in a better mood today.':'I need a plant from the witch again. Could you ask her for one? I would go myself, but I am very busy.',
  boy:()=>'The boy is still out there, and so is the wolf. Will you try one more time?',herbs:()=>'I still need the herbs, and the orcs are still there. Will you come with me one more time?',wizard:w=>`I still need ${w.wizard.need}, and I still pay 55 gold. Will you try one more time?`,
  forge:()=>'But I still have no iron. Will you try one more time?',iron:()=>'The iron is still out there. Will you come with me one more time?',cattle:()=>'The orcs still have our cows. Will you try one more time?',stormy:()=>'But the cows are still out there. Will you try one more time?',
- griffin:()=>'But the griffins are still up there, and they are looking at my cows. Will you try one more time?',spiders:()=>'But the spiders are still out there, and I only have so many cows. Will you try one more time?',
+ griffin:()=>'But the griffins are still up there, and they are looking at my cows. Will you try one more time?',spiders:w=>w.spiders?.at==='The mine'?'But the spiders are still in our mine. Will you try one more time?':'But the spiders are still out there, and I only have so many cows. Will you try one more time?',
  mine:()=>'But the orcs are still in our mine. Will you try one more time?',digger:()=>'But he is still out there, and he is all alone. Will you try one more time?',father:()=>'My dad is still out there. Will you come with me one more time?',wounded:()=>'The others are not as lucky as you. Will you help us one more time?'
 };
 // Puts the greeting and the problem together, so that it sounds like one conversation.
