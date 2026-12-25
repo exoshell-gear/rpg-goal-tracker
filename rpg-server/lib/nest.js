@@ -15,6 +15,9 @@ const lair=w=>LAIR[nest(w).at]||LAIR['The woods'];
 export function move(w,r=Math.random(),not){const g=nest(w),l=Object.keys(LAIR).filter(x=>x!==g.at&&x!==not);g.at=l[Math.floor(r*l.length)%l.length];if(g.at==='The mine'){w.mine.afraid=false;g.mineSince=w.tick;g.took=false;}return g.at;}
 export function spiderNight(w,chance,int){
  const g=nest(w);if(w.tick-(g.busy??-99)<30)return; // somebody is dealing with them right now, so the numbers do not change behind their back
+ // Whoever is dead stays dead. When almost all of them are gone, it takes weeks until others come from somewhere else.
+ if(g.big===undefined||g.n>=5)g.big=true;if(g.n<3&&g.big){g.big=false;g.rest=w.tick+24*int(w,14,24);}
+ if(g.rest>w.tick&&g.n<3)return;if(g.rest){g.rest=0;log(w,'info','New giant spiders have come down from the hills. They are looking for a place to live.');}
  if(g.n<14&&chance(w,.45))g.n++;
  // When there are too many of them, the web gets too small. They look for a new home, and somebody else has a problem.
  if(['The woods','The river','The hills'].includes(g.at)&&g.n>=9&&!g.prey&&chance(w,.07)){const was=LAIR[g.at],at=move(w,chance(w,.5)?.0:.99);g.n-=int(w,1,3);log(w,at==='The mine'?'bad':'info',at==='The mine'?'Giant spiders have moved into the mine. All of the miners ran out.':`The giant spiders do not live ${was.in} anymore. Their new web is ${LAIR[at].in}.`);return;}

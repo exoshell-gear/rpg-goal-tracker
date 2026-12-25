@@ -68,7 +68,7 @@ export function warriorMorning(w,late){
 }
 // When the orcs get away with something, warriors sometimes run after them. Cows and people who do not want to come are slow.
 export function chase(w,from,raid){if(w.warriors<5||!chance(w,.45))return;send(w,'chase',Math.min(w.warriors,Math.max(3,Math.min(8,w.posts.road+int(w,2,3)))),from,[CAMP],{wait:1,after:raid.id});}
-const speed=p=>p.k==='raid'&&p.loot&&(p.loot.cows||p.loot.people)?.6:p.k==='undead'?.12:1;
+const speed=p=>p.k==='raid'&&p.loot&&(p.loot.cows||p.loot.people)?.6:p.k==='undead'?.09:1;
 export const slow=speed;
 function sync(w){
  const has=k=>out(w).some(p=>p.k===k),o=out(w);

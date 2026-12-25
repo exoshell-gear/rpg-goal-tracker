@@ -91,3 +91,4 @@
 .pack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}.pack .choice{margin:0;min-height:60px}.pack .choice.took{border-color:var(--gold);background:#2a2614}.pack .choice.took .ic{color:var(--gold)}
 .playing .head-side>div{gap:6px;font-size:15px}.head-side div>span{font-weight:500;color:var(--muted)}.location{display:block}.choice-extra button,.town-actions button{flex:1 1 150px;min-height:48px;padding:8px 10px}.shop-item{grid-template-columns:minmax(0,1fr) auto}.shop-info strong{display:block;font-size:17px;margin-bottom:3px}.stepper{grid-column:1}.shop-item>button{grid-column:2;color:var(--gold)}.shop-note{grid-column:1/-1}.pack .choice{text-align:center}
 .actions .next-page{display:block}
+.undead{margin-top:6px;font-size:14px;font-weight:600;color:var(--muted2)}.undead[data-level=low]{color:var(--green)}.undead[data-level=some]{color:#f0c14b}.undead[data-level=high]{color:#ff7b7b}
