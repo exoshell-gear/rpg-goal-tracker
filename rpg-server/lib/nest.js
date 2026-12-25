@@ -19,7 +19,7 @@ export function spiderNight(w,chance,int){
  // When there are too many of them, the web gets too small. They look for a new home, and somebody else has a problem.
  if(['The woods','The river','The hills'].includes(g.at)&&g.n>=9&&!g.prey&&chance(w,.07)){const was=LAIR[g.at],at=move(w,chance(w,.5)?.0:.99);g.n-=int(w,1,3);log(w,at==='The mine'?'bad':'info',at==='The mine'?'Giant spiders have moved into the mine. All of the miners ran out.':`The giant spiders do not live ${was.in} anymore. Their new web is ${LAIR[at].in}.`);return;}
  if(g.prey&&w.tick-g.prey.since>=44){
-  if(g.prey.k==='miner'){hurtWarriors(w,2);log(w,'info','A few warriors went into the mine and pulled the miner out of the web. The spiders bit two of them.');}
+  if(g.prey.k==='miner'){hurtWarriors(w,2);log(w,'info','A few warriors went into the mine and pulled the miner'+((g.prey.n||1)>1?'s':'')+' out of the web. The spiders bit two of them.');}
   else log(w,'bad','The spiders have eaten the cow that they took.');
   g.prey=null;}
  if(g.at==='The orc camp'){
@@ -30,12 +30,18 @@ export function spiderNight(w,chance,int){
  if(g.at==='The mine'){
   if(w.tick-(g.mineSince||0)>=144&&w.warriors>=10){hurtWarriors(w,3);g.n=Math.min(g.n,3);g.at='The woods';g.prey=null;log(w,'good','Mara sent warriors into the mine, and they drove the spiders out. The miners went back to work.');return;}
   if(w.tick-(g.mineSince||0)>=168&&!g.prey){const at=move(w,.99,'The mine');log(w,'good',`There was nothing to eat in the mine, so the giant spiders left. Now they live ${LAIR[at].in}, and the miners went back to work.`);return;}
-  if(!g.prey&&!g.took&&g.n>=5&&chance(w,.35)){g.took=true;g.prey={k:'miner',since:w.tick};g.out=w.tick;mood(w,-1);log(w,'bad','A miner went to look at the giant spiders in the mine. Now he is hanging in their web.');}
+  if(!g.prey&&!g.took&&g.n>=5&&chance(w,.35)){g.took=true;const n=int(w,1,3);g.prey={k:'miner',n,since:w.tick};g.out=w.tick;mood(w,-1);log(w,'bad',n===1?'A miner went to look at the giant spiders in the mine. Now he is hanging in their web.':`${num(n)} miners went to look at the giant spiders in the mine. Now they are hanging in the web.`);}
   return;}
  if(g.n<6||!chance(w,g.n>=9?.4:.22))return;
  if(w.orcs.n>8&&g.at==='The woods'&&chance(w,.5)){const d=int(w,1,2);w.orcs.n-=d;log(w,'info',`${d===1?'An orc':'Two orcs'} walked into a giant web in the woods and did not come home.`);return;}
  if(w.cattle<4)return;w.cattle--;g.out=w.tick;g.prey={k:'cow',since:w.tick};mood(w,-1);log(w,'bad',`Giant spiders came to the farms at night and took a cow.`);
 }
+// One person after the other. Everybody you cut free is really free, and the web moves a little more every time.
+const SHAKE=['The web is quiet.','The web moves a little.','One of the spiders pulls in its legs.','One of the spiders opens an eye, and then seven more.','The spiders are waking up.'];
+export const manyPrey=w=>nest(w).prey?.k==='miner'&&(nest(w).prey.n||1)>1;
+export function cutOne(w,c,h){const p=nest(w).prey;p.n--;c.saved='miner';return [`You cut one of them free, and he crawls out of the tunnel on his hands and knees. ${p.n===1?'One miner is':num(p.n)+' miners are'} still hanging there.`,SHAKE[h]];}
+export const lastOne=(w,c)=>{nest(w).prey=null;c.saved='miner';return ['You cut the last one free, and he runs. Now all of them are out, and the spiders have not noticed anything.'];};
+export const caughtThere=c=>wakeUp(c,'Your knife slips, and the whole web starts to shake.');
 export const active=w=>{const g=w.spiders;return !!g&&g.n>=3&&g.at!=='The orc camp'&&(g.at==='The mine'||g.out>0&&w.tick-g.out<(g.n>=9?120:48));};
 const say2=(c,l)=>l[(c.seed+(c.lines=(c.lines||0)+1))%l.length];
 const asleep=w=>['Morning','Afternoon'].includes(partOf(w));
@@ -45,10 +51,10 @@ const find=(w,c)=>{c.know=nest(w).at;c.goal=`Get rid of the giant spiders ${lair
 function web(w,c){
  const g=nest(w),day=asleep(w)||g.n<5;find(w,c);const here=day?g.n:Math.ceil(g.n/2);c.away=g.n-here;front(c,'nest',here);
  return [`In front of you is ${lair(w).web}. `+(day&&asleep(w)?`${num(here)} giant spiders are in it, and all of them are asleep.`:c.away?`${num(here)} giant spiders are in it. The other${c.away===1?' one is':` ${N(c.away)} are`} out hunting.`:`${num(here)} giant spiders are in it, and they are awake.`),
-  (g.prey?.k==='cow'?'Something big is hanging in the web, wrapped up like a present. It says “moo”. ':g.prey?'A miner is hanging in the web, wrapped up to his chin. “Please be quiet,” he whispers. ':'')+'They have not seen you.'];
+  (g.prey?.k==='cow'?'Something big is hanging in the web, wrapped up like a present. It says “moo”. ':g.prey?(g.prey.n||1)>1?`${num(g.prey.n)} miners are hanging in the web, wrapped up to their chins. “Please be quiet,” one of them whispers. `:'A miner is hanging in the web, wrapped up to his chin. “Please be quiet,” he whispers. ':'')+'They have not seen you.'];
 }
 const wakeUp=(c,t)=>{front(c,'awake',Math.min(c.near,8));return [t,c.near===1?'The spider is awake, and it is coming toward you.':`${num(c.near)} giant spiders are awake now, and all of them are coming toward you.`];};
-function freed(w,c){const g=nest(w),p=g.prey;if(!p)return '';g.prey=null;c.saved=p.k;if(p.k==='cow'){w.cattle++;return 'You cut the cow out of the web, and she walks home without you.';}return 'You cut the miner out of the web. “I only wanted to have a look,” he says, and he runs home.';}
+function freed(w,c){const g=nest(w),p=g.prey;if(!p)return '';g.prey=null;c.saved=p.k;if(p.k==='cow'){w.cattle++;return 'You cut the cow out of the web, and she walks home without you.';}if((p.n||1)>1)return `You cut the ${N(p.n)} miners out of the web. “We only wanted to have a look,” they say, and they run home.`;return 'You cut the miner out of the web. “I only wanted to have a look,” he says, and he runs home.';}
 // They have had enough. The first time, they look for a new home. The second time, they run in all directions.
 // They pack up and move, and now they are somewhere else for everybody.
 function chase(w,c,t,all=true){const g=nest(w),was=g.at,who=all?g.n===2?'Both of them':`All ${N(g.n)} of them`:g.n===1?'The last one':`The other ${N(g.n)}`,help=freed(w,c);
@@ -81,7 +87,7 @@ export function actions(w,s,c){
  }
  if(f==='nest'){
   l.push(S('fight',c.near===1?'Fight the spider':`Fight the ${N(c.near)} spiders`,here,'',{go:c.near>8?'Eight of them come at you first, and the others are right behind them.':'',fight:()=>({kind:'spider',n:Math.min(8,c.near),friends:c.wolf&&c.near>1?[{k:'wolf',name:'the wolf',n:7}]:[]})}));
-  if(g.prey)l.push(R('free',g.prey.k==='cow'?'Cut the cow free':'Cut the miner free','wits',asleep(w)?0:1,here,'You take out your knife, and you try not to touch any of the threads.',()=>{const t=freed(w,c);return [t,'The spiders have not noticed anything.'];},()=>wakeUp(c,g.prey.k==='cow'?'“Moo!” says the cow.':'“Careful!” shouts the miner, much too loudly.')));
+  if(g.prey)l.push(R('free',g.prey.k==='cow'?'Cut the cow free':(g.prey.n||1)>1?'Cut the miners free':'Cut the miner free','wits',asleep(w)?0:1,here,'You take out your knife, and you try not to touch any of the threads.',()=>{const t=freed(w,c);return [t,'The spiders have not noticed anything.'];},()=>wakeUp(c,g.prey.k==='cow'?'“Moo!” says the cow.':'“Careful!” shouts the miner, much too loudly.')));
   if(!['rain','storm'].includes(w.weather)&&g.at!=='The river'&&g.prey?.k!=='miner')l.push(R('burn','Set the web on fire','wits',1,here,'You make a torch and hold it to the web.',()=>{g.n=Math.max(2,g.n-2);return chase(w,c,'It burns very fast.');},()=>wakeUp(c,'The web is wet, and it only smokes.')));
   if(g.at==='The mine')l.push(R('smoke','Fill the tunnel with smoke','wits',1,here,'You make a fire out of wet wood, and you push the smoke into the tunnel with your coat.',()=>chase(w,c,'You hear a lot of legs, all at the same time.'),()=>wakeUp(c,'The wind turns, and all the smoke comes back to you. You have to cough.')));
   if(g.at==='The river')l.push(R('cut','Cut the web so it falls into the water','wits',1,here,'The whole web hangs on two thick threads. You cut the first one.',()=>{g.n=Math.max(2,g.n-3);return chase(w,c,'Then you cut the second one, and the river takes the web away. Giant spiders cannot swim.');},()=>wakeUp(c,'The second thread is as hard as iron, and the whole web starts to shake.')));
@@ -114,7 +120,7 @@ export function fought(w,s,c,f){
 export const NEST={who:'farmer',title:'Too many legs',goal:'Find the giant spiders',gold:30,xp:85,live:true,noLeave:['danger'],stages:{},
  when:active,weight:()=>6.4,ask:['Stop the giant spiders','“Giant spiders!” shouts a farmer.'],still:w=>nest(w).n>=1,
  start:(w,s,c)=>{const g=nest(w);c.live=1;c.front='none';c.stage='live';c.did=[];c.who=g.at==='The mine'?'miner':'farmer';if(g.at==='The mine')find(w,c);else c.goal='Find the giant spiders';},
- open:(w,s,c)=>{const g=nest(w);if(g.at==='The mine')return [g.prey?'“Giant spiders have moved into our mine,” he says. “One of us went in to look at them, and now he is hanging in their web. Please get him out.”':say2(c,['“Giant spiders have moved into our mine,” he says. “I am not going in there. I have a wife. Can you do something?”','“We came to work this morning, and there was a web in the tunnel,” he says. “There were too many legs in it. Can you get them out of there?”'])];
+ open:(w,s,c)=>{const g=nest(w);if(g.at==='The mine')return [g.prey&&(g.prey.n||1)>1?`“Giant spiders have moved into our mine,” he says. “${num(g.prey.n)} of us went in to look at them, and now they are hanging in the web. Please get them out.”`:g.prey?'“Giant spiders have moved into our mine,” he says. “One of us went in to look at them, and now he is hanging in their web. Please get him out.”':say2(c,['“Giant spiders have moved into our mine,” he says. “I am not going in there. I have a wife. Can you do something?”','“We came to work this morning, and there was a web in the tunnel,” he says. “There were too many legs in it. Can you get them out of there?”'])];
   return [say2(c,g.prey?['“Giant spiders came to the farms last night,” he says. “They wrapped up one of my cows like a present, and they carried her away. I do not know where. She could still be alive.”','“I am not afraid of spiders,” he says. “I am afraid of spiders that can carry a cow. They took one of mine last night. Please find her.”']:['“Giant spiders took one of my cows,” he says. “They will come back for the others. I do not know where they live, but somebody has to find them.”','“The spiders have eaten my cow,” he says. “Tonight they will be hungry again. Can you stop them?”'])];},
  before:'coming at night',after:(w,s,c)=>c.ending==='orcs'?'in the orc camp now':c.ending==='away'?'gone from here':'almost all gone',
  // If you give up, they are still hungry.

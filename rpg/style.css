@@ -88,3 +88,4 @@
 .audio-tools .ghost{padding:8px}.audio-tools .icon-btn .ic{width:24px;height:24px}#classInfo{display:flex;gap:10px;align-items:center}#classInfo .ic{width:28px;height:28px;color:var(--green)}label.with-icon,h3.with-icon{display:flex;justify-content:flex-start}.crest{display:none}
 .primary.icon-btn,.primary.with-icon,.actions .next-page{justify-content:center}.choice-extra button.gold-flask .ic,.town-actions button.gold-flask .ic{color:var(--gold)}.choice-extra,.town-actions{gap:8px}.choice-extra button,.town-actions button{flex-basis:50px;padding:8px 6px;gap:6px}.mode-switch .with-icon,[data-mode].with-icon{font-size:15px}
 .primary.icon-btn span,.primary.with-icon span,.next-page span{margin-left:0}
+.pack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}.pack .choice{margin:0;min-height:60px}.pack .choice.took{border-color:var(--gold);background:#2a2614}.pack .choice.took .ic{color:var(--gold)}

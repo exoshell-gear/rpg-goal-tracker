@@ -1,8 +1,6 @@
-// Two kinds of moments. If it is up to you, you stop the light. If it is not up to you, the dice decide.
-// Hands and feet are up to you. What other people, animals, the weather and good fortune do is not.
-const LUCK=new Set('boy/sp boy/bed boy/field boy/side boy/bone digger/goat carried/smoke herbs/path wizard/wood wizard/ash witch/house witch/list witch/hide witch/wolfgo hungry/fish hungry/hunt dragon/hunt griffin/meat refuge/wait iron/together cattle/stampede hope/kids recruits/drill recruits/wits spiders/thread spiders/smoke spiders/burn mine/smoke mourn/lead uncle/orc'.split(' '));
-const HANDS=new Set('hope/feast wounded/hands witch/joke'.split(' '));
-export const upToYou=(id,a)=>HANDS.has(id+'/'+a.id)||a.how!=='presence'&&!LUCK.has(id+'/'+a.id);
+// The dice are the normal way. The light is only for moments of timing: you jump, you grab, you cut, you let go, and it has to be right now.
+const LIGHT=new Set('boy/run boy/ride boy/newh carried/pot digger/beam family/push father/hold forge/wagon horde/flood mine/beam mine/hole mine/pull missing/ambush mourn/bridge recruits/arm refuge/still siege/bridge siege/wall patrol/prison spiders/cut spiders/run spiders/run1 griffin/bite griffin/leg griffin/low stormy/bull undead/pull witch/rope witch/river witch/bees witch/pepper witch/cut witch/joke wizard/teeth hope/feast'.split(' '));
+export const upToYou=(id,a)=>LIGHT.has(id+'/'+a.id)||a.id==='run'&&!id.startsWith('boy');
 // How fast the light moves, in runs per second. Hard things are fast. Your class, your level and what you have learned slow it down.
 export const speed=need=>Math.round((.5+.14*need)*100)/100;
 // When it is really hard, there is only one way to do it well, and one way to do it perfectly.

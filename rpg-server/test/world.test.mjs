@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first,turn as turn_,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
+import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first,turn as raw_,sealed,upgrade} from '../lib/play.js';const turn_=(...a)=>{const r=raw_(...a);return r.scene.action.type==='pack'?raw_(r.state,{take:['rope','lamp','meat']},...a.slice(2)):r;};import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
 process.env.DEEPINFRA_API_KEY='local-only-test';
 // A player in the tests fights with any move that is ready. Every other test step sees fights as one step.
 const turn=(s,i,w,...r)=>{let x=turn_(s,i,w,...r);while(x.scene.action.type==='fight'){for(const p of x.scene.narration)assert(p&&!/undefined|NaN|null|\[object/.test(p),p);const a=x.scene.action,m=a.moves,k=m[Math.floor(Math.random()*m.length)];x=turn_(x.state,a.flee&&Math.random()<.02?{id:'flee'}:{id:'m:'+k.id},w,...r);}return x;};

@@ -12,7 +12,7 @@ export const FACTS={
  wolf:[/(?<!like a |right )\bwolf\b/i,'The blacksmith’s boy has a magical wolf that is as tall as a cow, and the two of them go everywhere together.'],
  witch:[/\bwitch\b/i,'A witch lives in the enchanted forest, right next to the village. She makes healing potions, and nothing evil can get into her forest.'],
  wizard:[/\bwizard\b/i,'A wizard lives in this village. He is over 300 years old, which is still young for a wizard.'],
- elves:[/\bel(?:f|ves)\b/i,'High elves live in the woods. They eat glowing mushrooms all day, and everyone thinks they are crazy.'],
+ elves:[/\bel(?:f|ves)\b/i,'High elves live in the woods. They eat glowing mushrooms, and they believe that this whole world is not real. Everyone thinks that they are crazy.'],
  dragon:[/\bdragon\b/i,'A white dragon lives on the mountain. She leaves the village alone as long as it feeds her.'],
  shop:[/\bshopkeeper\b/i,'There is only one shop here, and everybody knows the shopkeeper.'],
  healer:[/\bhealers?\b|\bhealing house\b/i,'The village has a healing house for people who are hurt.'],

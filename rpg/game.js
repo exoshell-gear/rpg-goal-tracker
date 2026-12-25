@@ -1,4 +1,4 @@
-import {icon,BUTTONS,MOVES,GOODS,TIME,WEATHER,CLASSES,placeIcon} from './icons.js?v=1';
+import {icon,BUTTONS,MOVES,GOODS,TIME,WEATHER,CLASSES,KIT,placeIcon} from './icons.js?v=2';
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
@@ -238,6 +238,12 @@ async function rollRequest(body){
 function victoryCard(v){const c=el('section',null,'victory');c.append(icon('trophy','victory-icon'),el('p','Quest completed','sr-only'),el('h3',v.title));
  const gains=el('div',null,'victory-gains');const gain=(n,name,label)=>{const e=el('strong');e.setAttribute('aria-label','+'+n+' '+label);e.append(icon(name),'+'+n);gains.append(e)};if(v.gold)gain(v.gold,'coins','gold');gain(v.xp,'star-four','experience');c.append(gains);
  if(v.level){const e=el('p',null,'victory-level');e.setAttribute('aria-label','You reached level '+v.level);e.append(icon('caret-double-up'),String(v.level));c.append(e)}return c}
+// Before a long trip you take three things with you.
+function renderPack(a,area){
+ const took=new Set(),grid=el('div',null,'pack'),go=el('button',null,'primary');
+ const draw=()=>{only(go,'footprints','Go',el('span',took.size+'/'+a.count));go.disabled=took.size!==a.count};
+ for(const i of a.items){const b=mark(el('button',null,'choice'),KIT[i.id]||'backpack',i.name);b.setAttribute('aria-pressed','false');b.onclick=()=>{if(took.has(i.id))took.delete(i.id);else if(took.size<a.count)took.add(i.id);else return;b.classList.toggle('took',took.has(i.id));b.setAttribute('aria-pressed',String(took.has(i.id)));draw()};grid.append(b)}
+ go.onclick=()=>advance({take:[...took]});draw();area.append(grid,go)}
 function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
  if(a.type==='choice'){
@@ -245,12 +251,13 @@ function renderAction(){
   for(const o of a.options){const name=BUTTONS[o.label],b=el('button',o.label,o.id==='go'?'primary':name?'secondary':'choice');b.onclick=()=>advance({id:o.id});
    if(name)only(b,name,o.label);if(name&&o.id!=='go')extra.append(b);else area.append(b)}
   if(extra.childNodes.length)area.append(extra);
- }else if(a.type==='fight')renderFight(a,area);
+ }else if(a.type==='pack')renderPack(a,area);
+ else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
   if(a.canReturn){const r=only(el('button',null,'primary'),BUTTONS[a.returnLabel]||'arrow-right',a.returnLabel||'Continue');r.onclick=()=>advance({id:'return'});area.append(r)}}
- renderServices(area)}
+ if(a.type!=='pack')renderServices(area)}
 function renderServices(area){
  const t=game?.town;if(!t)return;const free=!game.objective||game.action.type==='end'; // nobody goes shopping in the middle of a story
  if(free&&(t.shop||t.heal)||t.witch||t.consumables?.length){const row=el('div',null,'town-actions');

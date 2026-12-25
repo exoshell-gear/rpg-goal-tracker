@@ -1,4 +1,5 @@
 // Quiet days: go and see people. What they say depends on the world and on what you two have been through.
+import {LINES as ELF_LINES} from './elves.js';
 import {foodDays,orcDays,witchGone} from './sim.js';
 const m=(s,k)=>s.mem?.[k]||{helped:0,refused:0};
 export const VISITS={
@@ -51,15 +52,7 @@ export const VISITS={
   [()=>true,'He is friends with the dragon on the mountain, and you ask him how that happened. He only smiles. “That is a long story,” he says, and he does not tell it.'],
   [()=>true,'“Do not touch anything!” he shouts from inside. It is too late. You have already touched the door, and for the rest of the day everything you eat tastes like apples.'],
   [()=>true,'“Good, you can help me. Hold this,” he says, and he gives you a rope. Then he goes into the next room. After an hour you understand that he has forgotten you, and you go home.']]},
- elves:{label:'Sit down with the high elves',go:'You walk into the woods and sit down with the high elves.',ok:()=>true,lines:[
-  [(w,s)=>(s.turn||0)>25,'You ask one of them why they eat the mushrooms all day. For a moment, his eyes are completely clear. “There is a door somewhere,” he says. “Every time, I get a little closer to it.” Then he laughs and tries to pet a tree.'],
-  [(w,s)=>w.elves.mushrooms<=0,'They have no glowing mushrooms left, and they are in a bad mood. “Go away,” one of them says. “Everything looks real today.”'],
-  [(w,s)=>(s.turn||0)>60,'“You have been here for more than sixty turns,” one of them says to you. “Drink some water.” The others nod. You are actually thirsty.'],
-  [(w,s)=>w.tick%24<6||w.tick%24>20,'They are looking at the stars. “They only make the ones that you can see from here,” one of them explains. “It saves work.”'],
-  [()=>true,'You ask one of them what the meaning of life is. He thinks about it for a long time. “Up, up, down, down,” he says.'],
-  [()=>true,'“The old blacksmith has the saddest story of all,” one of them says. “Somebody was not kind when they wrote that.” For a moment, none of them laughs.'],
-  [()=>true,'“If you walk into that rock for long enough, you can get through it,” one of them says. You try it. It does not work, and all of them laugh.']]}
-,
+ elves:{label:'Sit down with the high elves',go:'You walk into the woods and sit down with the high elves.',ok:()=>true,lines:ELF_LINES},
  shop:{label:'Talk to the shopkeeper',go:'You walk into the shop, and a little bell rings.',ok:()=>true,lines:[
   [(w,s)=>!!m(s,'shop').secret,'The shopkeeper screams. Then he sees that it is you. “Oh, it is only you,” he says, and he puts down the broom. He gives you a chair. Nobody else gets a chair.'],
   [()=>true,'The shopkeeper screams. “Do not do that!” he says. You ask him what you did. “You came in,” he says. He is short, he is round, and he is already smiling again.'],

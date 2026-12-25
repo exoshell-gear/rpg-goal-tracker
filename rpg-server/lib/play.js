@@ -3,6 +3,10 @@ import {fit} from './light.js';
 import {vary} from './vary.js';
 import {upToYou,speed,words,HITS,slots,room} from './skill.js';
 import {stake} from './stakes.js';
+import {PASSING} from './elves.js';
+import {greedy,GREED,RISK,heat} from './greed.js';
+import {packs,trip,ask,result,KIT} from './pack.js';
+import {manyPrey,cutOne,lastOne,caughtThere} from './nest.js';
 import {actions,fought} from './nest.js';
 import {bodiesNear,bury} from './dead.js';
 import {lairStart,lairStep,dragonFight,BACK,WAKE} from './dragon.js';
@@ -25,7 +29,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B78',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B79',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -60,7 +64,7 @@ function arrive(s,w,before,only,talked){
  const no=s.saidNo?.[id];if(no){delete s.saidNo[id];if(no.tried&&w.tick-no.t<480&&!again&&!['boy','witch'].includes(id))before=[...before,'You have tried to help with this before. The problem is still there, so somebody asks you again.'];}s.pos=g?.at||q.startAt||'Briarwatch';if(/^(It is late|It is the middle|At night,|You wake up because|You hear drums)/.test(text))clock(w,'It is late');
  return show(s,w,[...before,text],{fresh:true});
 }
-const ELVES=['Two high elves are sitting on the village wall and laughing. “Did you feel that?” one of them asks you. “All those hours, gone in one second. Somebody pressed a button.”','A high elf is lying in the middle of the road, looking at the sky. “Do not worry,” he tells you. “They only keep going while you are watching.” Everyone walks around him.','“You again,” says a high elf with very big eyes. “I liked your last face better.” The people nearby shake their heads.'];
+const ELVES=PASSING;
 const CALM=['For now, nobody needs you. You walk past the smithy, and the giant wolf is asleep in the sun in front of the door. Children are using it as a pillow.','It is a quiet day in Briarwatch. You walk past the shop. The shopkeeper is sweeping in front of his door, and he nods when he sees you.','Nothing is wrong right now. You walk up to the village wall, sit down on it and look at the mountain. The dragon is up there somewhere, and you do not look for too long.'];
 // How long until the same job may come back, in game hours. Small jobs stay away much longer.
 const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:60,griffin:72,spiders:72};WAIT.herbs=480;
@@ -79,7 +83,7 @@ const softer=(s,h)=>Math.max(1,h-(s.player.gear.armor?1:0)-(cls(s)==='Warrior'?1
 function options(s,w){
  const c=s.quest,q=QUESTS[c.id];if(q.live&&!c.trouble)return stageOf(s,w);const open=stageOf(s,w).filter(a=>(c.trouble||!c.tried.includes(c.stage+a.id))&&(!a.ok||a.ok(w,s,c)));if(q.shuffle&&!c.trouble&&c.stage!=='talk'){const k=a=>(a.special?0:1000)+((c.seed*(a.id.charCodeAt(0)*31+a.id.charCodeAt(1)*17+a.id.length))%997);open.sort((a,b)=>k(a)-k(b));}return open;
 }
-export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[10,13,16][a.tier]-(p.skills[a.how]||0)+Math.min(3,Math.floor((p.level-1)/3))-(a.how==='might'&&p.gear.weapon?2:0)-(s.quest.wolf?3:0)-2*(s.quest.failed||[]).length));}
+export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[10,13,16][a.tier]-(p.skills[a.how]||0)+Math.min(3,Math.floor((p.level-1)/3))-(a.how==='might'&&p.gear.weapon?2:0)-(s.quest.wolf?3:0)-(s.quest.ready||0)-2*(s.quest.failed||[]).length));}
 // The world has moved on, and there is nothing left to do here.
 function nothingLeft(s,w,text){const c=s.quest;s.recent.push({id:c.id,t:w.tick,wait:24});return show(s,w,[...text,say(QUESTS[c.id].over,w,s,c)],{end:'resolved'});}
 export function turn(s,input,w,random=rollDie){
@@ -91,8 +95,10 @@ export function turn(s,input,w,random=rollDie){
  if(s.pending?.type==='fork'||s.pending?.kind==='between')return hub(s,w); // saves from before the village showed its problems
  if(s.quest&&QUESTS[s.quest.id]?.live&&!s.quest.live){const c=s.quest,went=c.went;QUESTS[c.id].start(w,s,c);c.went=went;c.trouble=false;c.tried=[];if(s.pending?.type!=='fight')return show(s,w,[c.id==='spiders'?'You stop for a moment and think. You still do not know where the spiders live.':'You stop for a moment and think.']);if(c.id==='spiders'){c.front='nest';c.near=6;}else c.front=c.id==='griffin'?'face':'see';} // a save from before the spiders were real
  if(s.pending?.type==='fight')return fightTurn(s,input,w,random);
+ if(s.pending?.type==='pack')return unpack(s,input,w,random);
  if(s.pending?.type==='step'&&!input.shop&&!input.useItem&&!input.heal){
   const d=s.pending;if(!d.opts.some(o=>o[0]===input.id))throw Error('Choose an available action.');
+  if(d.kind==='greed')return greedTurn(s,w,random,input.id);
   if(d.kind==='lair')return lair(s,w,input.id);
   if(d.kind==='bodies'){const b=bodiesNear(w,s.pos);if(input.id==='bury'&&b){pass(w,3);bury(w,b);return show(s,w,['You take a shovel from a broken cart and start to dig. It takes three hours. At the end you say something, because somebody should.'],{step:d.next,place:s.pos});}return show(s,w,[b?'You walk around them, and you try not to look at their faces.':'Somebody has already buried them.'],{step:d.next,place:s.pos});}
   if(d.kind==='road'){const e=d.event===null?null:eventOf(d.event)?.opts[Number(String(input.id).slice(1))];
@@ -153,17 +159,43 @@ export function turn(s,input,w,random=rollDie){
  const to=say(pick.at,w,s,c),here=s.pos||'Briarwatch';
  const missing=pick.fetch&&c.company!==pick.fetch&&!inVillage(here); // you have to go back for them
  if(!c.trouble&&(spot(to)!==spot(here)||missing)&&!(pick.sure&&inVillage(to))){
+  if(!missing&&packs(s,w,c,inVillage(here),spot(to))){s.packedAt=s.turn;c.packed=true;const l=trip(w,spot(to));s.pending={type:'pack',act:pick.id,trip:l};return show(s,w,ask(w,spot(to),l),{pack:true,place:'Briarwatch'});}
   c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?['father','iron'].includes(c.id)?`You leave the village with ${pick.fetch} and take ${MAP[spot(to)].how}.`:`First you go and get ${pick.fetch}. Then you leave the village${/^a /.test(pick.fetch)?'':' together'} and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. ${/^a /.test(pick.fetch)?'Then':'Together,'} you take ${MAP[spot(to)].how}.`);
-  const waited=clock(w,String(say(pick.label,w,s,c))),text=[(waited?waited+' ':'')+leave(s,w,to,get||null)];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2?meeting(s,w,here,to):null,event=m?m.event:null;if(m){c.events=(c.events||0)+1;text.push(m.text);}
+  const waited=clock(w,String(say(pick.label,w,s,c))),text=[(waited?waited+' ':'')+leave(s,w,to,get||null)];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2&&!c.trip?meeting(s,w,here,to):null,event=m?m.event:null;if(c.trip){text.push(...c.trip);delete c.trip;}if(m){c.events=(c.events||0)+1;text.push(m.text);}
   return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:eventOf(event).opts.map((o,i)=>['e'+i,o[0]])},place:'On the way'});
  }
  if(!c.trouble){if(pick.sure&&spot(to)!==spot(here))walk(s,w,to);else s.pos=to;}
  return doIt(s,w,random,pick,[]);
 }
 function usePower(s,w,random,a,lead=[]){const c=s.quest,p=POWER[cls(s)];if(p.cost&&s.player.gold<p.cost)return doIt(s,w,random,a,[]);c.power=true;if(p.cost)s.player.gold-=p.cost;a.cost?.(s,w);s.pending=null;return act(s,w,random,a,[...lead,say(a.go,w,s,c),p.text]);}
+// You chose three things from the box at the gate. What happens on the way is already decided.
+function unpack(s,input,w,random){
+ const d=s.pending,take=[...new Set(Array.isArray(input.take)?input.take:[])].filter(x=>KIT[x]);if(take.length!==3)return show(s,w,ask(w,'The mine',d.trip).slice(0,1),{pack:true,place:'Briarwatch'});
+ const {text,good}=result(s,d.trip,take);s.quest.trip=text;if(good===3)s.quest.ready=2;s.pending={type:'choice'};return turn(s,{id:d.act},w,random);
+}
+// You have enough, and you can always stop. But there is more of it.
+const greedOpts=G=>[['one',G.more],['stop',G.stop]];
+function greedTurn(s,w,random,id){
+ const c=s.quest,g=c.greed,spin=(h)=>heat(h,random(20)),bad=random(20)<=RISK[g.heat];
+ if(g.nest){
+  if(id==='stop'){c.greed=null;c.heat=g.heat;s.pending={type:'choice'};return show(s,w,['You put your knife away and crawl back into the dark. The others look at you, and they do not make a sound.'],{place:s.pos});}
+  if(!manyPrey(w)&&!bad){c.greed=null;c.heat=0;s.pending={type:'choice'};return show(s,w,lastOne(w,c),{place:s.pos});}
+  if(bad){c.greed=null;c.heat=0;s.pending={type:'choice'};return show(s,w,caughtThere(c),{place:s.pos});}
+  g.heat=spin(g.heat);return show(s,w,cutOne(w,c,g.heat),{step:{kind:'greed',act:g.act,opts:NESTOPTS},place:s.pos});
+ }
+ const pick=q0(c).stages[c.stage].find(o=>o.id===g.act),G=GREED[c.id+'/'+g.act],win=over=>({...pick,win:(...a)=>{const t=say(pick.win,...a);return over||t;}});
+ if(id==='stop'){G.bonus(w,s,c,g.n);c.greed=null;s.pending=null;pass(w,1);return act(s,w,random,win(),[G.leave(g.n)]);}
+ if(!bad){const t=G.got[(g.n+(c.seed||0))%G.got.length];g.n++;g.heat=spin(g.heat);return show(s,w,[t,G.warn[g.heat]],{step:{kind:'greed',act:g.act,opts:greedOpts(G)},place:s.pos});}
+ const had=g.n;g.n=Math.floor(g.n/2);G.bonus(w,s,c,g.n);pass(w,1);
+ if(G.fight){g.done=true;s.fight=makeFight(s,w,{...G.fight,next:'@'+g.act});return show(s,w,[G.caught(had),s.fight.intro],{fight:true,place:s.pos});}
+ c.greed=null;s.pending=null;s.player.hp=Math.max(1,s.player.hp-G.harm);return act(s,w,random,win(G.after),[G.caught(had)]);
+}
+const NESTOPTS=[['one','Cut one more of them free'],['stop','Crawl back into the dark']];
 function doIt(s,w,random,pick,lead){
  if(pick.lair)return enter(s,w,pick.lair,lead);
  const c=s.quest,go=say(pick.go,w,s,c);
+ if(c.id==='spiders'&&pick.id==='free'&&manyPrey(w)){c.went=true;c.greed={act:'free',nest:true,heat:heat(c.heat||0,random(20))};return show(s,w,[...lead,go,...cutOne(w,c,c.greed.heat)],{step:{kind:'greed',act:'free',opts:NESTOPTS},place:s.pos});}
+ const G=greedy(c,pick);if(G){pick.cost?.(s,w);c.went=true;c.greed={act:pick.id,n:0,heat:0};return show(s,w,[...lead,c.id==='wizard'||c.id==='witch'||c.id==='herbs'||c.id==='iron'?go:'',G.first],{step:{kind:'greed',act:pick.id,opts:greedOpts(G)},place:s.pos});}
  // Some choices lead to a real fight, and so does standing up to whoever is chasing you.
  const B=c.trouble?pick.id==='stand'&&{kind:'orc',n:2}:BATTLES[c.id+'/'+c.stage+'/'+pick.id];
  if(B){pick.cost?.(s,w);if(!c.trouble)c.went=true;s.fight=makeFight(s,w,{...B,next:'@'+(c.trouble?'trouble':pick.id)});return show(s,w,[...lead,go,s.fight.intro],{fight:true,place:s.pos});}
@@ -264,7 +296,7 @@ function fightTurn(s,input,w,random){
  if(over==='lost'){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,['Everything goes dark.'],{beats,place:s.pos,end:'failed'});}
  if(live){const text=[f.news,found,...(q0(c).fought||fought)(w,s,c,f)].filter(Boolean);return c.ending?liveEnd(s,w,text,{beats}):show(s,w,text,{beats,place:s.pos});}
  if(f.next==='@trouble'){c.trouble=false;return show(s,w,[found,bridge(c,true)],{beats,place:s.pos});}
- if(own){const a=q0(c).stages[c.stage].find(o=>o.id===f.next.slice(1));return act(s,w,random,{...a,fought:[f.news,found],beats},[]);}
+ if(own){const a=q0(c).stages[c.stage].find(o=>o.id===f.next.slice(1)),G=c.greed?.done&&GREED[c.id+'/'+a.id];if(G)c.greed=null;return act(s,w,random,{...a,...(G?{win:(...z)=>{say(a.win,...z);return G.after;}}:{}),fought:[f.news,found],beats},[]);}
  const q=QUESTS[c.id],end=say(q.stages[c.stage].find(o=>o.id===f.opt)?.after,w,s,c);if(f.next===undefined)return complete(s,w,[f.news,end].filter(Boolean),{beats});c.stage=f.next;return show(s,w,[f.news,found,end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
 }
 // The training yard. The warriors practice there with wooden swords, and you can join them whenever you want.
@@ -298,7 +330,7 @@ function failed(s,w,text,x={}){const c=s.quest,q=QUESTS[c.id],cost=q.fail?.(w,s,
 // People remember who helped them and who did not.
 function remember(s,c,what,w){const who=c.who||QUESTS[c.id].who;if(!who||who==='folk')return;const m=(s.mem??={})[who]??={helped:0,refused:0};m[what]=(m[what]||0)+1;if(w)note(s,w,who,what==='helped'?'won':'left',c.id);}
 function complete(s,w,text,x){
- const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
+ const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0)+(c.extra||0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
  s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:WAIT[s.quest.id]||8});
  return show(s,w,[...text,say(giverOf(c)?.end||q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp,level:up?p.level:undefined}});
 }
@@ -340,6 +372,7 @@ function show(s,w,narration,x={}){
  const p=s.player,q=s.quest;let action;s.turn++;if(!x.again)narration=narration.filter(Boolean).map(t=>vary(s,fit(w,introduce(s,t))));
  if(x.end&&x.end!=='failed'&&x.end!=='quiet'||x.end==='quiet'&&!x.place)s.pos=x.end==='completed'||x.end==='quiet'?'Briarwatch':s.pos;
  if(x.step||x.keep&&s.pending?.type==='step'){if(x.step)s.pending={type:'step',...x.step};action={type:'choice',step:true,options:s.pending.opts.map(([id,label])=>({id,label}))};}
+ else if(x.pack)action={type:'pack',items:Object.entries(KIT).map(([id,name])=>({id,name})),count:3};
  else if(x.fight){s.pending={type:'fight'};action=view(s);}
  else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest),...(upToYou(s.quest.id,x.roll)?{skill:{speed:speed(need(s,x.roll)),words:words(need(s,x.roll)),stake:stake(s.quest.id,x.roll)}}:{})};
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}

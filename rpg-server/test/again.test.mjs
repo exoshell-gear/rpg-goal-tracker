@@ -1,6 +1,7 @@
 // The seams between quests: you always hear how you got home, and nobody forgets that they just met you.
 import test from 'node:test';import assert from 'node:assert';
-process.env.DEEPINFRA_API_KEY='x';const {grownWorld}=await import('../lib/store.js'),{begin,turn}=await import('../lib/play.js');
+process.env.DEEPINFRA_API_KEY='x';const {grownWorld}=await import('../lib/store.js'),{begin,turn:raw}=await import('../lib/play.js');
+const turn=(...a)=>{const r=raw(...a);return r.scene.action.type==='pack'?raw(r.state,{take:['rope','lamp','meat']},...a.slice(2)):r;};
 test('after a lost fight you hear who brought you home, and nobody starts from zero',()=>{let n=0;
  for(let g=0;g<150;g++){const w=grownWorld(40+g*7);let r=begin({mode:'custom',className:['Warrior','Mage'][g%2],name:'A'},w),s=r.state;
   for(let i=0;i<90;i++){const a=r.scene.action,q=s.quest,lost=a.type==='end'&&a.status==='failed',who=q?.who;if(a.type==='choice'&&s.player.hp>4)s.player.hp=4;
