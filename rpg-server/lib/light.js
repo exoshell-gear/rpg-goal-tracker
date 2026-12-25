@@ -18,7 +18,7 @@ const RULES=[
  [NIGHT,/with the miners at lunch/,'with the miners at their fire'],
  [NIGHT,/before sunset/,'in the middle of the night'],
  [NIGHT,/By the time you are back, the sun is going down\./,'By the time you are back, it is the middle of the night.'],
- [NIGHT,/asleep in the sun\. Children are using it as a pillow\./,'asleep next to the fire. The boy is using it as a pillow.'],
+ [NIGHT,/asleep in the sun in front of the door\. Children are using it as a pillow\./,'asleep next to the fire inside. The boy is using it as a pillow.'],
  [NIGHT,/The hammer of the blacksmith rings through the village/,'The village is quiet'],
  [NIGHT,/Three people are already waiting behind you\./,'A guard is already waiting behind you with the next question.'],
  [w=>partOf(w)!=='Evening',/You walk home in the evening sun\./,'You walk home together.'],

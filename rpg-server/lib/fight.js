@@ -54,10 +54,10 @@ export function round(s,w,c,id,r){
  const K=f.boss?'boss':f.kind,it=beast(K)?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
  const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});};
  const bite=()=>{if(r(100)<=60){p.hp=Math.max(0,p.hp-share(.08+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
+ if(id==='potion'){const k=p.items.minor>0?'minor':'greater';if(!(p.items[k]>0))throw Error('You do not have that.');p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);say('You drink a potion!');say('You feel better.');return {beats,over:null};} // it costs you a potion, not your move
  if(f.boss==='dragon'){const over=dragonRound(s,f,(MOVES[cls]||MOVES.Warrior).find(x=>x.id===id),id==='potion',r,say);if(over)say('You are down!');return {beats,over};}
  let block=false;const guarded=f.guarded;f.guarded=false;
- if(id==='potion'){const k=p.items.minor>0?'minor':'greater';if(!(p.items[k]>0))throw Error('You do not have that.');p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);say('You drink a potion!');say('You feel better.');}
- else{
+ {
   const m=(MOVES[cls]||MOVES.Warrior).find(x=>x.id===id);if(!m||m.cost&&p.gold<m.cost)throw Error('You cannot do that right now.');const v=r(m.die);say(m.bribe?`You offer ${f.foe.name} 10 gold!`:`You use ${m.label}!`);
   if(m.guard){if(guarded&&!up&&v<=5)say('It does not work twice in a row.');else{block=true;f.guarded=true;}}
   else if(m.bribe){p.gold-=m.cost;if(v>=9){f.foe.hp=0;f.paid=(f.paid||0)+1;say(`${cap(f.foe.name)} takes the money and leaves!`,{hit:true});}else say('He takes the money. But he stays.');}

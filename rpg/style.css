@@ -60,3 +60,11 @@
 
 .gold{color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;font-size:14px}.playing .head-side{gap:12px}
 .playing .story-text{font-size:clamp(31px,7.8vw,42px);line-height:1.32;letter-spacing:-.02em}.playing .story-text p{margin-bottom:12px}
+
+/* The light: five words, always the same, and the one it stops on is what happens. */
+.light-row{position:relative;display:flex;justify-content:space-between;padding:22px 2px 30px;font:400 clamp(21px,6.3vw,30px)/1.2 Georgia,serif;user-select:none;-webkit-user-select:none}
+.light-row span{color:#5c6f63}.light-row span.lit{color:var(--text)}.light-row span.lit[data-k=perfect]{color:var(--gold)}
+.light-row.stopped .light-dot{opacity:.35}.light-row span.stop{transform:scale(1.18);transition:transform .16s ease-out}.light-row span.stop[data-k=good]{color:var(--green)}.light-row span.stop[data-k=perfect]{color:var(--gold)}.light-row span.stop[data-k=fail]{color:#f1aaaa}
+.light-dot{position:absolute;left:0;bottom:10px;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 16px 5px rgba(219,190,130,.45)}
+.light-stop{touch-action:manipulation;width:100%}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

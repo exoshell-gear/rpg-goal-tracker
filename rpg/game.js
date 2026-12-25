@@ -201,10 +201,22 @@ function renderGame(scene,play=true){show('game');$('location').textContent=scen
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
 function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'),el('strong','Roll the dice'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
+// If it is up to the player, there is no die. A light moves over five words, and the player stops it.
+function renderLight(skill,area){
+ const row=el('div',null,'light-row'),words=['fail','good','perfect','good','fail'].map(w=>{const e=el('span',w);e.dataset.k=w;row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button','Start','primary light-stop'),say=el('p',null,'sr-only');row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
+ let run=false,done=false,t0=0,last=0,pos=0;const wide=()=>row.clientWidth-12;
+ const near=()=>{const x=pos*wide()+6;return words.map(e=>[e,Math.max(0,Math.abs(e.offsetLeft+e.offsetWidth/2-x)-e.offsetWidth/2)]).sort((p,q)=>p[1]-q[1])[0][0]};
+ const calc=n=>{const x=(Math.max(0,n-t0)/1000*skill.speed)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
+ const frame=n=>{if(!run||!row.isConnected)return;calc(n);draw();requestAnimationFrame(frame)};
+ const press=async()=>{const n=performance.now();if(done||n-last<150)return;last=n;
+  if(!run){run=true;t0=n;b.textContent='Stop';requestAnimationFrame(frame);return}
+  run=false;done=true;calc(n);draw();const e=near(),hit=e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');b.style.visibility='hidden';say.textContent=hit;await sleep(850);advance({auto:true,hit})};
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});
+}
 let tumble=0,prepared=null;
 // While the player reads what they are about to do, the server throws the die and the story of it gets written.
 function readyRoll(scene){
-  if(scene.action?.type!=='roll'||prepared?.token===scene.token)return prepared;
+  if(scene.action?.type!=='roll'||scene.action.skill||prepared?.token===scene.token)return prepared;
   const p={token:scene.token,roll:0,waiting:[]};
   p.known=new Promise(resolve=>{p.request=gameRequest({token:scene.token,input:{auto:true}},roll=>{p.roll=roll;resolve(roll)}).then(x=>{resolve(x.lastRoll?.roll||0);return x})});
   p.request.catch(()=>{if(prepared===p)prepared=null});
@@ -230,7 +242,7 @@ function renderAction(){
    const b=el('button',o.label,'choice');b.onclick=()=>advance({id:o.id});area.append(b)}
   if(extra.childNodes.length)area.append(extra);
  }else if(a.type==='fight')renderFight(a,area);
- else if(a.type==='roll')renderDice(area);
+ else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
   if(a.canReturn){const r=el('button',a.returnLabel||'Continue','primary');r.onclick=()=>advance({id:'return'});area.append(r)}}
@@ -238,7 +250,7 @@ function renderAction(){
 function renderServices(area){
  const t=game?.town;if(!t)return;const free=!game.objective||game.action.type==='end'; // nobody goes shopping in the middle of a story
  if(free&&(t.shop||t.heal)||t.witch||t.consumables?.length){const row=el('div',null,'town-actions');
- if(t.witch){const b=el('button','Buy a healing potion · '+t.witch.price+' gold','secondary');b.disabled=game.character.gold<t.witch.price;b.style.flexBasis='100%';b.onclick=()=>advance({shop:'witch'});row.append(b)}
+ if(t.witch){const b=el('button',t.witch.full?'You cannot carry more potions':'Buy a healing potion · '+t.witch.price+' gold','secondary');b.disabled=t.witch.full||game.character.gold<t.witch.price;b.style.flexBasis='100%';b.onclick=()=>advance({shop:'witch'});row.append(b)}
  if(free&&t.shop){const b=el('button','Village shop','secondary');b.onclick=openShop;row.append(b)}
  if(free&&t.heal){const b=el('button','Get healed · '+t.heal.price+' gold','secondary');b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
  for(const item of t.consumables||[]){const b=el('button','Use '+item.name+' · '+item.owned+' left','secondary');b.onclick=()=>advance({useItem:item.id});row.append(b)}
@@ -247,7 +259,7 @@ function renderServices(area){
 function openShop(){
  const p=panel('Village shop');p.append(el('p','Your gold: '+game.character.gold,'action-title'));
  for(const g of game.town.shop||[]){const item=el('div',null,'shop-item');const info=el('div');info.append(el('strong',g.name),el('small',g.description));
- const b=el('button',g.kind==='gear'&&g.owned?'Owned':g.stock?g.price+' gold':'Sold out','secondary');b.disabled=!g.stock||game.character.gold<g.price||g.kind==='gear'&&!!g.owned;b.onclick=()=>{$('panel').close();advance({shop:g.id})};item.append(info,b);p.append(item);}
+ const b=el('button',g.kind==='gear'&&g.owned?'Owned':g.full?'You are full':g.stock?g.price+' gold':'Sold out','secondary');b.disabled=g.full||!g.stock||game.character.gold<g.price||g.kind==='gear'&&!!g.owned;b.onclick=()=>{$('panel').close();advance({shop:g.id})};item.append(info,b);p.append(item);}
 }
 async function gameRequest(body,onRoll){
   const selectedVoice=voice;
