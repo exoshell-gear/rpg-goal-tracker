@@ -17,7 +17,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B66',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B67',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -262,15 +262,20 @@ function wake(s,w){
 }
 const GOODS=[['minor','potion','Healing potion',8,'Made by the witch. Heals some of your wounds.'],['greater','great','Wizard’s potion',60,'Made by the wizard. Heals all of your wounds.'],['ration','food','Food',4,'Heals a little. Orcs like it too.'],['weapon','weapon','Better weapon',40,'Made by the blacksmith. Helps in every fight.'],['armor','armor','Armor',50,'Made by the blacksmith. You get hurt less.']];
 const healPrice=s=>Math.max(2,Math.ceil((s.player.maxHp-s.player.hp)*.8));
+// Whenever the witch is standing in front of you, you can buy a potion from her. It is cheaper than in the shop.
+const WITCH_PRICE=6;
+function withWitch(s,w){const c=s.quest,a=s.pending;if(!['choice','end'].includes(a?.type))return false;if(s.talk)return s.talk.who==='witch';if(!c||a.type!=='choice')return false;
+ return c.id==='herbs'||c.id==='exes'&&(c.from==='witch'?!c.went:c.went)||c.id==='witch'&&c.stage==='talk'||w.witch.at==='home'&&s.pos==='The enchanted forest';}
 export function town(s,w){
  const a=s.pending,p=s.player;if(a?.type==='roll'||a?.type==='fight'||a?.status==='failed')return null;const home=inVillage(s.pos||'Briarwatch')&&!(a?.type==='step'&&a.kind!=='between'),hurt=p.hp<p.maxHp;
- return {shop:home?GOODS.map(([id,k,name,price,description])=>({id,name,description,price:w.shop[k]<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price,stock:w.shop[k]>0?1:0,kind:p.gear[id]===undefined?'consumable':'gear',owned:p.gear[id]===undefined?p.items[id]:p.gear[id]})):null,heal:home&&hurt?{price:healPrice(s)}:null,
+ return {witch:withWitch(s,w)?{price:WITCH_PRICE}:null,shop:home?GOODS.map(([id,k,name,price,description])=>({id,name,description,price:w.shop[k]<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price,stock:w.shop[k]>0?1:0,kind:p.gear[id]===undefined?'consumable':'gear',owned:p.gear[id]===undefined?p.items[id]:p.gear[id]})):null,heal:home&&hurt?{price:healPrice(s)}:null,
   consumables:hurt?GOODS.filter(([id])=>p.items[id]>0).map(([id,,name,,description])=>({id,name,description,owned:p.items[id]})):[]};
 }
 function service(s,input,w){
- if((input.shop||input.heal)&&s.talk)s.talk=null; // you have left the house you were in
+ if((input.shop&&input.shop!=='witch'||input.heal)&&s.talk)s.talk=null; // you have left the house you were in
  const t=town(s,w),p=s.player;if(!t)throw Error('Finish what you are doing first.');let text;
- if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,['The shopkeeper shakes his head. Someone else was faster, or it costs more now.'],{keep:true});p.gold-=g.price;w.shop[k]--;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]++;text=`The shopkeeper takes ${g.price} gold and puts it on the counter for you: ${g.name.toLowerCase()}.${w.shop[k]<=0?' It was the last one he had.':''}`;}
+ if(input.shop==='witch'){if(!t.witch||p.gold<WITCH_PRICE)throw Error('You cannot do that right now.');p.gold-=WITCH_PRICE;p.items.minor++;w.witch.herbs=Math.max(0,w.witch.herbs-1);text='The witch takes a healing potion out of her basket and gives it to you. “Be careful,” she says.';}
+ else if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,['The shopkeeper shakes his head. Someone else was faster, or it costs more now.'],{keep:true});p.gold-=g.price;w.shop[k]--;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]++;text=`The shopkeeper takes ${g.price} gold and puts it on the counter for you: ${g.name.toLowerCase()}.${w.shop[k]<=0?' It was the last one he had.':''}`;}
  else if(input.useItem){const g=t.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that right now.');p.items[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?6:2));text=g.id==='greater'?'You drink the wizard’s potion. A second later, it is as if you were never hurt.':g.id==='minor'?'You drink the witch’s potion. It tastes like grass, but you feel better.':'You sit down and eat something. It helps a little.';}
  else{if(!t.heal||p.gold<t.heal.price)throw Error('You cannot do that right now.');p.gold-=t.heal.price;p.hp=p.maxHp;pass(w,3);text='You lie down in the healing house. The healers clean your wounds and make you rest for a few hours. When you get up, you feel like new.';}
  return show(s,w,[text],{keep:true});

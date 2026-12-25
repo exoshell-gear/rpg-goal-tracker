@@ -237,7 +237,8 @@ function renderAction(){
  renderServices(area)}
 function renderServices(area){
  const t=game?.town;if(!t)return;const free=!game.objective||game.action.type==='end'; // nobody goes shopping in the middle of a story
- if(free&&(t.shop||t.heal)||t.consumables?.length){const row=el('div',null,'town-actions');
+ if(free&&(t.shop||t.heal)||t.witch||t.consumables?.length){const row=el('div',null,'town-actions');
+ if(t.witch){const b=el('button','Buy a healing potion · '+t.witch.price+' gold','secondary');b.disabled=game.character.gold<t.witch.price;b.onclick=()=>advance({shop:'witch'});row.append(b)}
  if(free&&t.shop){const b=el('button','Village shop','secondary');b.onclick=openShop;row.append(b)}
  if(free&&t.heal){const b=el('button','Get healed · '+t.heal.price+' gold','secondary');b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
  for(const item of t.consumables||[]){const b=el('button','Use '+item.name+' · '+item.owned+' left','secondary');b.onclick=()=>advance({useItem:item.id});row.append(b)}

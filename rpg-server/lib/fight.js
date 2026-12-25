@@ -42,9 +42,9 @@ export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own
 }
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
 export function view(s){
- const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<=p.maxHp/2&&(p.items.minor>0||p.items.greater>0);
+ const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
- return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label})),potion:potion?{label:'Drink a potion'}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
+ return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label})),potion:potion?{label:`Potion · ${(p.items.minor||0)+(p.items.greater||0)} left`}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
 // One round. Every beat is one short line, with the health of both sides after it.
 export function round(s,w,c,id,r){
