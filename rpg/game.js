@@ -71,7 +71,7 @@ music.addEventListener('play',syncMusic);music.addEventListener('pause',syncMusi
 music.addEventListener('error',()=>{syncMusic();$('musicToggle').title='Music could not load. Tap to retry.'});
 syncMusic();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
-function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);$('topActions').classList.toggle('hidden',id!=='game');if(id==='game')startMusic();else stopMusic();window.scrollTo(0,0)}
+function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);document.body.classList.toggle('playing',id==='game');if(id==='game')startMusic();else stopMusic();window.scrollTo(0,0)}
 function persist(){
   if(!game)return;
   const value={game,journal,voice};
@@ -80,7 +80,7 @@ function persist(){
   updateResume();
 }
 function voiceName(id){return VOICES.find(x=>x.id===id)?.name||'Hearth'}
-function chooseVoice(v){voice=migrateVoice(v);$('replay').textContent=voice==='off'?'↻ Read again':'↻ Replay';if(game&&!$('game').classList.contains('hidden'))startMusic();try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
+function chooseVoice(v){voice=migrateVoice(v);$('replay').textContent=voice==='off'?'↻ Read again':'↻ Replay';if(game)$('replay').classList.toggle('hidden',voice==='off'&&game.narration.length<2);if(game&&!$('game').classList.contains('hidden'))startMusic();try{localStorage.setItem(VOICE_STORE,voice)}catch{}$('setupVoiceName').textContent=voiceName(voice);$('narratorBtn').textContent='Voice: '+voiceName(voice)}
 chooseVoice(voice);
 function stopAudio(){playVersion++;playing=false;speechPaused=false;if(mediaCancel){const cancel=mediaCancel;mediaCancel=null;cancel()}if(currentAudio){currentAudio.pause();currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$('pause').textContent='Pause';$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('audioStatus').classList.add('hidden')}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
@@ -196,7 +196,7 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=scene.location+(scene.time?' · '+scene.time:'');$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');$('location').textContent=scene.location+(scene.time?' · '+scene.time:'');$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight'||voice==='off'&&scene.narration.length<2);if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
@@ -223,11 +223,11 @@ function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Qu
 function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
  if(a.type==='choice'){
-  if(!a.step)area.append(el('p','What do you do?','action-title'));const extra=el('div',null,'choice-extra');
+  const extra=el('div',null,'choice-extra');
   for(const o of a.options){
    if(o.id==='go'){const b=el('button',o.label,'primary');b.onclick=()=>advance({id:o.id});area.append(b);continue}
    if(o.id==='more'||o.id==='decline'||o.id==='village'){const b=el('button',o.label,'secondary');b.onclick=()=>advance({id:o.id});extra.append(b);continue}
-   const b=el('button',null,'choice');b.append(el('span',o.label,'choice-label'),el('span','→','arrow'));b.onclick=()=>advance({id:o.id});area.append(b)}
+   const b=el('button',o.label,'choice');b.onclick=()=>advance({id:o.id});area.append(b)}
   if(extra.childNodes.length)area.append(extra);
  }else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')renderDice(area);
@@ -236,10 +236,10 @@ function renderAction(){
   if(a.canReturn){const r=el('button',a.returnLabel||'Continue','primary');r.onclick=()=>advance({id:'return'});area.append(r)}}
  renderServices(area)}
 function renderServices(area){
- const t=game?.town;if(!t)return;
- if(t.shop||t.heal||t.consumables?.length){const row=el('div',null,'town-actions');
- if(t.shop){const b=el('button','Village shop','secondary');b.onclick=openShop;row.append(b)}
- if(t.heal){const b=el('button','Healing house · '+t.heal.price+' gold','secondary');b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
+ const t=game?.town;if(!t)return;const free=!game.objective||game.action.type==='end'; // nobody goes shopping in the middle of a story
+ if(free&&(t.shop||t.heal)||t.consumables?.length){const row=el('div',null,'town-actions');
+ if(free&&t.shop){const b=el('button','Village shop','secondary');b.onclick=openShop;row.append(b)}
+ if(free&&t.heal){const b=el('button','Get healed · '+t.heal.price+' gold','secondary');b.disabled=game.character.gold<t.heal.price;b.onclick=()=>advance({heal:true});row.append(b)}
  for(const item of t.consumables||[]){const b=el('button','Use '+item.name+' · '+item.owned+' left','secondary');b.onclick=()=>advance({useItem:item.id});row.append(b)}
  area.append(row);}
 }
@@ -297,7 +297,7 @@ function resumeAdventure(value){
 }
 updateResume();
 $('resumeLivingBtn').onclick=()=>resumeAdventure(livingSaved);
-function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('panelBody')}
+function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();$('panelBody').className='';if(!$('panel').open)$('panel').showModal();return $('panelBody')}
 function stopPreview(){if(previewStop){const cancel=previewStop;previewStop=null;cancel()}}
 function openNarrator(){
   const inGame=!$('game').classList.contains('hidden')&&!!game;
@@ -340,8 +340,15 @@ $('closePanel').onclick=()=>$('panel').close();$('panel').addEventListener('clic
 $('panel').addEventListener('close',()=>{stopPreview();const resume=dialogResume;dialogResume=null;if(resume&&!busy){if(resume.wasPlaying)narrate(resume.scene);else readPages(game,game===activeScene?pageAt:0)}});
 $('statsBtn').onclick=()=>{if(!game)return;const c=game.character,p=panel(c.name);p.append(el('p',c.gender+' · '+c.className),el('p',CLASS_INFO[c.className]||''),el('p',c.backstory));const g=el('div',null,'stat-grid');for(const [k,v] of Object.entries(({Health:c.hp+'/'+c.maxHp,Gold:c.gold,Level:c.level}))){const stat=el('div',null,'stat');stat.append(el('small',k),el('strong',v));g.append(stat)}p.append(g,el('h3','Inventory'));const ul=el('ul');for(const item of c.inventory)ul.append(el('li',item));p.append(ul);if(c.trophies?.length){p.append(el('h3','Trophies'));for(const t of c.trophies){const d=el('div',null,'trophy');d.append(el('strong',t.name),el('p',t.text));p.append(d)}}if(c.companions?.length){p.append(el('h3','Companions'));for(const name of c.companions)p.append(el('p',name));}};
 $('journalBtn').onclick=()=>{const p=panel('Adventure journal');for(const s of [...journal].filter(x=>!x.narration?.every(t=>/You (pause|consider your options again)/i.test(t))).reverse()){const item=el('div',null,'journal-entry');item.append(el('strong',s.location),el('p',s.narration.join(' ')));const b=el('button','▶ Replay this passage','text-btn');b.onclick=()=>{$('panel').close();stopAudio();activeScene=s;narrate(s)};item.append(b);p.append(item)}};
-$('settingsBtn').onclick=()=>{const p=panel('Settings');const voiceButton=el('button','Change narrator · '+voiceName(voice),'secondary');voiceButton.onclick=()=>openNarrator();const readButton=el('button',voice==='off'?'Text only · On':'Switch to text only','secondary');readButton.onclick=()=>{const reading=playing;chooseVoice('off');stopAudio();if(game&&reading)readPages(game,pageAt);readButton.textContent='Text only · On'};const row=el('div',null,'volume-row'),slider=el('input'),shown=el('strong',musicVolume+'%');slider.type='range';slider.min=0;slider.max=100;slider.value=musicVolume;slider.setAttribute('aria-label','Music volume');slider.oninput=()=>{const m=$('musicVolume');m.value=slider.value;m.dispatchEvent(new Event('input'));shown.textContent=slider.value+'%'};row.append(el('label','Music volume'),slider,shown);p.append(row,voiceButton,readButton,el('p','Progress is saved on this device automatically.'));
-  const b=el('button','Return to home','secondary');b.onclick=()=>{$('panel').close();stopAudio();persist();updateResume();show('home')};p.append(b)};
+// Everything you do not need while you are reading lives in one menu.
+$('menuBtn').onclick=()=>{
+  if(!game)return;const p=panel('Menu');p.className='menu-list';const item=(label,run)=>{const b=el('button',label,'secondary');b.onclick=()=>run(b);p.append(b);return b};
+  item('Character',()=>$('statsBtn').click());item('Journal',()=>$('journalBtn').click());item('Voice: '+voiceName(voice),()=>openNarrator());
+  const quiet=()=>musicMuted||musicVolume===0||music.paused,label=()=>'Music: '+(quiet()?'off':'on');
+  item(label(),b=>{$('musicToggle').click();setTimeout(()=>{b.textContent=label()},120)});
+  const row=el('div',null,'volume-row'),slider=el('input'),shown=el('strong',musicVolume+'%');slider.type='range';slider.min=0;slider.max=100;slider.value=musicVolume;slider.setAttribute('aria-label','Music volume');slider.oninput=()=>{const m=$('musicVolume');m.value=slider.value;m.dispatchEvent(new Event('input'));shown.textContent=slider.value+'%'};row.append(el('label','Music volume'),shown,slider);p.append(row);
+  item('Back to the start screen',()=>{$('panel').close();stopAudio();persist();updateResume();show('home')});
+};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('panel').open||$('game').classList.contains('hidden')||playing||busy||!game)return;if(game.action.type==='choice'&&['a','b','c','d'].includes(e.key.toLowerCase())&&game.action.options.some(o=>o.id===e.key.toLowerCase()))advance({id:e.key.toLowerCase()})});
 window.addEventListener('pagehide',()=>{stopAudio();stopMusic()});
 window.addEventListener('pageshow',()=>{if(!$('game').classList.contains('hidden'))startMusic()});
