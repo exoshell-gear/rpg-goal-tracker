@@ -36,7 +36,7 @@ export function spiderNight(w,chance,int){
  if(w.orcs.n>8&&g.at==='The woods'&&chance(w,.5)){const d=int(w,1,2);w.orcs.n-=d;log(w,'info',`${d===1?'An orc':'Two orcs'} walked into a giant web in the woods and did not come home.`);return;}
  if(w.cattle<4)return;w.cattle--;g.out=w.tick;g.prey={k:'cow',since:w.tick};mood(w,-1);log(w,'bad',`Giant spiders came to the farms at night and took a cow.`);
 }
-export const active=w=>{const g=w.spiders;return !!g&&g.n>=3&&g.at!=='The orc camp'&&(g.at==='The mine'||g.out>0&&w.tick-g.out<48);};
+export const active=w=>{const g=w.spiders;return !!g&&g.n>=3&&g.at!=='The orc camp'&&(g.at==='The mine'||g.out>0&&w.tick-g.out<(g.n>=9?120:48));};
 const say2=(c,l)=>l[(c.seed+(c.lines=(c.lines||0)+1))%l.length];
 const asleep=w=>['Morning','Afternoon'].includes(partOf(w));
 const front=(c,f,near)=>{c.front=f;if(near!==undefined)c.near=near;c.did=[];c.stage=['one','awake','fled'].includes(f)?'danger':'live';};

@@ -20,7 +20,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B73',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B74',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -30,7 +30,7 @@ function outfit(s){const p=s.player;p.items={minor:0,greater:0,ration:0,...(p.co
 export function upgrade(s){if(s.engine===ENGINE)return s;const n={kind:s.kind,adventureId:ID,engine:ENGINE,turn:s.turn,history:s.history||[],met:[],recent:[],identity:s.identity,player:s.player,liveId:s.liveId,moved:true};if(n.player.hp<=0)n.player.hp=n.player.maxHp;outfit(n);return n;}
 // One thing at a time. Whatever happens between two quests gets its own screen.
 // Everything that is really wrong right now, the worst first.
-const problems=(s,w)=>{const seen=new Set();return Object.keys(SIGNS).filter(id=>open_(s,w,id)&&!(id==='patrol'&&open_(s,w,'siege'))).map(id=>[id,QUESTS[id].weight(w)-((s.played||[]).includes(id)?3:0)]).sort((a,b)=>b[1]-a[1]).map(([id])=>id).filter(id=>!seen.has(sign(w,id)[1])&&seen.add(sign(w,id)[1]));};
+const problems=(s,w)=>{const seen=new Set();return Object.keys(SIGNS).filter(id=>open_(s,w,id)&&!(id==='patrol'&&open_(s,w,'siege'))).map(id=>[id,QUESTS[id].weight(w)-((s.played||[]).includes(id)?3:0)+(id==='spiders'&&!s.nestSeen?5:0)]).sort((a,b)=>b[1]-a[1]).map(([id])=>id).filter(id=>!seen.has(sign(w,id)[1])&&seen.add(sign(w,id)[1]));};
 const onBoard=(s,w)=>problems(s,w).slice(0,(s.turn||0)<6?2:3);
 function hub(s,w,before=[],extra=''){
  s.quest=null;s.talk=null;s.yard=false;s.fork=null;s.pos='Briarwatch';s.visited=[];const ids=onBoard(s,w),said=before.filter(Boolean),fresh=said.join(' ').length<130?news(s,w,ids)||extra:'';
@@ -45,7 +45,7 @@ const ACCEPT={boy:()=>'“He left this morning,” he says. “People remember a
 function arrive(s,w,before,only,talked){
  if(typeof only!=='string'||!open_(s,w,only))return hub(s,w,before);
  before=before.map(t=>introduce(s,t));s.pos='Briarwatch';
- const id=only,q=QUESTS[id],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const acc=talked&&ACCEPT[id],asked=s.offered?.[id],seen=!talked&&asked&&w.tick-asked.t<48?asked:null,here=talked&&!acc?talked:null,g=acc?null:here?(q.who===here?null:asks(id,here)||giver(s,w,id)):seen?giverOf({id,giver:seen.g}):giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
+ if(only==='spiders')s.nestSeen=true;const id=only,q=QUESTS[id],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const acc=talked&&ACCEPT[id],asked=s.offered?.[id],seen=!talked&&asked&&w.tick-asked.t<48?asked:null,here=talked&&!acc?talked:null,g=acc?null:here?(q.who===here?null:asks(id,here)||giver(s,w,id)):seen?giverOf({id,giver:seen.g}):giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
  q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
  const who=g?g.meet:c.quiet?null:q.start?c.who:q.who,open=g?.open?say(g.open,w,s,c):q.open(w,s,c);
  let text=Array.isArray(open)?open[0]:open;if(!['wizard','shop','miner'].includes(who))text=plain(text); // only people who do business talk about money
@@ -81,6 +81,7 @@ export function turn(s,input,w,random=rollDie){
  for(const q of s.recent||[])if(q.id==='exes'&&q.wait<240)q.wait=240; // nobody asks for the same crystal three times in a row
  s=upgrade(s);
  s.mem??={};if(s.classes!==2){s.classes=2;s.player.skills=skillsOf(s.identity.className);}
+ if(!s.nestSeen){s.recent=(s.recent||[]).filter(r=>r.id!=='spiders');s.played=(s.played||[]).filter(x=>x!=='spiders');} // the old spider quest does not block the new one
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
  if(s.pending?.type==='fork'||s.pending?.kind==='between')return hub(s,w); // saves from before the village showed its problems
  if(s.quest&&QUESTS[s.quest.id]?.live&&!s.quest.live){const c=s.quest,went=c.went;QUESTS[c.id].start(w,s,c);c.went=went;c.trouble=false;c.tried=[];if(s.pending?.type!=='fight')return show(s,w,['You stop for a moment and think. You still do not know where the spiders live.']);c.front='nest';c.near=6;} // a save from before the spiders were real
