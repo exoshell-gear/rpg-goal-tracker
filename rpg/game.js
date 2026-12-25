@@ -152,26 +152,27 @@ function readPages(scene,from=0){
   area.replaceChildren(b);area.classList.remove('hidden');b.focus({preventScroll:true});
 }
 function finishNarration(scene,full=true){hideLoading();if(full)showPage(scene,scene.narration.length-1);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;showPage(game,game.narration.length-1);renderAction()}}
-// Combat. The round is played line by line, with the dice of every line, and then it is your turn.
-let fightTarget=0,fightRun=0;
-function dieChip(d){const c=el('span',null,'chip d'+d.d+(d.d===20&&d.v===20?' best':d.d===20&&d.v===1?' worst':''));c.append(el('small','d'+d.d),el('b',String(d.v)));c.setAttribute('aria-label','d'+d.d+': '+d.v);return c}
-function beatLine(b){const p=el('div',null,'beat '+b.side+(b.big?' big':''));if(b.dice?.length){const row=el('div',null,'chips');row.append(...b.dice.map(dieChip));p.append(row)}p.append(el('p',b.text));return p}
+// Combat: one moment, one die, one line. Then the next one.
+let fightRun=0;
+const SHAPES={4:'M50 8 94 86H6z',6:'M14 14H86V86H14z',8:'M50 4 92 50 50 96 8 50z',10:'M50 4 94 44 50 96 6 44z',12:'M50 5 95 38 78 92H22L5 38z'};
+function fightDie(d){if(d===20)return dieFace('?');const x=el('div',null,'die');x.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="'+SHAPES[d]+'"/></svg>';x.append(el('span','?','die-number'));return x}
 function setHealth(hp,max){$('health').textContent='♥ '+hp+'/'+max+(hp<=3?' · Critical':'');$('health').classList.toggle('critical',hp<=3)}
 async function playBeats(scene,done){
- const run=++fightRun,box=el('div',null,'beats');stopAudio();hideLoading();$('storyText').replaceChildren(box);const area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
- let hurry=false;const skip=el('button','Faster','secondary');skip.onclick=()=>{hurry=true;skip.remove()};area.append(skip);
- for(const b of scene.beats){if(run!==fightRun)return;const line=beatLine(b),chips=[...line.querySelectorAll('.chip b')],real=chips.map(c=>c.textContent),text=line.querySelector('p');box.append(line);
-  if(chips.length&&!hurry){text.style.visibility='hidden';line.classList.add('rolling');const sizes=b.dice.map(d=>d.d);for(let i=0;i<6&&!hurry;i++){chips.forEach((c,j)=>c.textContent=1+Math.floor(Math.random()*sizes[j]));await sleep(70)}chips.forEach((c,j)=>c.textContent=real[j]);line.classList.remove('rolling');text.style.visibility=''}
-  if(run!==fightRun)return;setHealth(b.hp,scene.character.maxHp);if(b.shake&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const g=$('game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake')}
-  if(!hurry)await sleep(550+b.text.length*16)}
- skip.remove();box.classList.add('done');if(run===fightRun)done();
+ const run=++fightRun,area=$('actionArea'),story=$('storyText');stopAudio();hideLoading();area.classList.remove('hidden');
+ const wait=async ms=>{await sleep(ms);return run===fightRun};
+ for(const b of scene.beats){area.replaceChildren();
+  if(b.go)story.replaceChildren(el('p',b.go));
+  if(b.die){const d=fightDie(b.die.d),n=d.querySelector('.die-number');d.classList.add('tumbling');area.append(d);if(!await wait(250+b.go.length*14))return;for(let i=0;i<8;i++){n.textContent=1+Math.floor(Math.random()*b.die.d);if(!await wait(75))return}
+   n.textContent=b.die.v;d.classList.remove('tumbling');d.classList.add('landed');d.setAttribute('role','status');d.setAttribute('aria-label','Rolled '+b.die.v);if(!await wait(450))return}
+  story.replaceChildren(el('p',b.text+(b.then?' '+b.then:'')));setHealth(b.hp,scene.character.maxHp);
+  if(b.shake&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const g=$('game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake')}
+  if(b===scene.beats.at(-1))break;if(!await wait(900+(b.text.length+(b.then||'').length)*22))return}
+ if(run===fightRun)done();
 }
 function renderFight(a,area){
- const foes=el('div',null,'foes');if(!a.foes.some(f=>f.i===fightTarget))fightTarget=a.foes[0].i;
- const draw=()=>{foes.replaceChildren(...a.foes.map(f=>{const b=el('button',null,'foe'+(f.i===fightTarget?' picked':'')+(f.danger?' danger':''));b.setAttribute('aria-pressed',String(f.i===fightTarget));const top=el('span',null,'foe-top');top.append(el('strong',f.name),el('small',f.state+(f.marked?' · weak spot':'')));b.append(top,el('span',f.plan,'foe-plan'));b.onclick=()=>{fightTarget=f.i;draw()};return b}))};draw();area.append(foes);
- for(const f of a.friends)area.append(el('p','With you: '+f.name+' · '+f.state,'pal'));
- const moves=el('div',null,'moves');for(const m of a.moves){const b=el('button',null,'move'),t=el('span',null,'move-top');t.append(el('strong',m.label));if(m.die)t.append(el('small',m.die,'move-die'));b.append(t,el('span',m.wait||m.note,'move-note'));b.disabled=!!m.wait;b.onclick=()=>advance({id:'m:'+m.id+':'+fightTarget});moves.append(b)}area.append(moves);
- const extra=el('div',null,'choice-extra');for(const i of a.items){const b=el('button',i.label,'secondary');b.onclick=()=>advance({id:'m:i:'+i.id});extra.append(b)}const f=el('button',a.flee,'secondary');f.onclick=()=>{if(f.dataset.sure)return advance({id:'flee'});f.dataset.sure='1';f.textContent='Really run? The mission will fail'};extra.append(f);area.append(extra);
+ for(const m of a.moves.slice(0,3)){const b=el('button',null,'choice');b.append(el('span',m.label,'choice-label'),el('span',typeof m.die==='number'?'d'+m.die:'→','arrow'));b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
+ const extra=el('div',null,'choice-extra');if(a.potion){const b=el('button',a.potion.label,'secondary');b.onclick=()=>advance({id:'m:potion'});extra.append(b)}
+ const f=el('button',a.flee,'secondary');f.onclick=()=>advance({id:'flee'});extra.append(f);area.append(extra);
 }
 function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent=voiceName(voice)+' could not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{chooseVoice('off');stopAudio();readPages(scene,pageAt)}}
 async function narrate(scene){
@@ -194,7 +195,7 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=scene.location+(scene.time?' · '+scene.time:'');$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);if(scene.action.type==='fight'){const box=el('div',null,'beats done');box.append(...scene.beats.map(beatLine));$('storyText').replaceChildren(box);$('actionArea').classList.remove('hidden');renderAction();return}finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b)});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');$('location').textContent=scene.location+(scene.time?' · '+scene.time:'');$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'✓ ':'')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won);$('health').textContent='♥ '+scene.character.hp+'/'+scene.character.maxHp+(scene.character.hp<=3?' · Critical':'');$('health').classList.toggle('critical',scene.character.hp<=3);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').append(b)});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
