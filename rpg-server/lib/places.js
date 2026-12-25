@@ -48,35 +48,17 @@ const VIEW=[
  [w=>true,'You pass an old stone with a name on it. The rain has washed most of the letters away.']
 ];
 const pick=(l,n)=>l[n%l.length];
-// People and things you meet on the way. Small moments, and a small choice.
+// Things you can see on the way that really exist in this world. No random strangers.
 export const MEET=[
- {ok:(w,p)=>(w.griffins?.n||0)>=3&&!['storm','fog'].includes(w.weather)&&partOf(w)!=='Night',text:'A big shadow moves over the grass. A griffin is flying in a circle, right above you.',opts:[
+ {ok:(w)=>(w.griffins?.n||0)>=3&&!['storm','fog'].includes(w.weather)&&partOf(w)!=='Night',text:'A big shadow moves over the grass. A griffin is flying in a circle, right above you.',opts:[
   ['Stand very still','You do not even breathe. The griffin looks at you, decides that you are not a cow, and flies on.'],
-  ['Wave your arms and shout','It comes down to see what is wrong with you. For a moment you look right into one big yellow eye. Then it leaves. It looks like it feels sorry for you.']]},
- {ok:(w,p)=>w.orcs.n>=12&&!inVillage(p),text:'There are fresh footprints on the path. They are twice as big as yours.',opts:[
-  ['Follow them for a while','They end at a tree. There is a sleeping orc on the other side of it, with a bag next to him. You take what is in the bag, very slowly.',s=>{s.player.gold+=4;}],
-  ['Leave the path and go around','It takes a little longer, and there are a lot of thorns. But you do not meet anybody.']]},
- {ok:()=>true,text:'An old woman is sitting next to the road with a very heavy basket.',opts:[
-  ['Carry it for her','You carry it to her house. It is full of stones. “I am building a wall,” she says. She gives you an apple.',s=>{s.player.items.ration++;}],
-  ['Say hello and walk on','“Hello yourself,” she says. When you look back, she is walking away with the basket on her head, as if it weighed nothing.']]},
- {ok:w=>w.war<=60,text:'Three people are walking toward you with everything they own on their backs. “Is it safe in Briarwatch?” one of them asks.',opts:[
-  ['Tell them yes','They smile, and they walk faster. You hope that you did not lie to them.'],
-  ['Tell them the truth','“Not really,” you say. “But the people are good.” They look at each other. “That is more than we had,” says one of them.']]},
- {ok:(w,p)=>partOf(w)==='Night'&&(w.undead||0)>=2,text:'Somebody is walking in front of you in the dark. He walks slowly, and he does not turn around when you say hello.',opts:[
-  ['Let him walk on','You wait until you cannot hear his steps anymore. There was no breathing. You only notice that now.'],
-  ['Walk faster and look at his face','You wish you had not done that. You run until you cannot run anymore. Behind you, he is still walking, and he is still slow.',s=>{s.player.hp=Math.max(1,s.player.hp-1);}]]},
- {ok:()=>true,text:'A goat is standing in the middle of the path. It looks at you, and it does not move.',opts:[
-  ['Ask it nicely','It thinks about it. Then it walks next to you for a while, as if it had been your idea.'],
-  ['Push it','You are lying on your back. The sky is very blue. The goat looks down at you, and then it moves, because now it wants to.',s=>{s.player.hp=Math.max(1,s.player.hp-1);}]]},
- {ok:()=>true,text:'You find a small wooden box under a bush. Somebody has written on it: “Do not open.”',opts:[
-  ['Open it','There is a piece of paper in it. It says: “I knew it.” Under the paper are 3 gold coins.',s=>{s.player.gold+=3;}],
-  ['Leave it alone','You put it back. A voice from behind the bush says, “Thank you.” You walk a bit faster.']]},
- {ok:w=>w.dragon.full>=60,text:'The dragon flies over you, very high up. She is white, and for a second she covers the whole sun.',opts:[
+  ['Wave your arms and shout','The griffin comes down to see what is wrong with you. For a moment you look right into one big yellow eye. Then it leaves. It looks like it feels sorry for you.']]},
+ {ok:w=>!!w.newcomers&&w.tick-w.newcomers.since<=24&&partOf(w)!=='Night',text:'A family is walking toward you with everything they own on their backs. They have lost their home in the war. “Is it safe in Briarwatch?” the mother asks.',opts:[
+  ['Tell them yes','The family smiles, and they walk faster. You hope that you did not lie to them.'],
+  ['Tell them the truth','“Not really,” you say. “But the people are good.” The mother nods. “That is more than we had,” she says.']]},
+ {ok:w=>w.dragon.full>=60&&w.dragon.full<90&&partOf(w)!=='Night'&&!['storm','fog'].includes(w.weather),text:'The dragon flies over you, very high up. She is white, and for a second she covers the whole sun.',opts:[
   ['Take off your hat','She does not look at you. But you could swear that she flies a little slower, so that you can see all of her.'],
-  ['Hide in the ditch','There is already somebody in the ditch. “First time?” he asks. “I come here every day,” he says.']]},
- {ok:(w,p)=>!inVillage(p),text:'A warrior is sitting on a stone, and he is trying to take off his boot. His foot is bleeding.',opts:[
-  ['Help him','You clean the cut and tie your scarf around it. “I walked from the wall to the mountain and back,” he says. “Every day, for a year.” He gives you a healing potion that he was saving.',s=>{s.player.items.minor++;}],
-  ['Tell him where the healing house is','“I know where it is,” he says. “I cannot get there. That is the whole problem.” You help him up, and he says that he can do the rest.']]}
+  ['Hide in the ditch','You jump into the ditch and wait. When you look up again, the dragon is gone. Your boots are full of water.']]}
 ];
 // Real groups that are walking around right now. If one of them is near your road, you meet it.
 const N=(n,one,many)=>n===1?'one '+one:num(n).toLowerCase()+' '+many,cap=t=>t[0].toUpperCase()+t.slice(1);
@@ -91,6 +73,10 @@ export const REAL_MEET=[
   text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the same road as you. They are looking for food, and they have not seen you yet.`,
   opts:[['Hide until they are gone',()=>'You hide behind a rock. They walk past you, very close. One of them is talking about soup. He sounds sad.'],
         ['Throw a stone far away',(s,w)=>{const p=find(s,w);if(p){p.path=['The orc camp'];p.wait=0;}return '“Rabbit!” shouts one of them, and they all run after the sound. You can hear them fight about whose rabbit it is for a long time.';}]]},
+ {kind:(w,p)=>p.k==='undead'&&p.n>0,
+  text:(w,p)=>`${cap(N(p.n,'of the undead is','of the undead are'))} walking on the road in front of you. They are slow, and they have not noticed you.`.replace(/They are slow, and they have/,p.n===1?'It is slow, and it has':'They are slow, and they have'),
+  opts:[['Walk around them',()=>'You make a big circle through the grass. You do not hear any breathing. You only notice that when you are far away.'],
+        ['Wait until they are gone',()=>'You sit down behind a tree and wait. The steps get quieter and quieter. They never once stop or turn around.']]},
  {kind:(w,p)=>p.k==='team'&&!!w.team.cargo,
   text:(w)=>`${cap(N(w.team.n,'warrior is','warriors are'))} walking on the road with ${w.team.cargo.what}. ${w.team.n===1?'“It is for the dragon,” he says. “There were more of us this morning.”':'“It is for the dragon,” says the first one. “We drew straws. We lost.”'}`,
   opts:[['Walk with them for a while',(s,w)=>{const p=find(s,w);if(p)p.friend=true;return 'You walk next to them and look into every bush. They tell you a joke about the dragon, very quietly. It is a good joke.';}],
@@ -118,7 +104,7 @@ export function leave(s,w,to,extra){
 }
 export const arriveAt=(s,w,to,h)=>`${long(h)}, ${MAP[spot(to)].see}.`+(h>=.8?' '+when(w):'');
 export function walk(s,w,to){const h=far(s.pos||'Briarwatch',to);s.legs=(s.legs||0)+h;const whole=Math.floor(s.legs);if(whole>0){pass(w,whole);s.legs-=whole;}s.pos=to;return h;}
-export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r)return r;if(Math.random()>.5)return null;const met=s.metOnRoad??=[],l=MEET.map((m,i)=>[m,i]).filter(([m,i])=>!met.includes(i)&&m.ok(w,to));if(!l.length)return null;const [,i]=l[Math.floor(Math.random()*l.length)];met.push(i);if(met.length>6)met.shift();return {event:i,text:MEET[i].text};}
+export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r)return r;if(Math.random()>.25)return null;const met=s.metOnRoad??=[],l=MEET.map((m,i)=>[m,i]).filter(([m,i])=>!met.includes(i)&&m.ok(w,to));if(!l.length)return null;const [,i]=l[Math.floor(Math.random()*l.length)];met.push(i);if(met.length>6)met.shift();return {event:i,text:MEET[i].text};}
 // When a story says that it is night, or that it is the next morning, the clock agrees.
 export function clock(w,text){
  const t=text.replace(/last night|the night before/gi,''),last=re=>{let i=-1;for(const m of t.matchAll(re))i=m.index;return i;};
