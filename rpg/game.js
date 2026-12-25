@@ -263,7 +263,7 @@ function renderVillage(a,area){
  const place=(name,label,run)=>{const b=el('button',null,'choice');if(name)b.append(icon(name));b.append(el('span',label));b.onclick=run;grid.append(b)};
  area.append(el('p',quests.length?'Quests you can take':'Quests','group'));
  for(const q of quests){const b=el('button',q.label,'choice');b.onclick=()=>advance({id:q.id});area.append(b)}
- if(!quests.length){area.append(el('p','Nobody needs your help right now. New problems come by themselves, usually within a few minutes.','quiet'));const l=by('look');if(l){const b=el('button',l.label,'choice');b.onclick=()=>advance({id:'look'});area.append(b)}}
+ if(!quests.length){area.append(el('p','Nobody needs your help right now. New problems come by themselves.','quiet'));const l=by('look');if(l){const b=el('button',l.label,'choice');b.onclick=()=>advance({id:'look'});area.append(b)}}
  area.append(el('p','In the village','group'));
  if(by('visit'))place('','Talk to somebody',()=>advance({id:'visit'}));if(by('train'))place('','Practice fighting',()=>advance({id:'train'}));
  place('full-storefront','Shop',openShop);place('full-first-aid-kit',t.heal?'Healing house · '+t.heal.price+' gold':'Healing house',()=>{const say=!t.heal?'You are not hurt.':game.character.gold<t.heal.price?'You do not have enough gold for the healers.':'';if(say){hint.textContent=say;return}advance({heal:true})});

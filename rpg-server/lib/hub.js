@@ -41,6 +41,6 @@ export const THEIRS={smith:['forge','boy'],witch:['herbs'],healer:['wounded'],ma
 export function news(s,w,ids){
  const since=s.newsAt??w.tick;s.newsAt=w.tick;if((s.turn||0)<8)return '';
  const known=ids.map(id=>sign(w,id)[2]).filter(Boolean);
- const l=w.events.filter(e=>e.t>since&&!/stranger/i.test(e.x)&&!known.some(re=>re.test(e.x)));
+ const l=w.events.filter(e=>e.t>since&&!/stranger/i.test(e.x)&&!known.some(re=>re.test(e.x))&&!(/undead|stood up/.test(e.x)&&e.t<=(s.sawDead??-1))); // you were there yourself, so it is not news
  const e=[...l].reverse().find(e=>e.k==='bad')||[...l].reverse().find(e=>e.k==='good');return e?e.x:'';
 }
