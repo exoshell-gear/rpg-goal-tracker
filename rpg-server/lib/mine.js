@@ -9,7 +9,7 @@ const START=[
  D('alone','Tell them to stay here, and go alone',B,'You tell the miners to stay here. You want to look at it alone first.','“Good,” he says, much too fast. He gives you his lamp. “Follow the wall on the left side. On the right side there is a deep hole.”',{next:'door',road:M})
 ];
 export const MINE={who:'miner',title:'Nobody goes into the mine',goal:'Make the mine safe again',gold:35,xp:120,noChase:true,noLeave:['wrong','out','thanks'],
- when:w=>w.mine.afraid,weight:w=>w.smith.iron<4?7:5.5,
+ when:w=>w.mine.afraid,weight:()=>12,
  start:(w,s,c)=>{const l=['dig','run',...((w.undead||0)>=2?['dead']:[])].filter(t=>t!==s.mineLast);c.twist=s.mineLast=l[c.seed%l.length];c.n=Math.min(w.orcs.n,3+Math.floor(c.seed/7)%3);c.stage=0;c.who='miner';},
  still:()=>true,
  open:w=>`“There are orcs in our mine,” he says. “We got out, but we will not go back while they are in there.${w.smith.iron<4?' And the blacksmith has almost no iron left.':' And without us, the blacksmith gets no iron.'} Can you help us?”`,

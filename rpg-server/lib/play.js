@@ -14,7 +14,7 @@ import {plain} from './price.js';
 import {makeFight,plans,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B51',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B52',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -23,12 +23,12 @@ function outfit(s){const p=s.player;p.items={minor:0,greater:0,ration:0,...(p.co
 // A character saved by the old game keeps everything they earned.
 export function upgrade(s){if(s.engine===ENGINE)return s;const n={kind:s.kind,adventureId:ID,engine:ENGINE,turn:s.turn,history:s.history||[],met:[],recent:[],identity:s.identity,player:s.player,liveId:s.liveId,moved:true};if(n.player.hp<=0)n.player.hp=n.player.maxHp;outfit(n);return n;}
 // One thing at a time. Whatever happens between two quests gets its own screen.
-function between(s,w,text,only){return show(s,w,text,{step:{kind:'between',only:only??null,opts:[['go','Continue'],...(typeof only==='string'?[]:[['village','Stay in the village for a while']])]},place:'Briarwatch'});}
+function between(s,w,text,only,waited){const need=typeof only!=='string'&&REAL(s,w);if(need&&waited)text=[...text,'Then you hear somebody calling for you.'];return show(s,w,text,{step:{kind:'between',only:only??null,opts:[['go',need?'See who needs you':'Continue'],...(typeof only==='string'||waited&&need?[]:[['village','Stay in the village for a while']])]},place:'Briarwatch'});}
 const REST=['You find something to eat and sit down for a while. It is good to do nothing.','You wash your face and clean your boots. Then you sit in front of a house and watch people go by.','You sleep for a few hours in a real bed.','You sit down next to a fire. Somebody gives you a cup of something hot, and nobody asks you for anything.'];
 const NO=['You shake your head. You can see that it was not easy to ask you. Then you are alone again.','“I am sorry,” you say, and you walk on. Nobody calls after you.','You say no. It is quiet for a moment, and then you both go your own way.'];
-function arrive(s,w,before,only,now){
+function arrive(s,w,before,only,now,waited){
  before=before.map(t=>introduce(s,t)); // whatever comes first on the screen gets explained first
- if(before.length&&!now){s.quest=null;s.talk=null;s.pos='Briarwatch';return between(s,w,before,only);}
+ if(before.length&&!now){s.quest=null;s.talk=null;s.pos='Briarwatch';return between(s,w,before,only,waited);}
  s.pos='Briarwatch';
  const list=Object.entries(QUESTS).filter(([id,q])=>q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait)).map(e=>[e,e[1].weight(w)-((s.played||[]).includes(e[0])?3:0)]).sort((a,b)=>b[1]-a[1]).map(([e])=>e);
  if(!list.length)return quiet(s,w,before);
@@ -110,7 +110,7 @@ export function turn(s,input,w,random=rollDie){
   if(a.status==='quiet'&&input.id==='decline')input={id:'return'};
   if(input.id!=='return')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
-  if(a.status==='quiet'){s.visited=[];let h=0;for(let i=0;i<240;i++){pass(w,1);h++;if(i>=3&&REAL(s,w))break;}s.calm=(s.calm||0)+1;return arrive(s,w,[DAYS(h)+' '+(s.calm%3===1?ELVES[Math.floor(s.calm/3)%ELVES.length]:moment(s,w)||'')]);}
+  if(a.status==='quiet'){s.visited=[];let h=0;for(let i=0;i<240;i++){pass(w,1);h++;if(i>=3&&REAL(s,w))break;}s.calm=(s.calm||0)+1;return arrive(s,w,[DAYS(h)+' '+(s.calm%3===1?ELVES[Math.floor(s.calm/3)%ELVES.length]:moment(s,w)||'')],undefined,false,true);}
   pass(w,4);const m=moment(s,w);return arrive(s,w,[REST[(s.turn||0)%REST.length],...(m?[m]:[])]);
  }
  if(a.type==='roll'&&!stageOf(s)?.some(o=>o.id===a.act))return arrive(s,w,[]);
