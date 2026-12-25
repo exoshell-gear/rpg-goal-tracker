@@ -218,7 +218,6 @@ async function rollRequest(body){
   catch{prepared=null;const scene=await gameRequest(body);await landDie(scene.lastRoll?.roll);return scene}
 }
 function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Quest completed','victory-tag'),el('h3',v.title));
- const change=el('div',null,'victory-change');change.append(el('span',v.before,'was'),el('span','→','arrow'),el('span',v.after,'now'));c.append(change);
  const gains=el('div',null,'victory-gains');if(v.gold)gains.append(el('strong','+'+v.gold+' gold'));gains.append(el('strong','+'+v.xp+' XP'));c.append(gains);
  if(v.level)c.append(el('p','You reached level '+v.level,'victory-level'));return c}
 function renderAction(){
