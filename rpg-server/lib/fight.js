@@ -76,7 +76,7 @@ export function round(s,w,c,id,r){
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*FORCE.undead*.7)));}
   else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?'He does not hit you!':'You block it!')+' Your next hit will be stronger.');}
   else if(MISS[K]?r(100)<=MISS[K]*100:v<=(f.boss?1:missAt(d)))say('He misses!');
-  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*.45),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(FORCE[K]||1))-(p.gear.armor?1:0)-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
+  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*.36),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(FORCE[K]||1))-(p.gear.armor?1:0)-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){f.dead++;if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);

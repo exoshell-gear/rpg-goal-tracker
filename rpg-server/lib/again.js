@@ -27,6 +27,7 @@ const HELLO={
 };
 // When you have just tried to help, nobody tells you the whole story a second time.
 const RETRY={
+ exes:w=>w.exes?.from==='witch'?'I need a crystal from the wizard again. Could you ask him for one? He was in a better mood today.':'I need a plant from the witch again. Could you ask her for one? I would go myself, but I am very busy.',
  boy:()=>'The boy is still out there, and so is the wolf. Will you try one more time?',herbs:()=>'I still need the herbs, and the orcs are still there. Will you come with me one more time?',wizard:w=>`I still need ${w.wizard.need}, and I still pay 55 gold. Will you try one more time?`,
  forge:()=>'But I still have no iron. Will you try one more time?',iron:()=>'The iron is still out there. Will you come with me one more time?',cattle:()=>'The orcs still have our cows. Will you try one more time?',stormy:()=>'But the cows are still out there. Will you try one more time?',
  griffin:()=>'But the griffins are still up there, and they are looking at my cows. Will you try one more time?',spiders:()=>'But the spiders are still out there, and I only have so many cows. Will you try one more time?',
@@ -39,9 +40,29 @@ export function join(again,text,w,id,same){
  if(/(says\.|”)$/.test(again))t=t.replace(/^(“[^”]*?),” (?:he|she) says\. “/,'$1. ').replace(/^(“[^”]*?[.?!])” (?:he|she) says\. “/,'$1 ');
  return again+' '+t;
 }
+// When nothing worked, you go back and say so, and somebody answers. A story never just stops.
+const GAVE_UP={
+ herbs:()=>'You and the witch go home with an empty basket. “We tried,” she says. “Nobody can say that we did not try.”',
+ exes:(w,s,c)=>c.from==='witch'?'You go back to the witch and tell her that you do not have the crystal. “Thank you for trying,” she says. “Then I will make a different potion.” She looks out of the window, in the direction of the wizard’s house.':'You go back to the wizard and tell him that you do not have the plant. “Then I will do it without the plant,” he says. You are already at the door when he asks, “Did she look happy?”',
+ boy:()=>'You go back to the blacksmith without the boy. He looks behind you, and then he looks at you. “Thank you for trying,” he says. Then he puts on his boots and goes to look for the boy himself.',
+ witch:()=>'You go back to the village without the witch. People are waiting at the gate. They look behind you, but nobody is there.',
+ iron:(w,s,c)=>c.company?'You bring the boy and the wolf home, and nobody has any iron. “We will find some another day,” says the boy.':'You go home without any iron. The boy is waiting at the door of the smithy. He looks at your empty bags, and he does not ask.',
+ father:()=>'You and the boy walk home. He does not talk for a while. “We will try again,” he says then, and he holds on to the wolf.',
+ uncle:()=>'You leave the boy on the wall. In the morning he is so cold that he comes down on his own. He gives the helmet back, and he does not talk to anybody.',
+ scared:()=>'“Good night,” says Mara. She walks home very fast, and she does not look back.',
+ refuge:()=>'You give up and go to bed. It is his secret, after all.',
+ carried:()=>'You go back to the village alone. The families are waiting at the gate. Nobody asks you anything.',
+ family:()=>'You go back to the village and tell the warriors about the family. A few of them walk out to help.',
+ mourn:()=>'You go back to the village. From there, you can see the torches on the mountain road.',
+ siege:()=>'You run back to the village and tell the warriors that the orcs are still coming. They nod, and they climb up to the wall.',
+ band:()=>'You go back to the village. That night, you hear drums. The new orcs have reached their camp.'
+};
+const SORRY={smith:'You tell the blacksmith that it did not work. He nods. “Some days are like that,” he says.',farmer:'You tell the farmer that it did not work. He takes off his hat and looks at it for a while. “Thank you for trying,” he says.',miner:'You tell the miners that it did not work. “At least you came back,” says one of them.',wizard:'You tell the wizard that it did not work. “I thought so,” he says. But he gives you a cup of tea.',healer:'You tell the healer that it did not work. She puts her hand on your arm. “You tried,” she says, and she goes back to work.',mara:'You tell Mara that it did not work. “Then we will think of something else,” she says.',shop:'You tell the shopkeeper that it did not work. “That is fine,” he says. He does not look like it is fine.'};
+export const giveUp=(w,s,c,who)=>(GAVE_UP[c.id]?.(w,s,c))||SORRY[who]||'You go back to the village and tell people that it did not work. Nobody is angry. But nobody says much, either.';
+const TRIED={witch:'The witch walks up to you. “You tried so hard the last time,” she says.',wizard:'The wizard walks up to you. “It did not work the last time,” he says. “That happens to me every day.”',smith:'The blacksmith stops you. “You tried to help me before,” he says. “I have not forgotten it.”',farmer:'One of the farmers runs up to you. “You tried to help us before,” he says. “Most people do not even do that.”',miner:'One of the miners stops you. “You tried to help us before,” he says.',boy:'The blacksmith’s boy runs up to you, and the wolf is right behind him. “It did not work the last time,” he says. “But I have thought about it.”',healer:'The healer from the healing house finds you. “You tried to help us before,” she says.',mara:'Mara comes to see you. “You tried to help us before,” she says. “That is more than most people do.”',shop:'The shopkeeper waves you over. “You tried the last time,” he whispers. “I saw it.”'};
 export function note(s,w,who,how,id){if(who&&HELLO[who])(s.last??={})[who]={how,t:w.tick,id};}
 export function hello(s,w,who,id){
  const l=s.last?.[who];if(!l||!s.met.includes(who))return null;delete s.last[who];
- if(w.tick-l.t>(l.how==='lost'?48:240)||l.how!=='lost'&&['boy','witch'].includes(id))return null; // these two stories already remember it on their own
- return {text:HELLO[who][l.how],same:l.how==='lost'&&l.id===id};
+ if(w.tick-l.t>(l.how==='lost'?48:l.how==='tried'?600:240)||!['lost','tried'].includes(l.how)&&['boy','witch'].includes(id))return null; // these two stories already remember it on their own
+ return {text:l.how==='tried'?TRIED[who]:HELLO[who][l.how],same:['lost','tried'].includes(l.how)&&l.id===id};
 }

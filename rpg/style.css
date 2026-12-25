@@ -57,3 +57,6 @@
 .choice-extra button{background:none;color:var(--muted);font-weight:500}
 .menu-list{display:grid;gap:10px}.menu-list .secondary{width:100%;text-align:left}
 .top-actions{display:none!important}
+
+.gold{color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;font-size:14px}.playing .head-side{gap:12px}
+.playing .story-text{font-size:clamp(31px,7.8vw,42px);line-height:1.32;letter-spacing:-.02em}.playing .story-text p{margin-bottom:12px}

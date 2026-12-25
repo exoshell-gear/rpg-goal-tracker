@@ -69,7 +69,7 @@ export const REAL_MEET=[
   text:(w,p)=>`You hear voices and lie down in the grass. ${cap(N(p.n,'orc is','orcs are'))} walking home to the camp, and they have ${p.loot.people?'people from the village':p.loot.cows===1?'a cow':N(p.loot.cows,'cow','cows')} with them.`,
   opts:[['Cut the rope when they stop to drink',(s,w)=>{const p=find(s,w);if(!p)return 'But they do not stop, and then they are gone.';const people=p.loot?.people;drop(w,p);log(w,'good',people?'A stranger freed the people the orcs had taken.':'A stranger cut the rope, and the stolen cows ran home.');return people?'You crawl to the rope and cut it. Nobody says a word. The people run home through the high grass, and the orcs only notice it when the rope gets very light.':'You crawl to the rope and cut it. The cows know the way home, and they are a lot faster than they look.';}],
         ['Stay in the grass until they are gone',()=>'You lie still and count their feet. You feel bad about it for a long time. Then you walk on.']]},
- {kind:(w,p)=>SIDE[p.k]==='orc'&&p.k!=='band'&&!p.loot&&p.n>=2,
+ {kind:(w,p,s)=>s.quest?.id!=='band'&&SIDE[p.k]==='orc'&&p.k!=='band'&&!p.loot&&p.n>=2,
   text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the same road as you. They are looking for food, and they have not seen you yet.`,
   opts:[['Hide until they are gone',()=>'You hide behind a rock. They walk past you, very close. One of them is talking about soup. He sounds sad.'],
         ['Throw a stone far away',(s,w)=>{const p=find(s,w);if(p){p.path=['The orc camp'];p.wait=0;}return '“Rabbit!” shouts one of them, and they all run after the sound. You can hear them fight about whose rabbit it is for a long time.';}]]},
