@@ -11,9 +11,10 @@ import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
 import {plain} from './price.js';
+import {makeFight,plans,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B50',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B51',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -77,6 +78,7 @@ export function turn(s,input,w,random=rollDie){
   if(!f.includes(input.id))throw Error('Choose an available action.');const other=f.find(x=>x!==input.id);remember(s,{id:other},'refused');(s.saidNo??={})[other]={t:w.tick};
   if(!QUESTS[input.id].when(w,s))return arrive(s,w,['Things have changed while you were thinking.'],true);
   return arrive(s,w,['You tell the other person that you cannot help them right now.'],input.id,true);}
+ if(s.pending?.type==='fight')return fightTurn(s,input,w,random);
  if(s.pending?.type==='step'&&!input.shop&&!input.useItem&&!input.heal){
   const d=s.pending;if(!d.opts.some(o=>o[0]===input.id))throw Error('Choose an available action.');
   if(d.kind==='between'){if(input.id==='village'){s.quest=null;s.visited=[];s.sinceQuiet=0;return stay(s,w);}return arrive(s,w,[],d.only,true);}
@@ -116,7 +118,7 @@ export function turn(s,input,w,random=rollDie){
  // The world moves on without the player.
  if(!c.went&&(q.still?!q.still(w,s,c):!q.when(w,s)&&!(a.type==='roll'&&c.stage>0)&&!c.meal)){s.recent.push({id:c.id,t:w.tick,wait:6});return show(s,w,[say(q.over,w,s,c)],{end:'resolved'});}
  if(a.type==='roll')return act(s,w,random);
- if(input.id==='decline'&&!c.trouble){remember(s,c,'refused');(s.saidNo??={})[c.id]={t:w.tick,tried:c.tried.length>0};s.recent.push({id:c.id,t:w.tick,wait:waits(c.id,c.tried.length?18:12)});if(!c.tried.length){pass(w,2);return arrive(s,w,[NO[(s.turn||0)%NO.length]]);}return show(s,w,['You turn around and walk away. The problem is still there, and now everyone knows that you are not going to fix it.'],{end:'abandoned'});}
+ if(input.id==='decline'&&!c.trouble){remember(s,c,'refused');(s.saidNo??={})[c.id]={t:w.tick,tried:c.tried.length>0};s.recent.push({id:c.id,t:w.tick,wait:waits(c.id,c.tried.length?18:12)});if(c.tried.length&&QUESTS[c.id].fail){s.recent.pop();return failed(s,w,['You turn around and walk away.']);}if(!c.tried.length){pass(w,2);return arrive(s,w,[NO[(s.turn||0)%NO.length]]);}return show(s,w,['You turn around and walk away. The problem is still there, and now everyone knows that you are not going to fix it.'],{end:'abandoned'});}
  if(input.id==='more'){c.page=(c.page||0)+1;return show(s,w,s.history.at(-1).narration.slice(-1),{again:true});}
  if(input.id==='power'){const p=power(s,w);if(!p)return show(s,w,['That is not possible right now.']);const to=say(p.a.at,w,s,c);if(spot(to)!==spot(s.pos||'Briarwatch')){c.went=true;const t=leave(s,w,to),h=walk(s,w,to);return show(s,w,[t],{step:{kind:'travel',act:p.a.id,power:true,h,event:null,opts:[['go','Keep walking']]},place:'On the way'});}return usePower(s,w,random,p.a);}
  const pick=options(s,w).find(o=>o.id===input.id);if(!pick){if(!stageOf(s).some(o=>o.id===input.id))throw Error('Choose an available action.');return show(s,w,['Things have changed while you were thinking, and that is not possible anymore.']);}
@@ -149,6 +151,7 @@ function takeRoad(s,w,random,to,then,text,lastRoll){
 }
 function act(s,w,random,sure,lead=[]){
  const q=QUESTS[s.quest.id],c=s.quest,a=sure||stageOf(s).find(x=>x.id===s.pending.act),die=sure?null:random(20),n=sure?0:need(s,a),won=sure||die===20||die!==1&&die>=n;
+ if(a.fight){c.tried.push(c.stage+a.id);s.pos=say(a.at,w,s,c);c.went=true;return startFight(s,w,random,a,lead);}
  if(c.trouble)return trouble(s,w,a,won,random,{lastRoll:{roll:die},place:s.place});
  const lastRoll=die?{roll:die}:undefined;c.tried.push(c.stage+a.id);c.rolls=(c.rolls||0)+1;
  const text=[...lead],was=c.stage;let place=s.pos=say(a.at,w,s,c);c.went=true;
@@ -190,6 +193,20 @@ function trouble(s,w,a,won,random,x){
 }
 // Before you choose how to get out of there, you have to know what you are in.
 const DANGER=['He is not alone. You can see more orcs, and they are coming toward you. You have to do something about them first.','Now you are in real trouble. There are several orcs, they have all seen you, and they are coming closer. You have to do something about them first.'];
+// A real fight: round after round until somebody has won, or until you run.
+function startFight(s,w,random,a,text){const c=s.quest;s.fight=makeFight(s,{next:a.next,...a.fight(w,s,c)});plans(s.fight,random);return show(s,w,text,{fight:true,place:s.pos});}
+function fightTurn(s,input,w,random){
+ const c=s.quest,q=QUESTS[c.id],f=s.fight;
+ if(input.id==='flee'){const beats=runAway(s,random);settle(w,f);s.fight=null;return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
+ const [,id,t]=String(input.id).match(/^m:([a-z:]+):?(\d*)$/)||[];if(!id)throw Error('Choose an available action.');
+ const {beats,over}=round(s,w,c,id.replace(/:$/,''),Number(t||0),random);
+ if(!over)return show(s,w,beats.map(b=>b.text),{fight:true,beats,place:s.pos});
+ settle(w,f);s.fight=null;c.fought=true;c.dead=f.dead;c.fled=f.fled;pass(w,1);
+ if(over==='lost'){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,['You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{beats,place:s.pos,end:'failed'});}
+ const end=say(q.stages[c.stage].find(o=>o.fight&&o.next===f.next)?.after,w,s,c);c.stage=f.next;return show(s,w,[end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
+}
+// A failed mission has a price, and people tell you what it is.
+function failed(s,w,text,x={}){const c=s.quest,q=QUESTS[c.id],cost=q.fail?.(w,s,c);s.recent.push({id:c.id,t:w.tick,wait:24});(s.saidNo??={})[c.id]={t:w.tick,tried:true};remember(s,c,'refused');s.pos='Briarwatch';return show(s,w,[...text,...(cost?[cost]:[])],{...x,end:'abandoned',place:'Briarwatch'});}
 // People remember who helped them and who did not.
 function remember(s,c,what){const who=c.who||QUESTS[c.id].who;if(!who||who==='folk')return;const m=(s.mem??={})[who]??={helped:0,refused:0};m[what]=(m[what]||0)+1;}
 function complete(s,w,text,x){
@@ -198,13 +215,14 @@ function complete(s,w,text,x){
  return show(s,w,[...text,say(giverOf(c)?.end||q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp,level:up?p.level:undefined}});
 }
 function wake(s,w){
+ const lostQ=s.quest,cost=lostQ&&QUESTS[lostQ.id]?.fail?.(w,s,lostQ);if(cost){(s.saidNo??={})[lostQ.id]={t:w.tick,tried:true};remember(s,lostQ,'refused');}
  const p=s.player,bill=Math.floor(p.gold/4);p.gold-=bill;p.hp=p.maxHp;pass(w,24);log(w,'info','A stranger was carried into the healing house and woke up a day later.');
- return arrive(s,w,[`You wake up in the healing house, where people who are hurt are taken care of. A whole day has passed, and the village did not wait for you.${bill?` The healers take ${bill} gold for their work.`:' You have no gold, so the healers let you go for free.'}`,'You put on your boots and walk out into the street.']);
+ return arrive(s,w,[`You wake up in the healing house, where people who are hurt are taken care of. A whole day has passed, and the village did not wait for you.${bill?` The healers take ${bill} gold for their work.`:' You have no gold, so the healers let you go for free.'}`,...(cost?[cost]:[]),'You put on your boots and walk out into the street.']);
 }
 const GOODS=[['minor','potion','Healing potion',8,'Made by the witch. Heals some of your wounds.'],['greater','great','Wizard’s potion',60,'Made by the wizard. Heals all of your wounds.'],['ration','food','Food',4,'Heals a little. Orcs like it too.'],['weapon','weapon','Better weapon',40,'Made by the blacksmith. Helps in every fight.'],['armor','armor','Armor',50,'Made by the blacksmith. You get hurt less.']];
 const healPrice=s=>Math.max(2,Math.ceil((s.player.maxHp-s.player.hp)*.8));
 export function town(s,w){
- const a=s.pending,p=s.player;if(a?.type==='roll'||a?.status==='failed')return null;const home=inVillage(s.pos||'Briarwatch')&&!(a?.type==='step'&&a.kind!=='between'),hurt=p.hp<p.maxHp;
+ const a=s.pending,p=s.player;if(a?.type==='roll'||a?.type==='fight'||a?.status==='failed')return null;const home=inVillage(s.pos||'Briarwatch')&&!(a?.type==='step'&&a.kind!=='between'),hurt=p.hp<p.maxHp;
  return {shop:home?GOODS.map(([id,k,name,price,description])=>({id,name,description,price:w.shop[k]<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price,stock:w.shop[k]>0?1:0,kind:p.gear[id]===undefined?'consumable':'gear',owned:p.gear[id]===undefined?p.items[id]:p.gear[id]})):null,heal:home&&hurt?{price:healPrice(s)}:null,
   consumables:hurt?GOODS.filter(([id])=>p.items[id]>0).map(([id,,name,,description])=>({id,name,description,owned:p.items[id]})):[]};
 }
@@ -220,18 +238,19 @@ function show(s,w,narration,x={}){
  const p=s.player,q=s.quest;let action;s.turn++;if(!x.again)narration=narration.filter(Boolean).map(t=>introduce(s,t));
  if(x.end&&x.end!=='failed'&&x.end!=='quiet'||x.end==='quiet'&&!x.place)s.pos=x.end==='completed'||x.end==='quiet'?'Briarwatch':s.pos;
  if(x.step||x.keep&&s.pending?.type==='step'){if(x.step)s.pending={type:'step',...x.step};action={type:'choice',step:true,options:s.pending.opts.map(([id,label])=>({id,label}))};}
+ else if(x.fight){s.pending={type:'fight'};action=view(s);}
  else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest)};
  else if(x.fork||x.keep&&s.pending?.type==='fork'){s.pending={type:'fork'};action={type:'choice',options:[...s.fork.map(id=>({id,label:QUESTS[id].ask[0]})),{id:'decline',label:'Help neither of them'}]};}
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}
  else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);
  if(!x.again)explain(s,action,narration,['end','step'].includes(s.pending?.type)?'quiet':!q?.tried?.length);else explain(s,action,narration=[...narration],false);
- narration=pages(narration);
+ if(!(x.fight&&x.beats))narration=pages(narration);
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn,narration};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.place||(status==='quiet'?'Briarwatch':s.pos)||'Briarwatch';s.place=place;
  return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
-  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s)},action,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
+  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s)},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
 }
 const calm=(s,w)=>{if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...(s.talk.next?[]:[{id:'decline',label:'Say goodbye'}])]};
  const o=fewest(s,visitOptions(s,w).map(v=>({...v,text:v.label}))),k=o.length>4?((s.calmPage||0)*4)%o.length:0;return {type:'choice',options:[...Array.from({length:Math.min(4,o.length)},(_,i)=>{const v=o[(i+k)%o.length];return {id:v.id,label:v.label};}),...(o.length>4?[{id:'more',label:'Go somewhere else'}]:[]),{id:'decline',label:'Wait until something happens'}]};};

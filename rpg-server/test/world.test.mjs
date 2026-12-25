@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first,turn,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
+import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first,turn as turn_,sealed,upgrade} from '../lib/play.js';import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
 process.env.DEEPINFRA_API_KEY='local-only-test';
+// A player in the tests fights with any move that is ready. Every other test step sees fights as one step.
+const turn=(s,i,w,...r)=>{let x=turn_(s,i,w,...r);while(x.scene.action.type==='fight'){for(const p of x.scene.narration)assert(p&&!/undefined|NaN|null|\[object/.test(p),p);const a=x.scene.action,m=a.moves.filter(o=>!o.wait),k=m[Math.floor(Math.random()*m.length)];x=turn_(x.state,Math.random()<.02?{id:'flee'}:{id:'m:'+k.id+':'+a.foes[Math.floor(Math.random()*a.foes.length)].i},w,...r);}return x;};
 const begin=(who,w)=>{let r=first(who,w);while(r.scene.action.options?.[0]?.id==='go')r=turn(r.state,{id:'go'},w);return r;};
 const sane=w=>{const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){if(p.startsWith('out.')&&(k==='x'||k==='y'))assert(Number.isFinite(v));else if(typeof v==='number')assert(Number.isFinite(v)&&(v>=0||k==='rng'||k==='cow'||k==='quiet'||k==='since'),p+k+'='+v);else if(v&&typeof v==='object')walk(v,p+k+'.')}};walk(w,'')};
 test('the world runs for a year without breaking',()=>{for(let i=1;i<20;i++){const w=newWorld(i);for(let d=0;d<365;d++){pass(w,24);sane(w);assert(w.folk>=8&&w.orcs.n>=4)}}});
