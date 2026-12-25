@@ -217,7 +217,7 @@ export const MOMENTS=[
  [w=>w.news&&!w.news.bad&&w.tick-w.news.since<72,'Bells are ringing. A town somewhere in Veronium has beaten the orc king’s army. People who do not even like each other are hugging in the street.'],
  [w=>w.war<30,'A man has put a map of Veronium on the wall of the village hall, and he paints a town red when the orcs have taken it. He has bought a second pot of red paint.'],
  [w=>w.war>70,'“They are losing!” a child shouts, and runs through the street with a wooden sword. For once, it might be true. The orc king has had a bad month.'],
- [w=>w.wizard.home&&w.witch.at==='home','The witch and the wizard come around the same corner. They stop. “Hello,” she says. “Yes,” he says. Then both of them turn around and go back the way they came.'],
+ [(w,s)=>!s.saw&&(s.turn||0)>40&&w.wizard.home&&w.witch.at==='home','The witch and the wizard come around the same corner. They stop. “Hello,” she says. “Yes,” he says. Then both of them turn around and go back the way they came.'],
  [w=>w.undead>=2&&w.undead<5&&night(w),'At night, somebody walks along the wall. The guard says good evening. Then he sees that it is somebody he buried last week.'],
  [w=>(w.griffins?.n||0)>=6&&day(w),'A griffin flies over the village with something big in its claws. It is a cow, and she looks very surprised.'],
  [w=>w.dragon.full>=85,'Nobody can use the mountain road today. The dragon is lying across it, asleep, and nobody wants to be the one who wakes her up.'],

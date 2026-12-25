@@ -145,11 +145,6 @@ function sendTeam(w){
 }
 export function kill(w,n){n=Math.min(n,Math.max(0,w.orcs.n-4));w.orcs.n-=n;w.field.scrap+=n;w.field.since=w.tick;w.graves=Math.min(40,(w.graves||0)+n);return n;}
 export const witchGone=w=>!['home','woods'].includes(w.witch.at);
-// The witch and the wizard were in love once. Now they stay out of each other's way, but sometimes one of them needs something that only the other one has.
-function exesDay(w){
- if(w.exes&&w.tick-w.exes.since>72)w.exes=null;
- if(!w.exes&&w.wizard.home&&w.witch.at==='home'&&w.tick-(w.exesLast??-999)>240&&chance(w,.09)){w.exes={since:w.tick,from:chance(w,.5)?'witch':'wizard'};w.exesLast=w.tick;}
-}
 // The witch is smart. She stays home when it is too dangerous, and she is careful after something went wrong.
 function witchDay(w){
  const h=w.tick%24,x=w.witch;if(witchGone(w))return;
@@ -264,7 +259,7 @@ export function hour(w){
  if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;const h=w.tick%24;dragonHour(w);
  if(h===6)dawn(w);if(h===7){assign(w);wizardDay(w);rescues(w);}if(h===8)sendTeam(w);
  if(h===5)orcMorning(w);if(h===9||h===15)warriorMorning(w,h===15);if(h===23)orcNight(w);if(h===2)undeadNight(w);walkAll(w,arrive);
- if(h===12)exesDay(w);witchDay(w);if(h===10)boyDay(w);
+ w.exes=null;witchDay(w);if(h===10)boyDay(w);
  if(h===12&&!w.mine.afraid)w.smith.iron=Math.min(30,w.smith.iron+Math.round(w.miners*.4));
  if(h===14&&smithWorks(w)){if(w.smith.iron>=2){w.smith.iron-=2;w.gear=Math.min(100,w.gear+5);if(chance(w,.3)&&w.shop.weapon<3)w.shop.weapon++;else if(chance(w,.3)&&w.shop.armor<2)w.shop.armor++;w.smith.idle=false;}else if(!w.smith.idle){w.smith.idle=true;log(w,'bad','The blacksmith ran out of iron and had to stop working.');}}
  if(h===13)griffinDay(w);if(h===22)spiderNight(w);

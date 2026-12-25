@@ -18,7 +18,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B70',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B71',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -65,7 +65,8 @@ function quiet(s,w,before){
  // A quiet day is nice once in a while. Most of the time, the story moves on to the next real problem.
  s.sinceQuiet??=0;if(s.sinceQuiet<5){let h=0;while(h<240&&!(h>=3&&REAL(s,w))){pass(w,1);h++;}if(REAL(s,w))return arrive(s,w,[...before,[DAYS(h),moment(s,w)].filter(Boolean).join(' ')]);}
  s.sinceQuiet=0;s.quest=null;return show(s,w,[...before,moment(s,w)||CALM[(s.calm||0)%CALM.length]],{end:'quiet'});}
-function moment(s,w){const seen=s.seen??=[],l=MOMENTS.map((m,i)=>[m,i]).filter(([m,i])=>m[0](w)&&!seen.includes(i));if(!l.length)return '';const [m,i]=l[Math.floor(Math.random()*l.length)];seen.push(i);if(seen.length>7)seen.shift();return m[1];}
+function moment(s,w){const seen=s.seen??=[],l=MOMENTS.map((m,i)=>[m,i]).filter(([m,i])=>m[0](w,s)&&!seen.includes(i));if(!l.length)return '';const [m,i]=l[Math.floor(Math.random()*l.length)];seen.push(i);if(/around the same corner/.test(m[1]))s.saw=true; // you see this once, and nobody explains it
+ if(seen.length>7)seen.shift();return m[1];}
 const stageOf=s=>s.quest.trouble?TROUBLE:QUESTS[s.quest.id].stages[s.quest.stage];
 // What each class can do in every quest. The player is told what it does, never the numbers.
 const cls=s=>s.identity.className;
