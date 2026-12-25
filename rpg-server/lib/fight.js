@@ -18,16 +18,23 @@ const FOES={
  spar:{names:['the tall warrior','the bearded warrior','the young warrior'],attacks:[[6,'Wooden sword'],[4,'Kick'],[8,'Charge'],[6,'Push']]}
 };
 // Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.
+// A boss. Same buttons, same rules. But his bar is longer than the screen, there is no way out, and everybody hits harder.
+const BOSS={name:'the old blacksmith',intro:'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist']};
+export function makeBoss(s){const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+(p.gear.weapon?1:0),max=Math.round(hit*BOSS_HITS);
+ return {v:3,n:1,kind:'spar',boss:true,practice:true,L,side:0,friends:[],dead:0,i:0,left:0,tough:0,foe:{name:BOSS.name,hp:max,max,span:Math.round(max*.5)},intro:BOSS.intro};}
+export const BOSS_HITS=9;
+// Whoever is losing fights harder. That is why nobody knows who will win until the end.
+const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
 const newFoe=(kind,i,L,n,t=0)=>{const hp=Math.round((9+L*1.9)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0);return {name:FOES[kind].names[i%FOES[kind].names.length],hp,max:hp};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0}){
  const L=s.player.level,share=friends.length?Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} take on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
-const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
+const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.span||f.foe.max,...(f.boss?{boss:true}:{})});
 export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<=p.maxHp/2&&(p.items.minor>0||p.items.greater>0);
  const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc');
- return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label})),potion:potion?{label:'Drink a potion'}:null,flee:f.practice?'Stop':'Run away'};
+ return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label})),potion:potion?{label:'Drink a potion'}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
 // One round. Every beat is one short line, with the health of both sides after it.
 export function round(s,w,c,id,r){
@@ -39,13 +46,13 @@ export function round(s,w,c,id,r){
   if(m.guard){if(guarded&&v<=5)say('It does not work twice in a row.');else{block=true;f.guarded=true;}}
   else if(m.bribe){p.gold-=m.cost;if(v>=9){f.foe.hp=0;f.paid=(f.paid||0)+1;say(`${cap(f.foe.name)} takes the money and leaves!`,{hit:true});}else say('He takes the money. But he stays.');}
   else if(v<=missAt(m.die))say('You miss!');
-  else{const n=Math.round((v+bonus+(v===m.die?2:0))*(f.power?1.5:1));f.foe.hp-=n;f.power=false;say(v===m.die?'A perfect hit!':n>=f.foe.max*.4?'That really hurt him!':n>=f.foe.max*.2?'It hits him hard.':'It only hurts him a little.',{hit:true});}
+  else{const n=Math.round((v+bonus+(v===m.die?2:0))*(f.power?f.boss?2.2:1.5:1)*(f.boss?behind(p.hp/p.maxHp,f.foe.hp/f.foe.max):1)),far=f.boss&&f.foe.hp-n>f.foe.span,part=f.foe.span||f.foe.max;f.foe.hp-=n;f.power=false;say(v===m.die?'A perfect hit!':far?'It hits him.':n>=part*.4?'That really hurt him!':n>=part*.2?'It hits him hard.':'It only hurts him a little.',{hit:true});}
  }
  if(f.foe.hp>0){
-  const [d,name]=pick(FOES[f.kind].attacks,r),v=r(d);say(`${cap(f.foe.name)} uses ${name}!`);
+  const [d,name]=f.boss?[10,pick(BOSS.attacks,r)]:pick(FOES[f.kind].attacks,r),v=r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block){f.power=true;say('You block it! Your next hit will be stronger.');}
   else if(v<=missAt(d))say('He misses!');
-  else{const n=Math.max(1,v+Math.floor(f.L*.45+(f.tough||0)*.4)-(p.gear.armor?1:0)-(cls==='Warrior'?1:0));p.hp=Math.max(0,p.hp-n);say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
+  else{const n=f.boss?Math.round(p.maxHp*(.05+.036*v)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,v+Math.floor(f.L*.45+(f.tough||0)*.4)-(p.gear.armor?1:0)-(cls==='Warrior'?1:0));p.hp=Math.max(0,p.hp-n);say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){f.dead++;if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);

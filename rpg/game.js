@@ -157,7 +157,7 @@ let fightRun=0;
 function setHealth(hp,max){$('health').textContent='♥ '+hp+'/'+max+(hp<=3?' · Critical':'');$('health').classList.toggle('critical',hp<=3)}
 function fightBars(foe,hp,max){
  const box=el('div',null,'bars'),make=()=>{const r=el('div',null,'bar-row'),n=el('strong'),t=el('div',null,'bar'),f=el('span');t.append(f);r.append(n,t);box.append(r);return {n,f}},a=make(),b=make();b.n.textContent='You';
- const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));w.f.style.width=p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
+ const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));if(w===a)a.f.parentNode.classList.toggle('endless',!!foe.boss);w.f.style.width=w===a&&foe.boss&&p<1?'calc('+p+' * (100% - 100vw + 18px))':p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
  box.update=(foe,hp)=>{a.n.textContent=foe.name;set(a,foe.hp,foe.max);set(b,hp,max);setHealth(hp,max)};box.update(foe,hp);return box;
 }
 async function playBeats(scene,done){
@@ -173,7 +173,7 @@ function renderFight(a,area){
  if(game.beats?.length)story.querySelector('p').textContent='What do you do?';
  for(const m of a.moves){const b=el('button',null,'choice');b.append(el('span',m.label,'choice-label'));b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
  const extra=el('div',null,'choice-extra');if(a.potion){const b=el('button',a.potion.label,'secondary');b.onclick=()=>advance({id:'m:potion'});extra.append(b)}
- const f=el('button',a.flee,'secondary');f.onclick=()=>advance({id:'flee'});extra.append(f);area.append(extra);
+ if(a.flee){const f=el('button',a.flee,'secondary');f.onclick=()=>advance({id:'flee'});extra.append(f)}if(extra.childNodes.length)area.append(extra);
 }
 function narrationError(scene,e){hideLoading();playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.remove('hidden');$('readVoice').classList.remove('hidden');$('voiceNotice').textContent=voiceName(voice)+' could not play. Retry, choose another narrator, or read instead.';$('voiceNotice').classList.remove('hidden');$('retryVoice').onclick=()=>narrate(scene);$('readVoice').onclick=()=>{chooseVoice('off');stopAudio();readPages(scene,pageAt)}}
 async function narrate(scene){

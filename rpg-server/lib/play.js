@@ -11,10 +11,10 @@ import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
 import {plain} from './price.js';
-import {makeFight,view,round,runAway,settle} from './fight.js';
+import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B56',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B57',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -200,7 +200,7 @@ function startFight(s,w,a,text){const c=s.quest;s.fight=makeFight(s,w,{next:a.ne
 function fightTurn(s,input,w,random){
  const c=s.quest,f=s.fight;
  if(f?.v!==3){if(f?.practice)return practiceOver(s,w,[]);s.fight=null;s.player.hp=s.player.maxHp;const a=c&&QUESTS[c.id].stages[c.stage]?.find(o=>o.fight&&o.next===f?.next);return a?startFight(s,w,a,['You take a deep breath, and you start again.']):arrive(s,w,[]);} // a fight that began under the old rules starts over
- if(input.id==='flee'){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);s.fight=null;return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
+ if(input.id==='flee'&&!f.boss){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);s.fight=null;return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
  const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
  const {beats,over}=round(s,w,c,id,random);
  if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:f.practice?YARD:s.pos});
@@ -210,14 +210,16 @@ function fightTurn(s,input,w,random){
  const q=QUESTS[c.id],end=say(q.stages[c.stage].find(o=>o.fight&&o.next===f.next)?.after,w,s,c);c.stage=f.next;return show(s,w,[f.news,end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
 }
 // The training yard. The warriors practice there with wooden swords, and you can join them whenever you want.
-const YARD='The training yard',YARD_OPTS=[['spar1','Fight one warrior'],['spar3','Fight three warriors, one after the other'],['leave','Go back to the village']];
+const YARD='The training yard',YARD_OPTS=[['spar1','Fight one warrior'],['spar3','Fight three warriors, one after the other'],['boss','Fight the old blacksmith'],['leave','Go back to the village']];
 function practice(s,w,input){
  if(input.id==='leave'){s.yard=false;return stay(s,w);}
+ if(input.id==='boss'){s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeBoss(s);return show(s,w,[s.fight.intro],{fight:true,place:YARD});}
  const n=Number(String(input.id).slice(4));if(![1,3].includes(n))throw Error('Choose an available action.');
  s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeFight(s,w,{kind:'spar',n,practice:true,tough:(n===1?5:0)+((s.arena??={})[n]||0)});return show(s,w,['Somebody throws you a wooden sword. '+s.fight.intro],{fight:true,place:YARD});
 }
 function practiceOver(s,w,beats,over){
- const n=s.fight?.n===3?3:1;if(over){s.arena??={};s.arena[n]=Math.max(-5,Math.min(30,(s.arena[n]||0)+(over==='won'?1:-1)));} // the warriors learn how good you are
+ const n=s.fight?.n===3?3:1,boss=s.fight?.boss;if(boss&&over){s.fight=null;s.player.hp=Math.max(1,s.hpBefore||s.player.hp);pass(w,1);s.yard=true;return show(s,w,[(over==='won'?'For a moment, nobody says anything. Then the old man picks up his hammer again. “Good,” he says.':'The old man holds out his hand and pulls you up. “Not yet,” he says.')+' It was only practice, so you are as healthy as before.'],{beats,end:'quiet',place:YARD});}
+ if(over){s.arena??={};s.arena[n]=Math.max(-5,Math.min(30,(s.arena[n]||0)+(over==='won'?1:-1)));} // the warriors learn how good you are
  s.fight=null;s.player.hp=Math.max(1,s.hpBefore||s.player.hp);pass(w,1);s.yard=true;
  return show(s,w,[(over==='won'?pick_(['The warriors clap. One of them pays another one, very quietly.','“Again!” shouts the blacksmith’s boy. He has been watching the whole time.','“I let you win,” says the last one. Nobody believes him.'],s):over==='lost'?pick_(['You are lying on your back. A hand comes down and pulls you up. “Again?” somebody asks.','“You were thinking,” says one of the warriors. “Do not think.”'],s):'You put the wooden sword down.')+' It was only practice, so you are as healthy as before.'],{beats:beats.length?beats:undefined,end:'quiet',place:YARD});
 }
