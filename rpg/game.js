@@ -52,7 +52,7 @@ function syncMusic(){
   $('musicVolume').value=String(musicVolume);$('musicPercent').textContent=musicVolume+'%';
   const button=$('musicToggle'),paused=silent||music.paused;
   button.setAttribute('aria-pressed',String(paused));button.setAttribute('aria-label',paused?'Play music':'Mute music');
-  button.title=paused?'Play music':'Mute music';button.textContent=paused?'♫̸':'♫';
+  button.title=paused?'Play music':'Mute music';button.textContent='♫';
   try{localStorage.setItem('veronium-rpg-music-volume',String(musicVolume));localStorage.setItem('veronium-rpg-music-muted',String(musicMuted))}catch{}
 }
 function startMusic(){

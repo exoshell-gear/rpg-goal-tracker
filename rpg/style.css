@@ -45,3 +45,5 @@
 @media (prefers-reduced-motion:reduce){.shake{animation:none}}
 .bars{display:grid;gap:10px;margin:4px 0 22px}.bar-row{display:grid;gap:5px}.bar-row strong{font:600 14px Inter,system-ui,sans-serif}.bar{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden}.bar span{display:block;height:100%;border-radius:6px;background:#2dff7f;transition:width .5s ease-out,background .3s}.bar .mid{background:#e6c068}.bar .low{background:#ff6b6b}
 .trophy{padding:10px 0 10px 14px;border-left:3px solid #e6c068;margin:0 0 12px}.trophy p{margin:4px 0 0;opacity:.85}
+
+#musicToggle[aria-pressed=true]{color:var(--muted2);background-image:linear-gradient(to top right,transparent 47%,currentColor 47%,currentColor 52%,transparent 52%)}
