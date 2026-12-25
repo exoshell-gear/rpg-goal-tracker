@@ -14,7 +14,7 @@ import {plain} from './price.js';
 import {makeFight,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B53',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B54',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -199,14 +199,14 @@ const DANGER=['He is not alone. You can see more orcs, and they are coming towar
 function startFight(s,w,a,text){const c=s.quest;s.fight=makeFight(s,w,{next:a.next,...a.fight(w,s,c)});return show(s,w,[...text,s.fight.intro],{fight:true,place:s.pos});}
 function fightTurn(s,input,w,random){
  const c=s.quest,f=s.fight;
- if(f?.v!==2){s.fight=null;s.player.hp=s.player.maxHp;const a=c&&QUESTS[c.id].stages[c.stage]?.find(o=>o.fight&&o.next===f?.next);return a?startFight(s,w,a,['You take a deep breath, and you start again.']):arrive(s,w,[]);} // a fight that began under the old rules starts over
+ if(f?.v!==3){if(f?.practice)return practiceOver(s,w,[]);s.fight=null;s.player.hp=s.player.maxHp;const a=c&&QUESTS[c.id].stages[c.stage]?.find(o=>o.fight&&o.next===f?.next);return a?startFight(s,w,a,['You take a deep breath, and you start again.']):arrive(s,w,[]);} // a fight that began under the old rules starts over
  if(input.id==='flee'){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);s.fight=null;return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
  const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
  const {beats,over}=round(s,w,c,id,random);
- if(!over)return show(s,w,[beats.map(b=>b.text+(b.then?' '+b.then:'')).join(' ')],{fight:true,beats,place:s.pos});
+ if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:s.pos});
  if(f.practice)return practiceOver(s,w,beats,over);
  settle(w,f);s.fight=null;c.fought=true;c.dead=f.dead-(f.paid||0);c.fled=f.paid||0;pass(w,1);
- if(over==='lost'){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,['You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{beats,place:s.pos,end:'failed'});}
+ if(over==='lost'){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,['Everything goes dark.'],{beats,place:s.pos,end:'failed'});}
  const q=QUESTS[c.id],end=say(q.stages[c.stage].find(o=>o.fight&&o.next===f.next)?.after,w,s,c);c.stage=f.next;return show(s,w,[f.news,end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
 }
 // The training yard. The warriors practice there with wooden swords, and you can join them whenever you want.

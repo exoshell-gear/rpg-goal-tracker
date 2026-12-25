@@ -152,25 +152,26 @@ function readPages(scene,from=0){
   area.replaceChildren(b);area.classList.remove('hidden');b.focus({preventScroll:true});
 }
 function finishNarration(scene,full=true){hideLoading();if(full)showPage(scene,scene.narration.length-1);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;showPage(game,game.narration.length-1);renderAction()}}
-// Combat: one moment, one die, one line. Then the next one.
+// Combat, like a Pokemon battle: two health bars, one short line at a time, and then your attacks.
 let fightRun=0;
-const SHAPES={4:'M50 8 94 86H6z',6:'M14 14H86V86H14z',8:'M50 4 92 50 50 96 8 50z',10:'M50 4 94 44 50 96 6 44z',12:'M50 5 95 38 78 92H22L5 38z'};
-function fightDie(d){if(d===20)return dieFace('?');const x=el('div',null,'die');x.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="'+SHAPES[d]+'"/></svg>';x.append(el('span','?','die-number'));return x}
 function setHealth(hp,max){$('health').textContent='♥ '+hp+'/'+max+(hp<=3?' · Critical':'');$('health').classList.toggle('critical',hp<=3)}
+function fightBars(foe,hp,max){
+ const box=el('div',null,'bars'),make=()=>{const r=el('div',null,'bar-row'),n=el('strong'),t=el('div',null,'bar'),f=el('span');t.append(f);r.append(n,t);box.append(r);return {n,f}},a=make(),b=make();b.n.textContent='You';
+ const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));w.f.style.width=p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
+ box.update=(foe,hp)=>{a.n.textContent=foe.name;set(a,foe.hp,foe.max);set(b,hp,max);setHealth(hp,max)};box.update(foe,hp);return box;
+}
 async function playBeats(scene,done){
- const run=++fightRun,area=$('actionArea'),story=$('storyText');stopAudio();hideLoading();area.classList.remove('hidden');
- const wait=async ms=>{await sleep(ms);return run===fightRun};
- for(const b of scene.beats){area.replaceChildren();
-  if(b.go)story.replaceChildren(el('p',b.go));
-  if(b.die){const d=fightDie(b.die.d),n=d.querySelector('.die-number');d.classList.add('tumbling');area.append(d);if(!await wait(250+b.go.length*14))return;for(let i=0;i<8;i++){n.textContent=1+Math.floor(Math.random()*b.die.d);if(!await wait(75))return}
-   n.textContent=b.die.v;d.classList.remove('tumbling');d.classList.add('landed');d.setAttribute('role','status');d.setAttribute('aria-label','Rolled '+b.die.v);if(!await wait(450))return}
-  story.replaceChildren(el('p',b.text+(b.then?' '+b.then:'')));setHealth(b.hp,scene.character.maxHp);
-  if(b.shake&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const g=$('game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake')}
-  if(b===scene.beats.at(-1))break;if(!await wait(900+(b.text.length+(b.then||'').length)*22))return}
- if(run===fightRun)done();
+ const run=++fightRun,story=$('storyText'),max=scene.character.maxHp,line=el('p','','fight-line');stopAudio();hideLoading();$('actionArea').replaceChildren();
+ const before=story.querySelector('.bars'),first=scene.beats[0],bars=before||fightBars(first.foe,first.hp,max);story.replaceChildren(bars,line);
+ for(const b of scene.beats){line.textContent=b.text;bars.update(b.foe,b.hp);
+  if((b.shake||b.hit)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const g=b.shake?$('game'):bars.firstChild;g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake')}
+  await sleep(850+b.text.length*16);if(run!==fightRun)return}
+ done();
 }
 function renderFight(a,area){
- for(const m of a.moves.slice(0,3)){const b=el('button',null,'choice');b.append(el('span',m.label,'choice-label'),el('span',typeof m.die==='number'?'d'+m.die:'→','arrow'));b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
+ const story=$('storyText');if(!story.querySelector('.bars'))story.prepend(fightBars(a.foe,game.character.hp,game.character.maxHp));
+ if(game.beats?.length)story.querySelector('p').textContent='What do you do?';
+ for(const m of a.moves){const b=el('button',null,'choice');b.append(el('span',m.label,'choice-label'));b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
  const extra=el('div',null,'choice-extra');if(a.potion){const b=el('button',a.potion.label,'secondary');b.onclick=()=>advance({id:'m:potion'});extra.append(b)}
  const f=el('button',a.flee,'secondary');f.onclick=()=>advance({id:'flee'});extra.append(f);area.append(extra);
 }
