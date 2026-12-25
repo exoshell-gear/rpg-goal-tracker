@@ -88,7 +88,7 @@ export const REAL_MEET=[
         ['Ask them how the war is going',(s,w)=>w.war>=60?'“Better,” says the first one. “We have won a few times. People are starting to plant things again.”':w.war<=40?'“Badly,” says the first one. “There were more of us when we started.”':'“Some days we win,” says the first one. “Some days they do.”']]}
 ];
 export const eventOf=e=>typeof e==='string'?REAL_MEET[Number(e.slice(1))]:MEET[e];
-function real(s,w,from,to){
+export function real(s,w,from,to){
  const a=MAP[spot(from)],b=MAP[spot(to)],L=(b.x-a.x)**2+(b.y-a.y)**2||1;
  const near=p=>{const t=Math.max(.15,Math.min(1,((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/L));return Math.hypot(a.x+t*(b.x-a.x)-p.x,a.y+t*(b.y-a.y)-p.y)<.45;};
  for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;return {event:'r'+i,text:m.text(w,p)};}}

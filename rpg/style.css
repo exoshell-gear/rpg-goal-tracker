@@ -102,3 +102,8 @@
 .carry{display:flex;gap:8px;margin-top:12px}.carry button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:76px;min-height:48px;padding:8px 12px;font-weight:700}.carry .ic{width:24px;height:24px;color:#8fe0c0}.carry .greater .ic{color:var(--gold)}.carry .ration .ic{color:#d9a56b}
 .head-side .health .ic{color:#ff8080}.head-side .potions .ic{color:#8fe0c0}.head-side .gold .ic{color:#e9c27a}
 .playing .in-village .location{grid-row:auto;order:0}.playing .in-village .village-title{grid-row:2}.in-village .story-area:has(.story-text:empty){display:none}.in-village .actions{margin-top:10px}
+
+/* A fight: whose turn it is, what each attack is good for, and one big button for the light. */
+.whose-turn{display:block;font:600 14px Inter,system-ui,sans-serif;color:var(--green);margin:0 0 8px}.whose-turn.foe{color:#ff8f8f}
+.move-hint{float:right;margin-left:12px;font:400 14px/1.6 Inter,system-ui,sans-serif;color:var(--muted,#a3bfb0)}
+.light-stop.done{pointer-events:none;background:transparent;border:1px solid #ffffff22;color:var(--text)}

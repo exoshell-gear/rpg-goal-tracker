@@ -5,6 +5,7 @@ import {upToYou,speed,words,HITS,slots,room} from './skill.js';
 import {stake} from './stakes.js';
 import {PASSING} from './elves.js';
 import {overhead} from './overhead.js';
+import * as X from './explore.js';
 import {nearVillage} from './dead.js';
 import {greedy,GREED,RISK,heat} from './greed.js';
 import {packs,trip,ask,result,KIT} from './pack.js';
@@ -24,14 +25,14 @@ import {TROUBLE,chased,bridge} from './trouble.js';
 import {learn,introduce,explain,fewest} from './know.js';
 import {asks,giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
-import {inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
+import {real,inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
 import {plain} from './price.js';
 import {trophy} from './trophies.js';
 import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B83',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B84',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -95,13 +96,15 @@ export function turn(s,input,w,random=rollDie){
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
  if(s.pending?.type==='fork'||s.pending?.kind==='between')return hub(s,w); // saves from before the village showed its problems
  if(s.quest&&QUESTS[s.quest.id]?.live&&!s.quest.live){const c=s.quest,went=c.went;QUESTS[c.id].start(w,s,c);c.went=went;c.trouble=false;c.tried=[];if(s.pending?.type!=='fight')return show(s,w,[c.id==='spiders'?'You stop for a moment and think. You still do not know where the spiders live.':'You stop for a moment and think.']);if(c.id==='spiders'){c.front='nest';c.near=6;}else c.front=c.id==='griffin'?'face':'see';} // a save from before the spiders were real
- if(s.pending?.type==='fight')return fightTurn(s,input,w,random);
+ if(s.pending?.type==='fight')return s.fight?.wild?wildFight(s,input,w,random):fightTurn(s,input,w,random);
+ if(s.pending?.type==='wildroll')return wildRoll(s,w,random);
  if(input.id==='buy')return service(s,{shop:'witch'},w);
  if(s.pending?.type==='offer'&&!input.shop&&!input.useItem&&!input.heal){if(!['accept','decline'].includes(input.id))throw Error('Choose an available action.');s.pending={type:'choice'};if(input.id==='accept')return show(s,w,[s.quest.quiet?'You stay. What do you do?':'What do you want to do first?']);}
  if(s.pending?.type==='pack')return unpack(s,input,w,random);
  if(s.pending?.type==='step'&&!input.shop&&!input.useItem&&!input.heal){
   const d=s.pending;if(!d.opts.some(o=>o[0]===input.id))throw Error('Choose an available action.');
   if(d.kind==='arrive')return hub(s,w);
+  if(d.kind==='wild')return wild(s,w,random,d,input.id);
   if(d.kind==='greed')return greedTurn(s,w,random,input.id);
   if(d.kind==='lair')return lair(s,w,input.id);
   if(d.kind==='bodies'){const b=bodiesNear(w,s.pos);if(input.id==='bury'&&b){pass(w,3);bury(w,b);s.sawDead=w.tick;return show(s,w,['You take a shovel from a broken cart and start to dig. It takes three hours. At the end you say something, because somebody should.'],{step:d.next,place:s.pos});}return show(s,w,[b?'You walk around them, and you try not to look at their faces.':'Somebody has already buried them.'],{step:d.next,place:s.pos});}
@@ -140,6 +143,7 @@ export function turn(s,input,w,random=rollDie){
   if(a.status==='quiet'&&String(input.id).startsWith('v:')){const id=input.id.slice(2);if(!VISITS[id]?.ok(w))return show(s,w,['Nobody is there right now.'],{end:'quiet'});const text=visit(s,w,id);if(!TALKS[id])return show(s,w,[text],{end:'quiet'});s.talk={who:id,asked:[],next:null};pass(w,1);const own=THEIRS[id]?.find(q=>open_(s,w,q));if(own)s.talk.offer={id:own,label:sign(w,own)[1].replace(/^(Talk to|Sit down with|Ask about the dragon).*/,'Ask what is wrong')};return show(s,w,[text],{end:'quiet',place:TALKS[id].place});}
   if(a.status==='quiet'&&input.id==='decline'){return hub(s,w);}
   if(a.status==='quiet'&&input.id==='look')return hub(s,w);
+  if(a.status==='quiet'&&input.id==='explore'){s.talk=null;return show(s,w,['Where do you want to go?'],{step:{kind:'wild',at:'ask',opts:X.ASK},place:'Briarwatch'});}
   if(input.id!=='return'&&input.id!=='village')throw Error('Choose an available action.');
   if(a.status==='failed')return wake(s,w);
   return hub(s,w); // nobody can push the clock of the world
@@ -291,7 +295,7 @@ function fightTurn(s,input,w,random){
  if(f?.v!==3){if(f?.practice)return practiceOver(s,w,[]);s.fight=null;s.player.hp=s.player.maxHp;const a=c&&QUESTS[c.id].stages[c.stage]?.find(o=>o.fight&&o.next===f?.next);return a?startFight(s,w,a,['You take a deep breath, and you start again.']):arrive(s,w,[]);} // a fight that began under the old rules starts over
  if(input.id==='flee'&&!f.boss){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);s.fight=null;if(f.next==='@trouble'){c.trouble=false;return show(s,w,[bridge(c,true)],{beats,place:s.pos});}return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
  const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
- const {beats,over}=round(s,w,c,id,random);
+ const {beats,over}=round(s,w,c,id,random,input.hit);
  if(f.boss==='dragon'){if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:s.pos});s.fight=null;s.lostTo='dragon-fight';return show(s,w,['Everything goes white.'],{beats,place:s.pos,end:'failed'});}
  if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:f.practice?YARD:s.pos});
  if(f.practice)return practiceOver(s,w,beats,over);
@@ -323,10 +327,59 @@ const pick_=(l,s)=>l[(s.turn||0)%l.length];
 const q0=c=>QUESTS[c.id];
 // If you stand and fight, it is worth something. You learn from it, and they do not need their things anymore.
 function loot(s,f,random,outside){
- if(f.practice||f.boss)return '';const p=s.player,tiny=f.kind==='spider',n=tiny?2:f.i+1,gold=n*(2+random(4))+Math.floor(f.L/2);p.gold+=gold;const got=[gold+' gold'],luck=random(100);
+ if(f.practice||f.boss)return '';const p=s.player,tiny=['spider','imp'].includes(f.kind),n=tiny?2:f.i+1,gold=n*(2+random(4))+Math.floor(f.L/2);p.gold+=gold;const got=[gold+' gold'],luck=random(100);
  let full='';const found=(k,name)=>{if(room(p)>0){p.items[k]++;got.push(name);return;}full=p.hp<p.maxHp?` There is ${name} too. You cannot carry any more, so you drink it right away.`:` There is ${name} too, but you cannot carry any more, so you leave it there.`;if(p.hp<p.maxHp)p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);};
  if(luck<=30)found('minor','a healing potion');else if(luck<=50){p.items.ration++;got.push('some food');}else if(luck<=52)found('greater','a small bottle that looks very expensive');
- const up=gainXp(p,15*n);return `${tiny&&outside?'There is an old bag lying in the grass. In it you':tiny?'An old bag is hanging in the web. In it you':f.kind==='griffin'?'You look into the nest. Between the bones you':`You look through ${n>1?'their':'his'} pockets and`} find ${got.join(' and ')}.${full}${up?` You have learned something in this fight. You are level ${p.level} now.`:''}`;
+ const up=gainXp(p,15*n);return `${f.kind==='imp'?'They have dropped a small bag, and it is full of other people’s things. In it you':f.wild&&f.kind==='griffin'?'It flies away, and it does not look back. Where it was standing, you':tiny&&outside?'There is an old bag lying in the grass. In it you':tiny?'An old bag is hanging in the web. In it you':f.kind==='griffin'?'You look into the nest. Between the bones you':`You look through ${n>1?'their':'his'} pockets and`} find ${got.join(' and ')}.${full}${up?` You have learned something in this fight. You are level ${p.level} now.`:''}`;
+}
+// Exploring. Nothing here moves the clock of the world, so everybody can stay out for as long as they are brave.
+const ONWARD=[['further','Go further'],['home','Go home']];
+const onward=(s,w,text,x={})=>show(s,w,text,{...x,step:{kind:'wild',at:'next',opts:ONWARD},place:X.WHERE[s.out.to]});
+function wildHome(s,w,why){const o=s.out,n=o?s.player.gold-o.gold:0;s.out=null;return hub(s,w,[why||(!o||o.n<1?'':n>0?`You come home with ${n} gold more than before.`:n<0?`You come home with ${-n} gold less than before.`:'You come home, and your pockets are as full as they were before.')]);}
+function wild(s,w,random,d,id){
+ if(d.at==='ask'){if(id==='back')return hub(s,w);s.out={to:id,n:0,gold:s.player.gold};s.pos=X.WHERE[id];return wildNext(s,w,true);}
+ const o=s.out,place=X.WHERE[o?.to];if(!o)return hub(s,w);
+ if(d.at==='next')return id==='home'?wildHome(s,w):wildNext(s,w);
+ if(d.at==='foe'){
+  if(id==='fight')return wildStart(s,w,d.foe,[]);
+  const rare=d.foe==='captain',won=random(20)>=(rare?12:8)-Math.floor((s.player.skills?.wits||0)/2),[a,b]=X.sneaked[d.foe];
+  return won?onward(s,w,[a]):wildStart(s,w,d.foe,[b]);}
+ if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
+ if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,['You walk around them, and you try not to look at their faces.']);}
+ if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
+ if(d.at==='hoard'){const h=X.HOARDS.find(h=>h.id===d.id),pay=()=>{const n=d.n*(5+random(4)+Math.floor(s.player.level/2));s.player.gold+=n;return n;};
+  if(id==='stop'){const n=pay();gainXp(s.player,5*d.n);return onward(s,w,[h.out,`Everything together is worth ${n} gold.`]);}
+  if(random(20)<=RISK[d.heat]){d.n=Math.floor(d.n/2);const n=pay();s.player.hp=Math.max(1,s.player.hp-Math.round(s.player.maxHp*.15));return onward(s,w,[h.bad,n?`You still have ${n} gold.`:'']);}
+  const g=h.got[(d.n+(d.seed||0))%h.got.length],heat_=heat(d.heat,random(20));return show(s,w,[g,h.warn[heat_]],{step:{...d,n:d.n+1,heat:heat_,opts:[['one',h.more],['stop',h.stop]]},place});}
+}
+function wildNext(s,w,first){
+ const o=s.out,place=X.WHERE[o.to],lead=first?'':X.deeper(s);o.n++;
+ const b=!o.dead&&bodiesNear(w,place);if(b){o.dead=true;const n=b.us+b.orc;return show(s,w,[lead,`${word(n)} ${n===1?'dead body is':'dead bodies are'} lying in the grass. Nobody has buried ${n===1?'it':'them'}.`],{step:{kind:'wild',at:'dead',opts:[['bury',n===1?'Bury it':'Bury them'],['go','Walk on']]},place});}
+ const m=Math.random()<.4?real(s,w,'Briarwatch',place):null;if(m)return show(s,w,[lead,m.text],{step:{kind:'wild',at:'real',event:m.event,opts:eventOf(m.event).opts.map((x,i)=>['e'+i,x[0]])},place});
+ const x=Math.random(),h=x>=.52&&x<.66?X.hoard(s):null,t=x>=.52&&!h?X.thing(s):null;
+ if(h)return show(s,w,[lead,h.first],{step:{kind:'wild',at:'hoard',id:h.id,n:1,heat:0,seed:Math.floor(Math.random()*4),opts:[['one',h.more],['stop',h.stop]]},place});
+ if(t)return show(s,w,[lead,t.text],{step:{kind:'wild',at:'thing',id:t.id,opts:t.opts.map((p,i)=>['e'+i,p.label])},place});
+ const k=X.foe(s,w);if(k==='dragon'){count(s,'dragon');s.out=null;s.dragon={...s.dragon,t:w.tick};return enter(s,w,'lost',[lead]);}
+ return show(s,w,[lead,X.start(k,s)],{step:{kind:'wild',at:'foe',foe:k,opts:[['fight',k==='griffin'?'Fight the griffin':k==='captain'?'Fight the captain of the orcs':'Fight'],['sneak',X.sneak[k]]]},place});
+}
+const count=(s,k)=>{(s.foes??={})[k]=(s.foes[k]||0)+1;if(Object.values(s.foes).reduce((a,b)=>a+b,0)>60)for(const x in s.foes)s.foes[x]=Math.round(s.foes[x]/2);};
+function wildStart(s,w,k,lead){s.fight=k==='captain'?makeBoss(s,'captain'):makeFight(s,w,{kind:k,n:X.howMany(k,s),tough:k==='orc'?4:0});s.fight.wild=true;return show(s,w,[...lead,s.fight.intro],{fight:true,place:X.WHERE[s.out.to]});}
+function wildRoll(s,w,random){
+ const d=s.pending,p=X.THINGS.find(t=>t.id===d.id).opts[d.opt],die=random(20),need_=Math.max(2,[10,13,16][p.tier]-(s.player.skills?.[p.how]||0)-Math.min(3,Math.floor((s.player.level-1)/3))),won=die===20||die!==1&&die>=need_,x={lastRoll:{roll:die}};
+ if(won){gainXp(s.player,8+4*p.tier);return onward(s,w,[p.win(s,w)],x);}
+ if(p.harm){s.player.hp=Math.max(0,s.player.hp-softer(s,Math.round(s.player.maxHp*.09*p.harm)+1));if(s.player.hp<=0){s.out=null;return show(s,w,[p.lose,'You try to get up, but your legs do not listen anymore. Then everything goes dark.'],{...x,end:'failed',place:s.pos});}}
+ return onward(s,w,[p.lose],x);
+}
+function wildFight(s,input,w,random){
+ const f=s.fight,place=X.WHERE[s.out?.to]||s.pos;
+ if(input.id==='flee'&&!f.boss){const beats=runAway(s,random);settle(w,f);s.fight=null;return show(s,w,['You run until you cannot hear anything behind you anymore. Then you see that you are almost home.'],{beats,step:{kind:'arrive',opts:[['go','Go to the village']]},place:'On the way'});}
+ const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
+ const {beats,over}=round(s,w,null,id,random,input.hit);if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place});
+ settle(w,f);s.fight=null;
+ if(over==='lost'){s.out=null;return show(s,w,['Everything goes dark.'],{beats,place,end:'failed'});}
+ if(f.boss){gainXp(s.player,120);return onward(s,w,[X.beatCaptain(s,w)],{beats});}
+ if(f.kind==='undead'&&f.dead)restXp(s,f.dead);
+ return onward(s,w,[f.kind==='imp'&&!f.dead?'You look into your bag for a while. It does not get better.':loot(s,f,random,true)],{beats});
 }
 // A failed mission has a price, and people tell you what it is.
 function failed(s,w,text,x={}){const c=s.quest,q=QUESTS[c.id],cost=q.fail?.(w,s,c);s.recent.push({id:c.id,t:w.tick,wait:24});(s.saidNo??={})[c.id]={t:w.tick,tried:true};remember(s,c,'refused',w);s.pos='Briarwatch';return show(s,w,[...text,...(cost?[cost]:[])],{...x,end:'abandoned',place:'Briarwatch'});}
@@ -367,7 +420,7 @@ function totals(w,p,id,k,price){const max=Math.min(9,w.shop[k],['minor','greater
 function service(s,input,w){
  if((input.shop&&input.shop!=='witch'||input.heal)&&s.talk)s.talk=null; // you have left the house you were in
  const t=town(s,w),p=s.player;if(!t)throw Error('Finish what you are doing first.');let text;
- if(input.shop==='witch'){if(!t.witch||t.witch.full||p.gold<WITCH_PRICE)throw Error('You cannot do that right now.');p.gold-=WITCH_PRICE;p.items.minor++;w.witch.herbs=Math.max(0,w.witch.herbs-1);text='The witch gives you a healing potion.';}
+ if(input.shop==='witch'){if(!t.witch||t.witch.full||p.gold<WITCH_PRICE)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.talk?TALKS[s.talk.who].place:s.place,note:t.witch?.full?'You cannot carry any more potions. You have to drink one first.':p.gold<WITCH_PRICE?'You do not have enough gold for that.':'The witch has no potion for you right now.'});p.gold-=WITCH_PRICE;p.items.minor++;w.witch.herbs=Math.max(0,w.witch.herbs-1);text='The witch gives you a healing potion.';}
  else if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(g?.full)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.place,note:'You cannot carry any more potions. You have to drink one first.'});if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.place,note:'The shopkeeper shakes his head. Someone else was faster, or it costs more now.'});const many=g.kind==='gear'?1:Math.max(1,Math.min(9,Math.floor(Number(input.qty)||1))),cost=g.kind==='gear'?g.price:g.prices[many-1];if(cost===undefined||p.gold<cost)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.place,note:'The shopkeeper shakes his head. He does not have that many, or it costs more now.'});
   p.gold-=cost;w.shop[k]-=many;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]+=many;text=`The shopkeeper takes ${cost} gold and puts it on the counter for you: ${many>1?word(many).toLowerCase()+' '+(g.id==='ration'?'pieces of food':g.id==='greater'?'potions from the wizard':'healing potions'):g.name.toLowerCase()}.${w.shop[k]<=0?` ${many>1?'They were':'It was'} the last ${many>1?'ones':'one'} he had.`:''}`;}
  else if(input.useItem){const g=t.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that right now.');p.items[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?6:2));text=g.id==='greater'?'You drink the wizard’s potion. A second later, it is as if you were never hurt.':g.id==='minor'?'You drink the witch’s potion. It tastes like grass, but you feel better.':'You sit down and eat something. It helps a little.';}
@@ -379,9 +432,10 @@ function show(s,w,narration,x={}){
  const p=s.player,q=s.quest;let action;s.turn++;if(!x.again)narration=narration.filter(Boolean).map(t=>vary(s,fit(w,introduce(s,t))));
  if(x.end&&x.end!=='failed'&&x.end!=='quiet'||x.end==='quiet'&&!x.place)s.pos=x.end==='completed'||x.end==='quiet'?'Briarwatch':s.pos;
  if(x.step||x.keep&&s.pending?.type==='step'){if(x.step)s.pending={type:'step',...x.step};action={type:'choice',step:true,options:s.pending.opts.map(([id,label])=>({id,label}))};}
+ else if(x.wildroll){s.pending={type:'wildroll',...x.wildroll};action={type:'roll',label:x.wildroll.label};}
  else if(x.offer||x.keep&&s.pending?.type==='offer'){s.pending={type:'offer'};action={type:'choice',options:[{id:'accept',label:q.quiet?'Stay here':'I will do it'},...buyable(s,w),{id:'decline',label:'No, back to the village'}]};}
  else if(x.pack)action={type:'pack',items:Object.entries(KIT).map(([id,name])=>({id,name})),count:3};
- else if(x.fight){s.pending={type:'fight'};action=view(s);}
+ else if(x.fight){if(s.pending?.type!=='fight'&&!s.fight.practice)count(s,s.fight.boss||s.fight.kind);s.pending={type:'fight'};action=view(s);}
  else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest),...(upToYou(s.quest.id,x.roll)?{skill:{speed:speed(need(s,x.roll)),words:words(need(s,x.roll)),stake:stake(s.quest.id,x.roll)}}:{})};
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}
  else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
@@ -395,7 +449,7 @@ function show(s,w,narration,x={}){
   character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,potions:(p.items.minor||0)+(p.items.greater||0),slots:slots(p),xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,note:x.note,build:BUILD}};
 }
 const calm=(s,w)=>{if(s.yard)return {type:'choice',options:YARD_OPTS.map(([id,label])=>({id,label}))};if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...buyable(s,w),{id:'decline',label:'Say goodbye'}]};
- if(s.hub){const q=onBoard(s,w);return {type:'choice',village:true,options:[...q.map(id=>({id:'q:'+id,label:nameOf(w,id)})),...(q.length?[]:[{id:'look',label:'Look around again'}]),{id:'visit',label:'Talk to somebody'},{id:'train',label:'Practice fighting'}]};}
+ if(s.hub){const q=onBoard(s,w);return {type:'choice',village:true,options:[...q.map(id=>({id:'q:'+id,label:nameOf(w,id)})),{id:'explore',label:'Go exploring'},{id:'visit',label:'Talk to somebody'},{id:'train',label:'Practice fighting'}]};}
  return {type:'choice',options:[...visitOptions(s,w).map(({id,label})=>({id,label})),{id:'decline',label:'Back to the village'}]};};
 // The witch sells you a potion whenever she is standing in front of you.
 const buyable=(s,w)=>withWitch(s,w)&&room(s.player)>0&&s.player.gold>=WITCH_PRICE?[{id:'buy',label:`Buy a potion · ${WITCH_PRICE} gold`}]:[];

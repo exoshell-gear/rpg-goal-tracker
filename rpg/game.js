@@ -164,17 +164,19 @@ function fightBars(foe,hp,max){
  box.update=(foe,hp)=>{a.n.textContent=foe.name;set(a,foe.hp,foe.max);set(b,hp,max);setHealth(hp,max)};box.update(foe,hp);return box;
 }
 async function playBeats(scene,done){
- const run=++fightRun,story=$('storyText'),max=scene.character.maxHp,line=el('p','','fight-line');stopAudio();hideLoading();$('actionArea').replaceChildren();
- const before=story.querySelector('.bars'),first=scene.beats[0],bars=before||fightBars(first.foe,first.hp,max);story.replaceChildren(bars,line);
- for(const b of scene.beats){line.textContent=b.text;bars.update(b.foe,b.hp);
+ const run=++fightRun,story=$('storyText'),max=scene.character.maxHp,line=el('p','','fight-line'),turn=el('strong','','whose-turn');stopAudio();hideLoading();$('actionArea').replaceChildren();
+ const before=story.querySelector('.bars'),first=scene.beats[0],bars=before||fightBars(first.foe,first.hp,max);story.replaceChildren(bars,turn,line);
+ for(const b of scene.beats){if(b.turn&&turn.textContent!==b.turn){turn.textContent=b.turn;turn.classList.toggle('foe',b.turn!=='Your turn')}line.textContent=b.text;bars.update(b.foe,b.hp);
   if((b.shake||b.hit)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const g=b.shake?$('game'):bars.firstChild;g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake')}
   await sleep(850+b.text.length*16);if(run!==fightRun)return}
  done();
 }
 function renderFight(a,area){
  const story=$('storyText');if(!story.querySelector('.bars'))story.prepend(fightBars(a.foe,game.character.hp,game.character.maxHp));
- if(game.beats?.length)story.querySelector('p').textContent='What do you do?';
- for(const m of a.moves){const b=el('button',m.label,'choice');b.onclick=()=>advance({id:'m:'+m.id});area.append(b)}
+ if(game.beats?.length)story.querySelector('p').textContent='What do you do?';let turn=story.querySelector('.whose-turn');if(!turn){turn=el('strong','','whose-turn');story.querySelector('.bars').after(turn)}turn.textContent='Your turn';turn.classList.remove('foe');
+ for(const m of a.moves){const b=el('button',m.label,'choice');if(m.hint)b.append(el('small',m.hint,'move-hint'));b.onclick=()=>{if(busy||playing)return;if(!m.skill){advance({id:'m:'+m.id});return}
+  // You have chosen, so now it is only about the right moment. The light starts right away.
+  story.querySelector('p').textContent=m.label+'!';area.replaceChildren();renderLight(m.skill,area,hit=>advance({id:'m:'+m.id,hit}))};area.append(b)}
  const extra=el('div',null,'choice-extra');if(a.potion){extra.append(small(a.potion.label,()=>advance({id:'m:potion'})))}
  if(a.flee){extra.append(small(a.flee,()=>advance({id:'flee'})))}if(extra.childNodes.length)area.append(extra);
 }
@@ -209,16 +211,17 @@ const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d=
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
 function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
 // If it is up to the player, there is no die. A light moves over five words, and the player stops it.
-function renderLight(skill,area){
+function renderLight(skill,area,after){
  const row=el('div',null,'light-row'),LIGHT={fail:'skull',good:'check-fat',perfect:'target'},words=(skill.words||['fail','good','perfect','good','fail']).map(w=>{const e=icon(LIGHT[w]);e.dataset.k=w;row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button',null,'primary light-stop'),say=el('p',null,'sr-only'),goal=skill.stake?el('p',skill.stake,'stake'):null;b.textContent='Start';if(goal)area.append(goal);row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
  let run=false,done=false,t0=0,last=0,pos=0;const wide=()=>row.clientWidth-12;
  const near=()=>{const x=pos*wide()+6;return words.map(e=>[e,Math.max(0,Math.abs(e.offsetLeft+e.offsetWidth/2-x)-e.offsetWidth/2)]).sort((p,q)=>p[1]-q[1])[0][0]};
- const calc=n=>{const x=(Math.max(0,n-t0)/1000*skill.speed)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
- const frame=n=>{if(!run||!row.isConnected)return;calc(n);draw();requestAnimationFrame(frame)};
- const press=async()=>{const n=performance.now();if(done||n-last<150)return;last=n;
+ const pace=after?skill.speed*(.9+Math.random()*.2):skill.speed,WORD={fail:'Missed',good:'Good',perfect:'Perfect!'};
+ const calc=n=>{const x=(Math.max(0,n-t0)/1000*pace)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
+ const frame=n=>{if(!run||!row.isConnected)return;if(after&&(n-t0)/1000*pace>=6){press(true);return}calc(n);draw();requestAnimationFrame(frame)};
+ const press=async late=>{const n=performance.now();if(done||n-last<150)return;last=n;
   if(!run){run=true;t0=n;b.textContent='Now!';requestAnimationFrame(frame);return}
-  run=false;done=true;calc(n);draw();const e=near(),hit=e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');b.style.visibility='hidden';say.textContent=hit;await sleep(850);advance({auto:true,hit})};
- b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});
+  run=false;done=true;calc(n);draw();const e=near(),hit=late===true?'fail':e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');say.textContent=hit;if(after){b.textContent=late===true?'Too slow!':WORD[hit];b.classList.add('done');await sleep(750);after(hit);return}b.style.visibility='hidden';await sleep(850);advance({auto:true,hit})};
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after)press();
 }
 let tumble=0,prepared=null;
 // While the player reads what they are about to do, the server throws the die and the story of it gets written.
@@ -249,7 +252,7 @@ function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
-  else for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go?'primary':'choice'+(o.id==='decline'||o.id==='leave'?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}
+  else for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go?'primary':'choice'+(['decline','leave','back','home'].includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}
  }else if(a.type==='pack')renderPack(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
@@ -261,9 +264,10 @@ function renderAction(){
 function renderVillage(a,area){
  const by=id=>a.options.find(o=>o.id===id),quests=a.options.filter(o=>o.id.startsWith('q:')),t=game.town||{},grid=el('div',null,'places');
  const place=(name,label,run)=>{const b=el('button',null,'choice');if(name)b.append(icon(name));b.append(el('span',label));b.onclick=run;grid.append(b)};
+ const out=by('explore');if(out){const b=el('button',out.label,'primary');b.onclick=()=>advance({id:'explore'});area.append(b)}
  area.append(el('p',quests.length?'Quests you can take':'Quests','group'));
  for(const q of quests){const b=el('button',q.label,'choice');b.onclick=()=>advance({id:q.id});area.append(b)}
- if(!quests.length){area.append(el('p','Nobody needs your help right now. New problems come by themselves.','quiet'));const l=by('look');if(l){const b=el('button',l.label,'choice');b.onclick=()=>advance({id:'look'});area.append(b)}}
+ if(!quests.length)area.append(el('p','Nobody needs your help right now. New problems come by themselves.','quiet'));
  area.append(el('p','In the village','group'));
  if(by('visit'))place('','Talk to somebody',()=>advance({id:'visit'}));if(by('train'))place('','Practice fighting',()=>advance({id:'train'}));
  place('full-storefront','Shop',openShop);place('full-first-aid-kit',t.heal?'Healing house · '+t.heal.price+' gold':'Healing house',()=>{const say=!t.heal?'You are not hurt.':game.character.gold<t.heal.price?'You do not have enough gold for the healers.':'';if(say){hint.textContent=say;return}advance({heal:true})});

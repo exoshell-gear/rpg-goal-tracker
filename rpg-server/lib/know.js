@@ -5,6 +5,7 @@ export const FACTS={
  undead:[/\bundead\b/i,'The undead are dead people and dead orcs who got up again. They do not know that they are dead, and they want to go home. Some say that a necromancer wakes them up, a magician who works with the dead. But nobody has ever seen one.'],
  griffin:[/\bgriffins?\b/i,'Griffins live on the cliffs. They are half lion and half eagle, and they are big enough to carry a cow.'],
  spider:[/\bspiders?\b/i,'Giant spiders are as big as dogs, and they never come alone.'],
+ imp:[/\bimps?\b/i,'Imps are red, and they are not taller than your knee. They do not want to kill you. They want everything that you have in your pockets.'],
  mara:[/\bMara\b/,'Mara is the woman in charge of this village.'],
  smith:[/\bblacksmith|\bsmithy\b|\bforge\b/i,'The village has an old blacksmith who makes its weapons.'],
  boy:[/(?<!little |Little )\bboy\b(?! with a wooden)/i,'The blacksmith has a helper, a young boy.'],
