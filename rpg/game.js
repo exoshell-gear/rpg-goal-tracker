@@ -1,5 +1,5 @@
-import {icon} from './icons.js?v=3';
-import {big,isSmall} from './words.js?v=1';
+import {icon} from './icons.js?v=4';
+import {big} from './words.js?v=2';
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
@@ -145,18 +145,19 @@ function speakDevice(text,v,onStart=()=>{},onProgress=()=>{}){
 }
 // One short piece at a time. The piece before it is gone, so choices and rewards sit right below the last one.
 let pageAt=0;
-function showPage(scene,i){pageAt=Math.max(0,Math.min(i,scene.narration.length-1));$('storyText').replaceChildren(el('p',scene.narration[pageAt]))}
+const isVillage=s=>s.action?.type==='choice'&&!!s.action.village,isPeople=s=>s.action?.type==='choice'&&!!s.action.options?.some(o=>o.id.startsWith('v:'));
+function showPage(scene,i){const flat=isVillage(scene)||isPeople(scene);pageAt=Math.max(0,Math.min(flat?99:i,scene.narration.length-1));const text=flat?scene.narration.join('\n').replace('Who do you want to talk to?','').trim():scene.narration[pageAt]||'',box=$('storyText');box.replaceChildren(...text.split('\n').filter(Boolean).map(t=>el('p',t)));box.classList.toggle('long',text.length>170);if(scene.note&&pageAt===scene.narration.length-1||scene.note&&!text)box.append(el('p',scene.note,'note'))}
 function readPages(scene,from=0){
   hideLoading();playing=false;for(const id of ['pause','skip','retryVoice','readVoice','voiceNotice'])$(id).classList.add('hidden');
   activeScene=scene;showPage(scene,from);
   if(pageAt>=scene.narration.length-1){finishNarration(scene);return}
-  const area=$('actionArea'),b=el('button',big('page',scene.turn+pageAt),'secondary next-page');b.onclick=()=>readPages(scene,pageAt+1);
+  const area=$('actionArea'),b=el('button',big('page'),'secondary next-page');b.onclick=()=>readPages(scene,pageAt+1);
   area.replaceChildren(b);area.classList.remove('hidden');b.focus({preventScroll:true});
 }
 function finishNarration(scene,full=true){hideLoading();if(full)showPage(scene,scene.narration.length-1);playing=false;$('pause').classList.add('hidden');$('skip').classList.add('hidden');$('retryVoice').classList.add('hidden');$('readVoice').classList.add('hidden');$('voiceNotice').classList.add('hidden');if(scene===game)renderAction();else {activeScene=game;showPage(game,game.narration.length-1);renderAction()}}
 // Combat, like a Pokemon battle: two health bars, one short line at a time, and then your attacks.
 let fightRun=0;
-function setHealth(hp,max){stat('health','Health',hp+'/'+max);$('health').classList.toggle('critical',hp<=3)}
+function setHealth(hp,max){stat('health','full-heart',hp+'/'+max,'Health');$('health').classList.toggle('critical',hp<=3)}
 function fightBars(foe,hp,max){
  const box=el('div',null,'bars'),make=()=>{const r=el('div',null,'bar-row'),n=el('strong'),t=el('div',null,'bar'),f=el('span');t.append(f);r.append(n,t);box.append(r);return {n,f}},a=make(),b=make();b.n.textContent='You';
  const set=(w,v,m)=>{const p=Math.max(0,Math.min(1,v/m));w.f.style.width=p*100+'%';w.f.className=p>.5?'':p>.25?'mid':'low'};
@@ -198,10 +199,10 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');$('location').textContent=[scene.location,scene.time,{rain:'Rain',storm:'Storm',fog:'Fog'}[scene.weather]].filter(Boolean).join(' · ');$('potions').classList.toggle('hidden',scene.character.slots===undefined);stat('potions','Potions',(scene.character.potions||0)+'/'+scene.character.slots);const U=scene.undead,D=$('undead'),inside=/Briarwatch|village/i.test(scene.location);D.classList.toggle('hidden',!U||!U.n&&(!inside||!!scene.objective)||scene.action.type==='fight');if(U){D.textContent=U.n?'Undead near the village: '+U.n:'No undead near the village';D.dataset.level=U.level}$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'Done: ':'Goal: ')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);stat('gold','Gold',String(scene.character.gold||0));setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight'||voice==='off'&&scene.narration.length<2);if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');const V=isVillage(scene),who=isPeople(scene);$('game').classList.toggle('in-village',V||who);$('villageTitle').classList.toggle('hidden',!V&&!who);$('villageTitle').textContent=V?'The village':'Who do you want to talk to?';$('location').classList.toggle('hidden',who);$('location').textContent=[V?'':scene.location,scene.time,{rain:'Rain',storm:'Storm',fog:'Fog'}[scene.weather]].filter(Boolean).join(' · ');$('potions').classList.toggle('hidden',scene.character.slots===undefined);stat('potions','full-flask',(scene.character.potions||0)+'/'+scene.character.slots,'Potions');const U=scene.undead,D=$('undead'),inside=/Briarwatch|village/i.test(scene.location);D.classList.toggle('hidden',!U||!U.n&&(!inside||!!scene.objective)||scene.action.type==='fight');if(U){D.textContent=U.n?'Undead near the village: '+U.n:'No undead near the village';D.dataset.level=U.level}$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'Done: ':'Your quest: ')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);stat('gold','full-coins',String(scene.character.gold||0),'Gold');setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);$('replay').classList.toggle('hidden',scene.action.type==='fight'||voice==='off'&&scene.narration.length<2);if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
 // Icons instead of words, wherever everybody understands them. The word is still there for screen readers.
 function only(b,name,label){b.replaceChildren(icon(name));b.classList.add('icon-btn');b.setAttribute('aria-label',label);b.title=label;return b}
-const stat=(id,name,value)=>$(id).replaceChildren(el('span',name),el('strong',value));
+const stat=(id,name,value,word)=>{$(id).replaceChildren(icon(name),el('strong',value));$(id).setAttribute('aria-label',word+' '+value)};
 const small=(label,run)=>{const b=el('button',label,'secondary');b.onclick=run;return b};
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
@@ -209,7 +210,7 @@ function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;
 function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
 // If it is up to the player, there is no die. A light moves over five words, and the player stops it.
 function renderLight(skill,area){
- const row=el('div',null,'light-row'),LIGHT={fail:'skull',good:'check-fat',perfect:'target'},words=(skill.words||['fail','good','perfect','good','fail']).map(w=>{const e=icon(LIGHT[w]);e.dataset.k=w;row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button',null,'primary light-stop'),say=el('p',null,'sr-only'),goal=skill.stake?el('p',skill.stake,'stake'):null;b.textContent='Get ready';if(goal)area.append(goal);row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
+ const row=el('div',null,'light-row'),LIGHT={fail:'skull',good:'check-fat',perfect:'target'},words=(skill.words||['fail','good','perfect','good','fail']).map(w=>{const e=icon(LIGHT[w]);e.dataset.k=w;row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button',null,'primary light-stop'),say=el('p',null,'sr-only'),goal=skill.stake?el('p',skill.stake,'stake'):null;b.textContent='Start';if(goal)area.append(goal);row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
  let run=false,done=false,t0=0,last=0,pos=0;const wide=()=>row.clientWidth-12;
  const near=()=>{const x=pos*wide()+6;return words.map(e=>[e,Math.max(0,Math.abs(e.offsetLeft+e.offsetWidth/2-x)-e.offsetWidth/2)]).sort((p,q)=>p[1]-q[1])[0][0]};
  const calc=n=>{const x=(Math.max(0,n-t0)/1000*skill.speed)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
@@ -247,26 +248,31 @@ function renderPack(a,area){
 function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');
  if(a.type==='choice'){
-  const extra=el('div',null,'choice-extra');
-  for(const o of a.options){const little=o.id!=='go'&&isSmall(o.label),b=el('button',o.id==='go'?big(o.label,game.turn,game):o.label,o.id==='go'?'primary':little?'secondary':'choice');b.onclick=()=>advance({id:o.id});(little?extra:area).append(b)}
-  if(extra.childNodes.length)area.append(extra);
+  if(a.village)renderVillage(a,area);
+  else for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go?'primary':'choice'+(o.id==='decline'||o.id==='leave'?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}
  }else if(a.type==='pack')renderPack(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else area.append(el('p',a.outcome,'end-title'));
-  if(a.canReturn){const r=el('button',big(a.status,game.turn),'primary');r.onclick=()=>advance({id:'return'});area.append(r)}}
+  if(a.canReturn){const r=el('button',big(a.status),'primary');r.onclick=()=>advance({id:'return'});area.append(r)}}
  if(a.type!=='pack')renderServices(area)}
+// The village: quests, places and people, always in the same spot.
+function renderVillage(a,area){
+ const by=id=>a.options.find(o=>o.id===id),quests=a.options.filter(o=>o.id.startsWith('q:')),t=game.town||{},grid=el('div',null,'places');
+ const place=(name,label,run)=>{const b=el('button',null,'choice');if(name)b.append(icon(name));b.append(el('span',label));b.onclick=run;grid.append(b)};
+ area.append(el('p',quests.length?'Quests you can take':'Quests','group'));
+ for(const q of quests){const b=el('button',q.label,'choice');b.onclick=()=>advance({id:q.id});area.append(b)}
+ if(!quests.length){area.append(el('p','Nobody needs your help right now. New problems come by themselves, usually within a few minutes.','quiet'));const l=by('look');if(l){const b=el('button',l.label,'choice');b.onclick=()=>advance({id:'look'});area.append(b)}}
+ area.append(el('p','In the village','group'));
+ if(by('visit'))place('','Talk to somebody',()=>advance({id:'visit'}));if(by('train'))place('','Practice fighting',()=>advance({id:'train'}));
+ place('full-storefront','Shop',openShop);place('full-first-aid-kit',t.heal?'Healing house · '+t.heal.price+' gold':'Healing house',()=>{const say=!t.heal?'You are not hurt.':game.character.gold<t.heal.price?'You do not have enough gold for the healers.':'';if(say){hint.textContent=say;return}advance({heal:true})});
+ const hint=el('p','','quiet');hint.setAttribute('aria-live','polite');area.append(grid,hint)}
+// What you carry can be used at any time.
 function renderServices(area){
- const t=game?.town;if(!t)return;const free=!game.objective||game.action.type==='end'; // nobody goes shopping in the middle of a story
- if(free&&(t.shop||t.heal)||t.witch||t.consumables?.length){const row=el('div',null,'town-actions');
- if(t.witch){const b=small(t.witch.full?'Your potion bag is full':'Buy a potion · '+t.witch.price+' gold',()=>advance({shop:'witch'}));b.disabled=t.witch.full||game.character.gold<t.witch.price;row.append(b)}
- for(const item of t.consumables||[])row.append(small({minor:'Drink a potion',greater:'Drink the wizard’s potion',ration:'Eat something'}[item.id]+' · '+item.owned+' left',()=>advance({useItem:item.id})));
- if(free&&t.shop)row.append(small('Go to the shop',openShop));
- if(free&&t.heal){const b=small('Get healed · '+t.heal.price+' gold',()=>advance({heal:true}));b.disabled=game.character.gold<t.heal.price;row.append(b)}
- const extra=area.querySelector('.choice-extra');if(extra&&game.action.type==='choice'){extra.append(...row.childNodes);return}
- area.append(row);}
-}
+ const l=game?.town?.consumables||[];if(!l.length)return;const row=el('div',null,'carry');
+ for(const item of l){const b=el('button',null,'secondary');b.append(icon(item.id==='ration'?'full-bread':'full-flask'),el('span',String(item.owned)));b.className='secondary '+item.id;b.setAttribute('aria-label',{minor:'Drink a potion',greater:'Drink the wizard’s potion',ration:'Eat something'}[item.id]+', '+item.owned+' left');b.title=item.name;b.onclick=()=>advance({useItem:item.id});row.append(b)}
+ area.append(row)}
 function openShop(){
  const p=panel('Village shop'),c=game.character,purse=el('p',null,'purse');purse.append(el('span',c.gold+' gold'),el('span','Potions '+(c.potions||0)+'/'+c.slots));p.append(purse);
  for(const g of game.town.shop||[]){const item=el('div',null,'shop-item'),info=el('div',null,'shop-info');info.append(el('strong',g.name),el('small',g.description));item.append(info);
@@ -301,10 +307,10 @@ async function gameRequest(body,onRoll){
   if(!scene)throw Error('The narrator did not finish the turn. Please retry.');return scene;
 }
 function record(scene){cleanScene(scene);if(!(scene.action?.quiet&&game?.action?.quiet))journal.push({turn:scene.turn,narration:scene.narration,location:scene.location,objective:scene.objective,title:scene.title});game=scene;persist()}
-async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Knock on the village gate';try{const scene=await(rolling?rollRequest(body):gameRequest(body));if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);prepared=null;renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Knock on the village gate';$('thinking').classList.add('hidden')}}
+async function dispatch(body,first=false,rolling=false){if(busy)return;busy=true;if(first)startMusic();lastRequest={body,first,rolling};stopAudio();$('actionArea').classList.add('hidden');$('errorBox').classList.add('hidden');$('thinking').classList.remove('hidden');if(rolling)startTumble();$('beginBtn').disabled=true;$('narratorBtn').disabled=true;$('beginBtn').textContent=first?'Preparing your adventure…':'Start playing';try{const scene=await(rolling?rollRequest(body):gameRequest(body));if(first&&body.adventureId&&scene.adventureId!==body.adventureId)throw Error('This adventure is not available yet. Please refresh and retry.');record(scene);prepared=null;renderGame(scene);lastRequest=null}catch(e){clearInterval(tumble);if(first){show('setup');$('setupError').textContent=e.message}else{$('thinking').classList.add('hidden');$('errorText').textContent=e.message;$('errorBox').classList.remove('hidden');renderAction()}}finally{busy=false;$('beginBtn').disabled=false;$('narratorBtn').disabled=false;$('beginBtn').textContent='Start playing';$('thinking').classList.add('hidden')}}
 function advance(input,rolling=false){if(busy||playing)return;dispatch({token:game.token,input},false,rolling)}
 function setupAdventure(){if(busy)return;$('setupAdventure').textContent='Briarwatch · Living world';$('setupError').textContent=livingSaved?.game?'Starting a new character will replace your saved Briarwatch journey.':'';show('setup')}
-$('startBtn').textContent='Start a new adventure';$('resumeLivingBtn').textContent='Where were we?';$('beginBtn').textContent='Knock on the village gate';only($('backHome'),'arrow-left','Back');only($('menuBtn'),'backpack','Menu');
+$('startBtn').textContent='Start a new adventure';$('resumeLivingBtn').textContent='Continue your adventure';$('beginBtn').textContent='Start playing';only($('backHome'),'arrow-left','Back');only($('menuBtn'),'backpack','Menu');
 $('startBtn').onclick=setupAdventure;$('backHome').onclick=()=>{if(busy)return;stopAudio();show('home')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('customFields').classList.toggle('hidden',mode!=='custom')};
 for(const b of document.querySelectorAll('[data-gender]'))b.onclick=()=>{gender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b))};

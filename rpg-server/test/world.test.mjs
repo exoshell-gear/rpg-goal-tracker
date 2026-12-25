@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first,turn as raw_,sealed,upgrade} from '../lib/play.js';const turn_=(...a)=>{const r=raw_(...a);return r.scene.action.type==='pack'?raw_(r.state,{take:['rope','lamp','meat']},...a.slice(2)):r;};import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
+import {newWorld,pass,hour} from '../lib/sim.js';import {QUESTS} from '../lib/quests.js';import {begin as first_,turn as raw_,sealed,upgrade} from '../lib/play.js';const first=(...a)=>{const r=first_(...a);return r.state.pending?.kind==='arrive'?raw_(r.state,{id:'go'},a[1]):r;};const turn_=(...a)=>{let r=raw_(...a);for(;;){const p=r.state.pending;if(r.scene.action.type==='pack')r=raw_(r.state,{take:['rope','lamp','meat']},...a.slice(2));else if(p?.type==='offer')r=raw_(r.state,{id:'accept'},...a.slice(2));else if(p?.kind==='arrive')r=raw_(r.state,{id:'go'},...a.slice(2));else return r;}};import {open} from '../lib/engine.js';import {playTurn,readWorld} from '../lib/store.js';
 process.env.DEEPINFRA_API_KEY='local-only-test';
 // A player in the tests fights with any move that is ready. Every other test step sees fights as one step.
 const turn=(s,i,w,...r)=>{let x=turn_(s,i,w,...r);while(x.scene.action.type==='fight'){for(const p of x.scene.narration)assert(p&&!/undefined|NaN|null|\[object/.test(p),p);const a=x.scene.action,m=a.moves,k=m[Math.floor(Math.random()*m.length)];x=turn_(x.state,a.flee&&Math.random()<.02?{id:'flee'}:{id:'m:'+k.id},w,...r);}return x;};
@@ -11,7 +11,7 @@ test('hundreds of heroes play thousands of turns, and every line is complete',()
  const ends={},per={},rolls=[];let r0=0;
  for(let i=1;i<=400;i++){const w=pass(newWorld(i*13),i%900),cls=['Warrior','Mage','Rogue'][i%3];let r=begin({mode:'custom',className:cls,name:'Test'},w),s=r.state;const rand=n=>1+Math.floor(Math.random()*n);
   for(let t=0;t<60;t++){
-   const sc=r.scene;assert(sc.narration.length>=1&&sc.narration.length<=14&&sc.narration.every(p=>p.length<=330));for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<170,p)}
+   const sc=r.scene;assert((sc.narration.length>=1||sc.action.village)&&sc.narration.length<=14&&sc.narration.every(p=>p.length<=440));for(const p of sc.narration){assert(typeof p==='string'&&p.length>8,JSON.stringify(sc));assert(!/undefined|NaN|null|\[object|\bFen\b|Elsin|Ilya|Torren|Auren|goblin/i.test(p),p);assert(/[.!?]”?$/.test(p),p);assert(p.split(/\s+/).length<170,p)}
    assert(!/\b(dice|roll|DC|odds)\b/.test(JSON.stringify(sc.action.options||'')));sane(w);
    const a=sc.action;let input;
    if(a.type==='roll'){input={auto:true};r0++}else if(a.type==='end'){ends[a.status]=(ends[a.status]||0)+1;if(a.status==='completed'){assert(sc.victory.gold>=0);per[s.quest.id]=(per[s.quest.id]||0)+1;rolls.push(s.quest.rolls||1)}input=sc.town?.heal&&s.player.gold>=sc.town.heal.price?{heal:true}:{id:'return'}}
@@ -50,9 +50,9 @@ test('the boy can be found in every way, and everyone can be visited',async()=>{
  console.log('boy: different ways to finish',paths.size);
 });
 test('a brand new player is never told about anyone who has not been introduced',async()=>{
- const {FACTS}=await import('../lib/know.js');const bad={};let players=0;const lens=[];
+ const turn=(s,q,w)=>{let r=raw_(s,q,w);while(['pack','fight'].includes(r.scene.action.type))r=raw_(r.state,r.scene.action.type==='pack'?{take:['rope','lamp','meat']}:{id:'m:'+r.scene.action.moves[0].id},w);return r;};const {FACTS}=await import('../lib/know.js');const bad={};let players=0;const lens=[];
  for(let i=0;i<4000;i++){const w=pass(newWorld(i*3+1),i%1300);if(i%4===0){w.witch.at=['captive','hiding','lost','hurt'][i%16/4|0];w.witch.since=w.tick}if(i%9===0){w.boy.at='missing';w.boy.since=w.tick}
-  let r=first({mode:'custom',name:'N',className:['Warrior','Mage','Rogue','Merchant'][i%4]},w),told='';players++;
+  let r=first_({mode:'custom',name:'N',className:['Warrior','Mage','Rogue','Merchant'][i%4]},w),told='';players++;
   for(let t=0;t<14;t++){const a=r.scene.action,page=r.scene.narration.join(' ')+(a.options?' '+a.options.map(o=>o.label).join('. '):'');if(t===0)lens.push(r.scene.narration.join(' ').split(' ').length);
    for(const [k,[re]] of Object.entries(FACTS)){if(re.test(told))continue;const at=page.search(re);if(at<0)continue;
     const ok={mara:/Mara is the woman|A woman named Mara/,smith:/The village has an old blacksmith|He is the village blacksmith|The blacksmith has a helper|learning to be a blacksmith/,boy:/The blacksmith has a helper|A boy runs up/,wolf:/magical wolf that is as tall/,witch:/A witch lives in|She is a witch/,king:/at war with the orc king/,wizard:/A wizard lives|He is a wizard/,elves:/High elves live/,dragon:/[Aa] ((hungry|white) )?dragon lives/,undead:/The undead are dead/,griffin:/Griffins live on/,spider:/Giant spiders are as big/,shop:/only one shop|runs the only shop/,healer:/healing house for people|She is a healer|where people who are hurt/,landlady:/call the dragon the Landlady/,buttercup:/calls the dragon Buttercup/,orcs:/Orcs camp near|Orcs in the woods/}[k].exec(page);
@@ -82,7 +82,7 @@ test('every conversation can be finished, every answer works, and nothing said i
  for(let i=0;i<1500;i++){const w=pass(newWorld(i*3+1),200+i%500);w.boy.at='forge';w.witch.at='home';w.wizard.home=true;w.undead=i%16<8?6:0;w.boy.bold=i%4;if(i%5===0)w.smith.idle=true;
   let r=begin({mode:'custom',name:'T',className:'Warrior'},w);const s=r.state;w.witch.at="home";w.boy.at="forge";w.wizard.home=true;s.player.gold=200;s.player.hp=6;s.quest=null;s.turn=80;s.saw=true;s.pending={type:'end',status:'quiet'};s.mem={father:i%3?0:'say',smith:{helped:3,refused:0,trust:true},boy:{helped:2,refused:0},witch:{helped:2,refused:0},mara:{helped:2,refused:0,secret:'keep'},shop:{helped:1,refused:0,secret:'carry'},wizard:{helped:2,refused:0}};s.known=['mara','smith','boy','wolf','witch','wizard','elves','dragon','shop','healer','orcs','undead','king','landlady','buttercup','griffin','spider'];
   const who=Object.keys(TALKS)[i%8];r=turn(s,{id:'v:'+who},w);if(!r.state.talk){bad.push(who+' did not open');continue}
-  for(let t=0;t<14;t++){const o=r.scene.action.options;assert(o?.length>=1&&o.length<=6,who+o?.length);for(const p of r.scene.narration)if(/undefined|null|NaN|\[object|” “/.test(p)||!/[.!?”]$/.test(p))bad.push(who+': '+p);
+  for(let t=0;t<14;t++){const o=r.scene.action.options;assert(o?.length>=1&&o.length<=7,who+o?.length);for(const p of r.scene.narration)if(/undefined|null|NaN|\[object|” “/.test(p)||!/[.!?”]$/.test(p))bad.push(who+': '+p);
    const pick=o[Math.floor(Math.random()*o.length)];seen.add(who+'/'+pick.label);if(pick.id==='decline'||pick.id==='offer'){r=turn(r.state,{id:pick.id},w);break}r=turn(r.state,{id:pick.id},w);if(!r.state.talk)break;}
   assert(r.scene.action);sane(w);}
  const all=Object.entries(TALKS).flatMap(([k,T])=>T.topics.flatMap(x=>[k+'/'+x.label,...(x.next||[]).map(o=>k+'/'+o.label)])),missed=all.filter(x=>!seen.has(x));

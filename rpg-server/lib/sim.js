@@ -3,7 +3,7 @@ import {fallen,deadHour} from './dead.js';
 // The world. Everything here runs by itself, one game hour at a time, with no AI.
 // Every rule comes from the world map Reesh approved. Change a number here and the whole world follows.
 import {walkAll,send,orcMorning,warriorMorning,orcsAtHome,chase} from './roads.js';
-export const VERSION=1,HOUR_MS=300000;
+export const VERSION=1,HOUR_MS=120000;
 export function newWorld(seed=Date.now()%2147483647){return {v:VERSION,tick:6,rng:seed||1,
  folk:34,farmers:12,miners:8,warriors:18,wounded:0,food:300,cattle:22,mood:65,gear:60,
  dragon:{full:88},team:{away:false,due:0,lost:0,lastLost:null,cargo:null},mystery:null,

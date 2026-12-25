@@ -76,7 +76,10 @@ export function actions(w,s,c){
   if(w.cattle>0)l.push(S('wait','Hide between the cows and wait','The farms',()=>{front(c,'pair',Math.min(2,g.n));return [c.near===2?'Two giant spiders climb over the fence, very quietly. They look at the cows, and they cannot decide which one they want.':'A giant spider climbs over the fence, very quietly.','They have not seen you.'];},{go:()=>partOf(w)==='Night'?'You sit down between the cows and wait.':'You sit down between the cows and wait until it is dark.'}));
  }
  if(f==='none'&&c.know){
-  l.push(S('goto',`Go to the spiders ${L.in}`,g.at,()=>c.know!==g.at?(find(w,c),[`Their web is empty. New threads go ${L.to}.`]):web(w,c)));
+  const look=()=>c.know!==g.at?(find(w,c),[`Their web is empty. New threads go ${L.to}.`]):web(w,c);
+  // By day they sleep, and it is up to your feet and your luck if it stays that way.
+  if(asleep(w)&&c.know===g.at)l.push(R('goto',`Go to the spiders ${L.in}`,'wits',0,g.at,'The spiders sleep during the day. You try to get close to their web without a sound.',look,()=>{web(w,c);return wakeUp(c,'A stone rolls away under your foot. It is only a small stone, but you can hear it for a very long time.');}));
+  else l.push(S('goto',`Go to the spiders ${L.in}`,g.at,look));
   if(wolf)l.push(S('wolf','Ask the boy to bring the wolf','Briarwatch',()=>{c.wolf=true;return [away?'You walk back to the village.':'','You ask the boy if the wolf is afraid of spiders. “It is not afraid of anything,” he says.','The boy and the wolf come with you.'];}));
  }
  if(f==='one'){

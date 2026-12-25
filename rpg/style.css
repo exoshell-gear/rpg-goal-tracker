@@ -92,3 +92,13 @@
 .playing .head-side>div{gap:6px;font-size:15px}.head-side div>span{font-weight:500;color:var(--muted)}.location{display:block}.choice-extra button,.town-actions button{flex:1 1 150px;min-height:48px;padding:8px 10px}.shop-item{grid-template-columns:minmax(0,1fr) auto}.shop-info strong{display:block;font-size:17px;margin-bottom:3px}.stepper{grid-column:1}.shop-item>button{grid-column:2;color:var(--gold)}.shop-note{grid-column:1/-1}.pack .choice{text-align:center}
 .actions .next-page{display:block}
 .undead{margin-top:6px;font-size:14px;font-weight:600;color:var(--muted2)}.undead[data-level=low]{color:var(--green)}.undead[data-level=some]{color:#f0c14b}.undead[data-level=high]{color:#ff7b7b}
+.head-side .ic{width:22px;height:22px}.menu-btn .ic{width:28px!important;height:28px!important}
+.village-title{margin:4px 0 2px;font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:32px;line-height:1.2}
+.playing .story-text.long{font-size:clamp(23px,6vw,30px);line-height:1.38;letter-spacing:-.01em}.playing .in-village .story-text,.playing .in-village .story-text.long{font-size:18px;line-height:1.45;letter-spacing:0;color:var(--muted)}.in-village .audio-tools{display:none}
+.playing .story-text .note{font-family:system-ui,sans-serif;font-size:16px;letter-spacing:0;color:#8fe0c0;margin-top:10px}
+.actions .group{margin:14px 0 8px;font-size:14px;color:var(--muted)}.actions .group:first-child{margin-top:0}.actions .quiet{margin:0 0 8px;font-size:15px;line-height:1.45;color:var(--muted)}
+.places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.places .choice{margin:0;display:flex;align-items:center;gap:9px;font-size:15px;padding:12px;min-height:54px}.places .ic{width:22px;height:22px;color:#8fe0c0}
+.actions .way-out{text-align:center;color:var(--muted)}
+.carry{display:flex;gap:8px;margin-top:12px}.carry button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:76px;min-height:48px;padding:8px 12px;font-weight:700}.carry .ic{width:24px;height:24px;color:#8fe0c0}.carry .greater .ic{color:var(--gold)}.carry .ration .ic{color:#d9a56b}
+.head-side .health .ic{color:#ff8080}.head-side .potions .ic{color:#8fe0c0}.head-side .gold .ic{color:#e9c27a}
+.playing .in-village .location{grid-row:auto;order:0}.playing .in-village .village-title{grid-row:2}.in-village .story-area:has(.story-text:empty){display:none}.in-village .actions{margin-top:10px}

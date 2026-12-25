@@ -26,8 +26,14 @@ export const SIGNS={
  herbs:['The witch has almost no herbs left.','Talk to the witch'],
  iron:['The blacksmith’s boy is whispering with his wolf.','Talk to the blacksmith’s boy'],
  father:['The blacksmith’s boy is sitting behind the smithy, all alone.','Sit down with the blacksmith’s boy'],
+ scared:['Somebody is standing behind the village hall, all alone.','See who is behind the village hall'],
+ uncle:['The boy is standing alone on the wall.','Talk to the boy on the wall'],
+ refuge:['A light is burning in the cellar of the shop.','See who is in the cellar'],
  patrol:['Nobody knows what the orcs in the woods are planning.','Ask about the orcs']
 };
+// What the quests are called in the village. You see what it is about before you say yes.
+const NAMES={siege:'Defend the village',carried:'Save the people the orcs took',witch:w=>w.witch.afraid&&w.witch.at==='home'?'Help the witch':'Find the witch',boy:'Find the blacksmith’s boy',dragon:'Bring food to the dragon',mourn:'Stop the angry crowd',hungry:'Find food for the village',mine:'Help the miners',digger:'Find the missing miner',cattle:'Bring back the stolen cows',stormy:'Bring the lost cows home',griffin:'Stop the griffins',spiders:w=>w.spiders?.at==='The mine'?'Get the spiders out of the mine':'Stop the giant spiders',undead:'Stop the undead',missing:'Find the missing warriors',wounded:'Help the wounded warriors',forge:'Find iron for the blacksmith',band:'Stop the new orcs',escort:'Bring the new warriors here safely',family:'Bring the family here safely',horde:'Make the orc camp smaller',recruits:'Train new warriors',hope:'Give the village some hope',herbs:'Find herbs with the witch',iron:'Help the blacksmith’s boy',father:'Sit down with the blacksmith’s boy',scared:'See who is behind the village hall',uncle:'Talk to the boy on the wall',refuge:'See who is in the cellar',patrol:'Find out what the orcs are planning'};
+export const nameOf=(w,id)=>typeof NAMES[id]==='function'?NAMES[id](w):NAMES[id];
 export const sign=(w,id)=>typeof SIGNS[id]==='function'?SIGNS[id](w):SIGNS[id];
 // The person you are visiting tells you about their own problem.
 export const THEIRS={smith:['forge','boy'],witch:['herbs'],healer:['wounded'],mara:['siege','carried','recruits','hope','horde'],shop:['hungry'],wolf:['iron','father'],wizard:['dragon','mourn']};

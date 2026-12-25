@@ -15,7 +15,8 @@ async function withWorld(db,work){
   await c.query('BEGIN');
   let row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];
   if(!row){const w=grownWorld();await c.query("INSERT INTO world.living(id,state,skipped) VALUES('briarwatch',$1,$2) ON CONFLICT DO NOTHING",[JSON.stringify(w),w.tick]);row=(await c.query("SELECT state,epoch,skipped,clock_timestamp() AS now FROM world.living WHERE id='briarwatch' FOR UPDATE")).rows[0];}
-  const w=row.state,real=Math.floor((new Date(row.now)-new Date(row.epoch))/HOUR_MS),due=real+row.skipped;if(w.tick<due)pass(w,due-w.tick);
+  const w=row.state;let real=Math.floor((new Date(row.now)-new Date(row.epoch))/HOUR_MS);if(w.clock!==2){w.clock=2;row.skipped=w.tick-real;} // the clock runs faster now, but the world does not jump
+  const due=real+row.skipped;if(w.tick<due)pass(w,due-w.tick);
   const out=await work(c,w,{nextAt:new Date(new Date(row.epoch).getTime()+(real+1)*HOUR_MS).toISOString(),serverTime:new Date(row.now).toISOString()});
   // Anything that made time pass faster than real time is remembered as skipped hours.
   await c.query("UPDATE world.living SET state=$1,skipped=$2,updated_at=clock_timestamp() WHERE id='briarwatch'",[JSON.stringify(w),w.tick-real]);
