@@ -1,6 +1,7 @@
 // Quests are real problems in the world. Nothing here invents a problem: "when" asks the world if it is true right now.
 // Every line the player reads is written here by hand. Edit freely: plain words, full sentences, no drama.
 import {MINE} from './mine.js';
+import {trophy} from './trophies.js';
 import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
 import {WITCH} from './witch.js';
 import {MORE} from './more.js';
@@ -64,7 +65,7 @@ export const QUESTS={
   end:'Mara writes three names on the wall of the village hall. There are already many names there. “At least we know,” she says.',
   over:'The village already knows what happened. Time has passed, and the village has stopped waiting for them.'},
  siege:{who:'mara',title:'They are coming tonight',goal:'Stop the orcs from attacking the village',gold:50,xp:110,
-  when:w=>orcDays(w)<1&&w.orcs.n>=16,weight:()=>8.5,
+  when:w=>orcDays(w)<1&&w.orcs.n>=16&&!(w.truce>w.tick),weight:()=>8.5,
   open:w=>[`“The orcs have run out of food,” she says. “There are about ${Math.round(w.orcs.n/5)*5} of them, and hungry orcs attack. When they get in, they take people and eat them. Help us stop them and I will pay you 50 gold.”`],
   before:'orcs ready to attack',after:'the attack is stopped',
   stages:[[
@@ -73,11 +74,15 @@ export const QUESTS={
    {id:'warn',label:'Get every villager ready to help on the walls',how:'presence',tier:0,at:'Briarwatch',go:'You climb onto a cart and shout until people come out of their houses. You tell them that tonight, everyone has to help.',win:'Farmers bring pitchforks, and the baker brings a frying pan. By sunset there are people along the whole wall.',lose:'People listen, but they are too scared to move. One by one, they go home and lock their doors.',harm:0,next:1}
   ],[
    {id:'bridge',label:'Cut the bridge while they are on it',how:'wits',tier:1,at:'The old bridge',go:'You hide under the old bridge with an axe. You can hear their feet above your head.',win:w=>{kill(w,6);return 'You cut the last rope. The bridge falls into the river with the orcs on it. The others turn around and go home.';},lose:'The rope is thicker than you thought. An orc looks down, sees you, and throws his axe. It hits your side.'},
-   {id:'leader',label:'Fight their leader in front of everyone',how:'might',tier:2,at:'The village gate',go:'You walk out of the gate alone and point at the biggest orc. The others make a circle around you.',win:w=>{kill(w,3);return 'It takes a long time, but he goes down and does not get up. The other orcs look at each other. Nobody wants to be next, and they leave.';},lose:'He hits like a falling tree. The warriors pull you back through the gate before he can finish it.'},
+   // The captain of the camp near Briarwatch. Most people will never meet him.
+   {id:'leader',label:'Fight their captain in front of everyone',ok:w=>!w.captainDead,sure:true,how:'might',tier:2,at:'The village gate',go:'You walk out of the gate alone. Behind you, somebody closes it.',win:'',fight:()=>({boss:'captain'}),
+    after:(w,s,c)=>{w.captainDead=w.tick;w.truce=w.tick+24*21;w.orcs.n=Math.max(4,Math.round(w.orcs.n*.45));mood(w,12);trophy(s,w,'helmet','The captain’s helmet','You took it at the gate of Briarwatch, in front of everybody.');log(w,'good','A stranger beat the captain of the orcs at the gate. The orcs have gone home.');return 'Nobody makes a sound. Then one orc puts down his club and walks away, and after a while all of them do. You pick up the helmet of the captain. It is a lot heavier than it looks.';}},
    {id:'wall',label:'Stand on the wall with the warriors',how:'might',tier:1,at:'The village wall',go:'You take a place on the wall between two warriors. The orcs come running out of the dark.',win:w=>{kill(w,4);return 'You push back one ladder after another. When the sun comes up, the orcs are gone and the wall is still standing.';},lose:'An orc gets over the wall right in front of you. You throw him off, but not before he cuts you badly.'},
    {id:'feed',label:'Leave them food so they do not need to attack',fetch:'a cart full of food',there:'Push the cart to the orcs',ok:w=>w.food>=120,how:'presence',tier:0,at:'The orc camp',go:'You have talked Mara into something nobody has ever tried. You push a cart full of food toward the orc camp, all alone.',win:w=>{w.food-=70;w.orcs.food+=70;return 'The orcs stare at the cart, and then at you. They eat like people who have not eaten in days. Nobody attacks the village that night.';},lose:w=>{w.food-=30;w.orcs.food+=30;return 'They do not understand what you want. They hit you, take part of the food, and chase you away.';}},
    {id:'elves',label:'Bring the high elves your glowing mushrooms',ok:mush,sure:true,how:'presence',tier:0,at:'The village wall',cost:s=>{s.player.mushrooms--;},go:'You find the high elves asleep on a roof. You wake one up with a glowing mushroom under his nose, and you point at the orcs.',win:w=>{kill(w,9);return '“Why save a village that is not even real?” he asks. But he eats the mushroom and picks up his bow. A few minutes later, the attack is over. He is still laughing.';},lose:''}
   ]],
+  // If the captain beats you, the orcs get in.
+  fail:(w,s,c)=>{if(!c.tried?.includes('1leader')||w.captainDead)return '';(s.captain??={lost:0}).lost++;const taken=Math.min(Math.max(0,w.folk-8),3),food=Math.min(w.food,90);w.folk-=taken;w.food-=food;w.orcs.food+=food+w.orcs.n;if(taken)w.prisoners={n:taken+(w.prisoners?.n||0),since:w.tick};mood(w,-12);log(w,'bad','The captain of the orcs beat a stranger at the gate, and the orcs got into the village.');return `When you went down, the orcs got into the village. They took a lot of food${taken?' and three people':''}. The captain is still out there.`.replace('three people',taken===1?'one person':taken===2?'two people':'three people');},
   done:w=>{w.orcs.food=Math.max(w.orcs.food,w.orcs.n*1.3);mood(w,8);log(w,'good','A stranger helped stop an orc attack on the village.');},
   end:'Nobody in the village sleeps that night, but everybody is alive in the morning. Someone puts a loaf of warm bread in your hands. Nobody lets you pay for it.',
   over:'The night is over. Whatever the orcs wanted to do, they have done it, and the village is still here.'},

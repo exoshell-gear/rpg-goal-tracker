@@ -11,14 +11,15 @@ import {giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
 import {plain} from './price.js';
+import {trophy} from './trophies.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B58',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B59',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
-export function begin(identity,w){const s={kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);const hello='You have just arrived in the village of Briarwatch. Orcs in the woods steal its food and eat its people, and a hungry dragon lives on the mountain.';learn(s,hello);return arrive(s,w,[hello]);}
+export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);const hello='You have just arrived in the village of Briarwatch. Orcs in the woods steal its food and eat its people, and a hungry dragon lives on the mountain.';learn(s,hello);return arrive(s,w,[hello]);}
 function outfit(s){const p=s.player;p.items={minor:0,greater:0,ration:0,...(p.consumables||{}),...(p.items||{})};delete p.consumables;p.mushrooms??=0;p.gear??={weapon:!!p.equipment?.includes('Tempered weapon'),armor:!!p.equipment?.includes('Forged armor')};}
 // A character saved by the old game keeps everything they earned.
 export function upgrade(s){if(s.engine===ENGINE)return s;const n={kind:s.kind,adventureId:ID,engine:ENGINE,turn:s.turn,history:s.history||[],met:[],recent:[],identity:s.identity,player:s.player,liveId:s.liveId,moved:true};if(n.player.hp<=0)n.player.hp=n.player.maxHp;outfit(n);return n;}
@@ -196,7 +197,7 @@ function trouble(s,w,a,won,random,x){
 // Before you choose how to get out of there, you have to know what you are in.
 const DANGER=['He is not alone. You can see more orcs, and they are coming toward you. You have to do something about them first.','Now you are in real trouble. There are several orcs, they have all seen you, and they are coming closer. You have to do something about them first.'];
 // A fight: you attack, he attacks, until one of you is done.
-function startFight(s,w,a,text){const c=s.quest;s.fight=makeFight(s,w,{next:a.next,...a.fight(w,s,c)});return show(s,w,[...text,s.fight.intro],{fight:true,place:s.pos});}
+function startFight(s,w,a,text){const c=s.quest;const cfg=a.fight(w,s,c);s.fight=cfg.boss?makeBoss(s,cfg.boss,a.next):makeFight(s,w,{next:a.next,...cfg});return show(s,w,[...text,s.fight.intro],{fight:true,place:s.pos});}
 function fightTurn(s,input,w,random){
  const c=s.quest,f=s.fight;
  if(f?.v!==3){if(f?.practice)return practiceOver(s,w,[]);s.fight=null;s.player.hp=s.player.maxHp;const a=c&&QUESTS[c.id].stages[c.stage]?.find(o=>o.fight&&o.next===f?.next);return a?startFight(s,w,a,['You take a deep breath, and you start again.']):arrive(s,w,[]);} // a fight that began under the old rules starts over
@@ -207,18 +208,21 @@ function fightTurn(s,input,w,random){
  if(f.practice)return practiceOver(s,w,beats,over);
  settle(w,f);s.fight=null;c.fought=true;c.dead=f.dead-(f.paid||0);c.fled=f.paid||0;pass(w,1);
  if(over==='lost'){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,['Everything goes dark.'],{beats,place:s.pos,end:'failed'});}
- const q=QUESTS[c.id],end=say(q.stages[c.stage].find(o=>o.fight&&o.next===f.next)?.after,w,s,c);c.stage=f.next;return show(s,w,[f.news,end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
+ const q=QUESTS[c.id],end=say(q.stages[c.stage].find(o=>o.fight&&o.next===f.next)?.after,w,s,c);if(f.next===undefined)return complete(s,w,[f.news,end].filter(Boolean),{beats});c.stage=f.next;return show(s,w,[f.news,end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
 }
 // The training yard. The warriors practice there with wooden swords, and you can join them whenever you want.
 const YARD='The training yard',YARD_OPTS=[['spar1','Fight one warrior'],['spar3','Fight three warriors, one after the other'],['boss','Fight the old blacksmith'],['leave','Go back to the village']];
 function practice(s,w,input){
  if(input.id==='leave'){s.yard=false;return stay(s,w);}
- if(input.id==='boss'){s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeBoss(s);return show(s,w,[s.fight.intro],{fight:true,place:YARD});}
+ if(input.id==='boss'){
+  if(!s.yardBeat)return show(s,w,['The old blacksmith does not look up. “You are not ready,” he says. “Nobody has ever beaten him,” one of the warriors tells you. “Beat three of us first.”'],{end:'quiet',place:YARD});
+  if(w.boy.at!=='forge')return show(s,w,['The old blacksmith is not here. His boy has not come home, and nobody wants to fight for fun today.'],{end:'quiet',place:YARD});
+  s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeBoss(s);return show(s,w,[s.fight.intro],{fight:true,place:YARD});}
  const n=Number(String(input.id).slice(4));if(![1,3].includes(n))throw Error('Choose an available action.');
  s.hpBefore=s.player.hp;s.player.hp=s.player.maxHp;s.fight=makeFight(s,w,{kind:'spar',n,practice:true,tough:(n===1?5:0)+((s.arena??={})[n]||0)});return show(s,w,['Somebody throws you a wooden sword. '+s.fight.intro],{fight:true,place:YARD});
 }
 function practiceOver(s,w,beats,over){
- const n=s.fight?.n===3?3:1,boss=s.fight?.boss;if(boss&&over){s.fight=null;s.player.hp=Math.max(1,s.hpBefore||s.player.hp);pass(w,1);s.yard=true;return show(s,w,[(over==='won'?'For a moment, nobody says anything. Then the old man picks up his hammer again. “Good,” he says.':'The old man holds out his hand and pulls you up. “Not yet,” he says.')+' It was only practice, so you are as healthy as before.'],{beats,end:'quiet',place:YARD});}
+ const n=s.fight?.n===3?3:1,boss=s.fight?.boss;if(over==='won'&&n===3&&!boss)s.yardBeat=true;if(boss&&over){const new_=over==='won'&&trophy(s,w,'sword','The old blacksmith’s sword','He gave it to you in the training yard, after you had beaten him.');if(new_)log(w,'good','A stranger beat the old blacksmith in the training yard. Nobody has ever done that before.');s.fight=null;s.player.hp=Math.max(1,s.hpBefore||s.player.hp);pass(w,1);s.yard=true;return show(s,w,[(over==='won'?new_?'For a moment, nobody says anything. The old man goes inside, and he comes back with a sword. It is old, and it is very clean. “I do not need it anymore,” he says.':'For a moment, nobody says anything. Then the old man picks up his hammer again. “Good,” he says.':'The old man holds out his hand and pulls you up. “Not yet,” he says.')+' It was only practice, so you are as healthy as before.'],{beats,end:'quiet',place:YARD});}
  if(over){s.arena??={};s.arena[n]=Math.max(-5,Math.min(30,(s.arena[n]||0)+(over==='won'?1:-1)));} // the warriors learn how good you are
  s.fight=null;s.player.hp=Math.max(1,s.hpBefore||s.player.hp);pass(w,1);s.yard=true;
  return show(s,w,[(over==='won'?pick_(['The warriors clap. One of them pays another one, very quietly.','“Again!” shouts the blacksmith’s boy. He has been watching the whole time.','“I let you win,” says the last one. Nobody believes him.'],s):over==='lost'?pick_(['You are lying on your back. A hand comes down and pulls you up. “Again?” somebody asks.','“You were thinking,” says one of the warriors. “Do not think.”'],s):'You put the wooden sword down.')+' It was only practice, so you are as healthy as before.'],{beats:beats.length?beats:undefined,end:'quiet',place:YARD});
@@ -269,7 +273,7 @@ function show(s,w,narration,x={}){
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.place||(status==='quiet'?'Briarwatch':s.pos)||'Briarwatch';s.place=place;
  return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
-  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s)},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
+  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,build:BUILD}};
 }
 const calm=(s,w)=>{if(s.yard)return {type:'choice',options:YARD_OPTS.map(([id,label])=>({id,label}))};if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...(s.talk.next?[]:[{id:'decline',label:'Say goodbye'}])]};
  const o=fewest(s,visitOptions(s,w).map(v=>({...v,text:v.label}))),k=o.length>3?((s.calmPage||0)*3)%o.length:0;return {type:'choice',options:[...Array.from({length:Math.min(3,o.length)},(_,i)=>{const v=o[(i+k)%o.length];return {id:v.id,label:v.label};}),...(o.length>3?[{id:'more',label:'Go somewhere else'}]:[]),{id:'train',label:'Practice fighting'},{id:'decline',label:'Wait until something happens'}]};};

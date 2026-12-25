@@ -199,6 +199,7 @@ function rescues(w){
  }
 }
 function orcNight(w){
+ if(w.truce>w.tick)return; // without their captain, nobody tells them to attack
  const d=orcDays(w),n=w.orcs.n;
  if(w.field.scrap>0&&chance(w,.5)){w.orcs.food+=Math.min(18,w.field.scrap*3);w.field.scrap=Math.max(0,w.field.scrap-3);}
  if(d>=3.2)return;

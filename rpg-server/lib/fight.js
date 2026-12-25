@@ -19,9 +19,12 @@ const FOES={
 };
 // Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.
 // A boss. Same screen, same buttons. But his bar goes down slowly, there is no way out, and halfway through he gets serious.
-const BOSS={name:'the old blacksmith',intro:'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'};
-export function makeBoss(s){const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+(p.gear.weapon?1:0),max=Math.round(hit*BOSS_HITS);
- return {v:3,n:1,kind:'spar',boss:true,practice:true,L,side:0,friends:[],dead:0,i:0,left:0,tough:0,foe:{name:BOSS.name,hp:max,max},intro:BOSS.intro};}
+const BOSSES={
+ smith:{name:'the old blacksmith',kind:'spar',practice:true,intro:()=>'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'},
+ captain:{name:'the captain of the orcs',kind:'orc',intro:s=>s.captain?.lost?'The captain of the orcs walks out alone. He looks at you for a while. “You,” he says.':'The captain of the orcs walks out alone. The other orcs take a few steps back.',attacks:['Big axe','Headbutt','Kick','Iron fist'],half:'He throws away his shield and picks up a second axe.'}
+};
+export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+(p.gear.weapon?1:0),max=Math.round(hit*BOSS_HITS);
+ return {v:3,n:1,kind:B.kind,boss:key,practice:!!B.practice,next,L,side:0,friends:[],dead:0,i:0,left:0,tough:0,foe:{name:B.name,hp:max,max},intro:B.intro(s)};}
 export const BOSS_HITS=11,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
 const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
@@ -33,7 +36,7 @@ export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0}){
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
 export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<=p.maxHp/2&&(p.items.minor>0||p.items.greater>0);
- const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc');
+ const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!f.boss);
  return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label})),potion:potion?{label:'Drink a potion'}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
 // One round. Every beat is one short line, with the health of both sides after it.
@@ -48,9 +51,9 @@ export function round(s,w,c,id,r){
   else if(v<=missAt(m.die))say('You miss!');
   else{const n=Math.round((v+bonus+(v===m.die?2:0))*(f.power?f.boss?2.2:1.5:1)*(f.boss?behind(p.hp/p.maxHp,f.foe.hp/f.foe.max):1)),part=f.foe.max*(f.boss?.45:1);f.foe.hp-=n;f.power=false;say(v===m.die?'A perfect hit!':n>=part*.4?'That really hurt him!':n>=part*.2?'It hits him hard.':'It only hurts him a little.',{hit:true});}
  }
- if(f.boss&&!f.half&&f.foe.hp>0&&f.foe.hp<=f.foe.max/2){f.half=true;say(BOSS.half);}
+ if(f.boss&&!f.half&&f.foe.hp>0&&f.foe.hp<=f.foe.max/2){f.half=true;say(BOSSES[f.boss].half);}
  if(f.foe.hp>0){
-  const [d,name]=f.boss?[10,pick(BOSS.attacks,r)]:pick(FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
+  const [d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block){f.power=true;say('You block it! Your next hit will be stronger.');}
   else if(v<=(f.boss?1:missAt(d)))say('He misses!');
   else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,v+Math.floor(f.L*.45+(f.tough||0)*.4)-(p.gear.armor?1:0)-(cls==='Warrior'?1:0));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}

@@ -182,6 +182,7 @@ export const MORE={
 };
 // Small things that happen between quests. Only shown when they are true.
 export const MOMENTS=[
+ [w=>w.orcs.n>=16&&w.orcs.food/w.orcs.n<2.5&&!w.captainDead,'A hunter has watched the orcs from far away. “There is one who always eats first,” he says. “The others wait until he is done. They are afraid of him.”'],
  [w=>w.dragon.full<55,'“The Landlady is looking at us again,” a woman whispers. “Shh!” says her husband. Both of them look up at the mountain and wave in a very friendly way.'],
  [w=>w.wizard.home&&w.dragon.full>=55,'“Buttercup! Dinner!” the wizard shouts up the mountain. The ground shakes. All over the village, people close their windows.'],
  [w=>w.wizard.home,'The wizard walks through the village with half of his coat burned off. “She was only playing,” he tells everybody. “Buttercup would never hurt anybody.”'],

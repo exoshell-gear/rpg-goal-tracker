@@ -24,12 +24,12 @@ async function withWorld(db,work){
 }
 export const readWorld=(hours=0,db,trouble)=>withWorld(db,async(c,w,clock)=>{if(hours)pass(w,hours);
  if(trouble){const x=w.witch,all=['captive','hiding','lost','hurt'].filter(t=>t!==x.last);x.at=x.last=all[Math.floor(Math.random()*all.length)];x.since=w.tick;x.afraid=false;x.count=(x.count||0)+1;w.weather=x.at==='lost'?'storm':w.weather;log(w,'bad','The witch went into the woods for herbs and did not come home.');w.events.at(-1).s='We did this with the test button.';}return {...clock,version:VERSION,state:w};});
-export function playTurn({existing,token,input={},identity},{db,random}={}){
+export function playTurn({existing,token,input={},identity,old},{db,random}={}){
  const id=existing?.liveId||(existing?createHash('sha256').update(token).digest('hex'):randomUUID()),number=existing?.turn??0;
  return withWorld(db,async(c,w)=>{
   // Pressing twice, or a lost connection, can never roll twice.
   const old=(await c.query('SELECT scene FROM world.live_turns WHERE session_id=$1 AND turn=$2',[id,number])).rows[0]?.scene;if(old)return old;
-  const r=existing?turn(existing,input,w,random):begin(identity,w);r.state.liveId=id;const scene=sealed(r);
+  const r=existing?turn(existing,input,w,random):begin(identity,w,old?.trophies);r.state.liveId=id;const scene=sealed(r);
   await c.query('INSERT INTO world.live_turns(session_id,turn,transition,scene) VALUES($1,$2,$3,$4) ON CONFLICT(session_id,turn) DO UPDATE SET scene=excluded.scene',[id,number,'{}',JSON.stringify(scene)]);
   return scene;
  });

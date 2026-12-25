@@ -14,6 +14,8 @@ export default async function handler(req,res){
     if(!(existing?existing.kind==='living-preview'&&existing.adventureId===ID:b.adventureId===ID))return res.status(410).json({error:'This adventure has been retired. Start a new journey instead.'});
     if(b.input?.roll!==undefined||b.input?.damageRoll!==undefined)throw Error('Dice are rolled by the game.');
     const args={existing,token:b.token,input:b.input||{},identity:b.character};
+    // A new character keeps the trophies of the old one.
+    if(!existing&&b.replaceToken)try{args.old=open(b.replaceToken)}catch{}
     if(b.stream!==true)return res.status(200).json(await playTurn(args));
     streaming=true;res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
     const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
