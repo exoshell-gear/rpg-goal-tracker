@@ -1,6 +1,6 @@
 import {icon} from './icons.js?v=4';
 import {big} from './words.js?v=2';
-import {setSky} from './sky.js?v=1';
+import {setSky} from './sky.js?v=2';
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
@@ -74,7 +74,7 @@ music.addEventListener('play',syncMusic);music.addEventListener('pause',syncMusi
 music.addEventListener('error',()=>{syncMusic();$('musicToggle').title='Music could not load. Tap to retry.'});
 syncMusic();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
-function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);document.body.classList.toggle('playing',id==='game');if(id==='game')startMusic();else{stopMusic();setSky(null)}window.scrollTo(0,0)}
+function show(id){for(const v of views)$(v).classList.toggle('hidden',v!==id);document.body.classList.toggle('playing',id==='game');if(id==='game')startMusic();else{stopMusic();setSky(null);document.body.dataset.heat=''}window.scrollTo(0,0)}
 function persist(){
   if(!game)return;
   const value={game,journal,voice};
@@ -180,6 +180,8 @@ async function playBeats(scene,done){
 function renderFight(a,area){
  const story=$('storyText');if(!story.querySelector('.bars'))story.prepend(fightBars(a.foe,game.character.hp,game.character.maxHp));
  if(game.beats?.length)story.querySelector('p').textContent='What do you do?';let turn=story.querySelector('.whose-turn');if(!turn){turn=el('strong','','whose-turn');story.querySelector('.bars').after(turn)}turn.textContent='Your turn';turn.classList.remove('foe');
+ // He attacks, and you have to stop it. There is nothing to choose, so the light starts right away.
+ if(a.defend){turn.textContent='His turn';turn.classList.add('foe');story.querySelector('p').textContent=a.defend;renderLight(a.moves[0].skill,area,hit=>advance({id:'m:'+a.moves[0].id,hit}));return}
  for(const m of a.moves){const b=el('button',m.label,'choice');b.onclick=()=>{if(busy||playing)return;if(!m.skill){advance({id:'m:'+m.id});return}
   // You have chosen, so now it is only about the right moment. The light starts right away.
   area.replaceChildren();story.querySelector('p').textContent=m.skill.lesson||m.label+'!';renderLight(m.skill,area,hit=>advance({id:'m:'+m.id,hit}))};area.append(b)}
@@ -208,7 +210,7 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');setSky(scene);$('game').classList.toggle('fighting',scene.action.type==='fight'||!!scene.beats?.length);document.body.classList.toggle('fallen',scene.action.type==='end'&&scene.action.status==='failed');const V=isVillage(scene),who=isPeople(scene);$('game').classList.toggle('in-village',V||who);$('villageTitle').classList.toggle('hidden',!V&&!who);$('villageTitle').textContent=V?scene.location:'Who do you want to talk to?';$('villageTitle').classList.toggle('ask',who);$('location').classList.toggle('hidden',who);$('location').replaceChildren(...(V?[]:[el('strong',scene.location)]),scene.time+({rain:', rain',storm:', storm',fog:', fog'}[scene.weather]||'')+'.');$('potions').classList.toggle('hidden',scene.character.slots===undefined);stat('potions','full-flask',(scene.character.potions||0)+'/'+scene.character.slots,'Potions');const U=scene.undead,D=$('undead'),inside=/Briarwatch|village|training yard|smithy|shop|healing house/i.test(scene.location);D.classList.toggle('hidden',!U||!inside||!U.n&&!!scene.objective||scene.action.type==='fight');if(U){D.textContent=U.n?'Undead near the village: '+U.n:'No undead near the village';D.dataset.level=U.level}$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'Done: ':'Your quest: ')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);stat('gold','full-coins',String(scene.character.gold||0),'Gold');setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(scene.action.type==='fight')$('replay').classList.add('hidden');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}if(scene.action.status==='failed'){setTimeout(()=>{if(activeScene===scene)narrate(scene)},900);return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');setSky(scene);document.body.dataset.heat=scene.action.stake?scene.action.stake.heat:'';$('game').classList.toggle('fighting',scene.action.type==='fight'||!!scene.beats?.length);document.body.classList.toggle('fallen',scene.action.type==='end'&&scene.action.status==='failed');const V=isVillage(scene),who=isPeople(scene);$('game').classList.toggle('in-village',V||who);$('villageTitle').classList.toggle('hidden',!V&&!who);$('villageTitle').textContent=V?scene.location:'Who do you want to talk to?';$('villageTitle').classList.toggle('ask',who);$('location').classList.toggle('hidden',who);$('location').replaceChildren(...(V?[]:[el('strong',scene.location)]),scene.time+({rain:', rain',storm:', storm',fog:', fog'}[scene.weather]||'')+'.');$('potions').classList.toggle('hidden',scene.character.slots===undefined);stat('potions','full-flask',(scene.character.potions||0)+'/'+scene.character.slots,'Potions');const U=scene.undead,D=$('undead'),inside=/Briarwatch|village|training yard|smithy|shop|healing house/i.test(scene.location);D.classList.toggle('hidden',!U||!inside||!U.n&&!!scene.objective||scene.action.type==='fight');if(U){D.textContent=U.n?'Undead near the village: '+U.n:'No undead near the village';D.dataset.level=U.level}$('quest').textContent=scene.objective;const goals=$('questGoals');goals.replaceChildren(...(scene.objectives||[]).map(g=>el('div',(g.done?'Done: ':'Your quest: ')+g.label,g.done?'goal-done':'')));const won=!!scene.victory;goals.classList.toggle('hidden',won||!scene.objectives?.length);$('quest').classList.toggle('hidden',won||!!scene.objectives?.length);stat('gold','full-coins',String(scene.character.gold||0),'Gold');setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(scene.action.type==='fight')$('replay').classList.add('hidden');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}if(scene.action.status==='failed'){setTimeout(()=>{if(activeScene===scene)narrate(scene)},900);return}const b=el('button','Continue','primary');b.onclick=()=>narrate(scene);$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
 // Icons instead of words, wherever everybody understands them. The word is still there for screen readers.
 function only(b,name,label){b.replaceChildren(icon(name));b.classList.add('icon-btn');b.setAttribute('aria-label',label);b.title=label;return b}
 const stat=(id,name,value,word)=>{$(id).replaceChildren(icon(name),el('strong',value));$(id).setAttribute('aria-label',word+' '+value)};
@@ -251,6 +253,9 @@ function levelBar(c){const box=el('div',null,'level-bar'),t=el('div',null,'bar')
 function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Quest completed','victory-tag'),el('h3',v.title));
  const gains=el('div',null,'victory-gains');if(v.gold)gains.append(el('strong','+'+v.gold+' gold'));gains.append(el('strong','+'+v.xp+' experience'));c.append(gains);
  if(v.level)c.append(el('p','You reached level '+v.level,'victory-level'));if(game?.character?.levelNeed)c.append(levelBar(game.character));return c}
+// One more? You always see what you have, what you can lose, and how close the trouble is.
+function stakeCard(k){const c=el('section',null,'stakes'),row=el('div',null,'danger');row.setAttribute('role','img');row.setAttribute('aria-label','Danger: '+(k.heat+1)+' of 5');for(let i=0;i<5;i++)row.append(el('i',null,i<=k.heat?'on':''));
+ const have=el('p',null,'have');have.append(el('span','You have '),el('strong',k.have));const d=el('p',null,'danger-line');d.append(el('span','Danger'),row);c.append(have,d,el('p',k.lose,'lose'));return c}
 // Before a long trip you take three things with you.
 function renderPack(a,area){
  const took=new Set(),grid=el('div',null,'pack'),go=el('button',null,'primary');
@@ -262,7 +267,7 @@ function renderAction(){
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
   else if(isPeople(game)){const grid=el('div',null,'places');area.append(grid);for(const o of a.options){const back=o.id==='decline',b=el('button',o.label,'choice'+(back?' way-out':''));b.onclick=()=>advance({id:o.id});(back?area:grid).append(b)}}
-  else for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}
+  else{if(a.stake)area.append(stakeCard(a.stake));for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}}
  }else if(a.type==='pack')renderPack(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);

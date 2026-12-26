@@ -32,7 +32,7 @@ function meet(w,a,b){
   log(w,'info',`Orcs and the undead ran into each other ${at}.${d?` ${num(d)} ${d===1?'orc':'orcs'} died.`:''}`);return;}
  const orcs=SIDE[b.k]==='orc',friends=out(w).filter(p=>p!==a&&['patrol','chase','search'].includes(p.k)&&Math.hypot(p.x-a.x,p.y-a.y)<.5),extra=(a.k==='team'||a.k==='help'?friends.reduce((n,p)=>n+p.n,0):0)+(a.friend?2:0),us=na+extra;
  // Nobody attacks when there are twice as many on the other side. Usually.
- if(orcs&&a.k!=='help'&&b.k!=='band'){if(us>=nb*2&&chance(w,.6)){if(!b.boy)turnBack(b);return;}if(nb>=us*2&&a.k!=='team'&&chance(w,.5)){turnBack(a);if(a.post)w.worry='road';return;}}
+ if(orcs&&a.k!=='help'&&b.k!=='band'&&nearest(a)!=='The battlefield'){if(us>=nb*2&&chance(w,.6)){if(!b.boy)turnBack(b);return;}if(nb>=us*2&&a.k!=='team'&&chance(w,.5)){turnBack(a);if(a.post)w.worry='road';return;}}
  if(orcs){const burned=Math.min(nb,dragonHelps(w,nb,a));if(burned){const d=orcsDie(w,b,burned);battlefield(w,Math.floor(d/2));mood(w,2);turnBack(b);log(w,'good',`Orcs attacked ${a.k==='team'?'the warriors with her food':'our warriors'} ${at}, and the dragon saw it. She burned ${burned>=nb?'all':num(burned).toLowerCase()} of them.`);return;}}
  const f=battle(w,{n:us,p:steel(w)+(a.k==='team'?.03:0)},{n:nb,p:orcs?ORC:DEAD,fearless:!orcs});
  const k=orcs?orcsDie(w,b,f.downB):Math.min(b.n,f.downB);if(!orcs){b.n-=k;w.undead=Math.max(0,w.undead-k);}else{w.king=Math.min(100,w.king+k*.8);battlefield(w,k);grave(w,k,'orc',a);}

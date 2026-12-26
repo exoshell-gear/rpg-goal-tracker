@@ -7,7 +7,7 @@ export const MAP={
  'The river':P(-.4,.3,'the path down to the river','you can hear the water'),
  'The old bridge':P(.45,-.45,'the path to the old bridge','the old bridge is right in front of you'),
  'The woods':P(.7,.5,'the path into the woods','there are trees on every side of you'),
- 'The battlefield':P(1,0,'the east road, where the last fights were','you can see the old battlefield, with broken swords in the grass'),
+ 'The battlefield':P(.95,-.85,'the road over the old bridge, toward the orc camp','you can see the old battlefield, with broken swords in the grass'),
  'The mine':P(-.8,.7,'the road up to the mine','you can see the dark entrance of the mine'),
  'The hills':P(-.5,1,'the narrow path into the hills','you are standing high up, and you can see the whole land'),
  'The mountain road':P(0,1.1,'the north road, toward the mountain','the road gets steep, and there are rocks on both sides'),

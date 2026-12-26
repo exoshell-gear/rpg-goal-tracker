@@ -5,7 +5,7 @@ const NS='http://www.w3.org/2000/svg',HOUR=120000,X=x=>176+Math.max(-1.6,Math.mi
  Y=y=>y>1.1?150-(y-1.1)*50:150+(1.1-Math.max(-2,y))*118;
 const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const svg=(t,a,p,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;p?.append(e);return e};
-const LABEL={'Briarwatch':[64,24],'The enchanted forest':[-62,2],'The farms':[-38,14],'The river':[-22,-4],'The old bridge':[30,15],'The woods':[14,-31],'The battlefield':[2,-22],'The mine':[-6,-20],'The hills':[-44,-12],'The mountain road':[46,4],'The mountain':[52,-2],'The wizard’s castle':[-54,-4],'The south road':[-42,4],'The orc camp':[0,34],'The old watchtower':[8,28],'The old mine shaft':[2,20]};
+const LABEL={'Briarwatch':[64,24],'The enchanted forest':[-62,2],'The farms':[-38,14],'The river':[-22,-4],'The old bridge':[30,15],'The woods':[14,-31],'The battlefield':[40,-16],'The mine':[-6,-20],'The hills':[-44,-12],'The mountain road':[46,4],'The mountain':[52,-2],'The wizard’s castle':[-54,-4],'The south road':[-42,4],'The orc camp':[0,34],'The old watchtower':[8,28],'The old mine shaft':[2,20]};
 const SAID={'near the village':'Briarwatch','near the farms':'The farms','at the river':'The river','at the old bridge':'The old bridge','in the woods':'The woods','on the old battlefield':'The battlefield','in the mine':'The mine','near the mine':'The mine','in the hills':'The hills','on the mountain road':'The mountain road','on the mountain':'The mountain','near the wizard’s castle':'The wizard’s castle','on the south road':'The south road','the orc camp':'The orc camp','the camp in the woods':'The orc camp','the farms':'The farms','watchtower':'The old watchtower'};
 const KIND={search:['us','warriors looking for somebody'],patrol:['us','warriors'],chase:['us','warriors chasing orcs'],attack:['us','warriors on the way to attack the orc camp'],team:['us','warriors with food for the dragon'],help:['us','new warriors'],hunt:['orc','orcs looking for food'],raid:['orc','orcs on a raid'],band:['orc','new orcs'],undead:['dead','undead']};
 const n1=(n,one,many)=>n+' '+(n===1?one:many),plain=p=>p.replace(/^The /,'the ');
@@ -57,7 +57,7 @@ const peak=(g,x,y,w,h,snow)=>{svg('path',{d:`M${x-w},${y}L${x-w*.12},${y-h}L${x+
 function land(){
  const m=$('map'),R=dice(77),P=n=>[X(data.map.nodes[n][0]),Y(data.map.nodes[n][1])];svg('rect',{width:370,height:540,fill:'#1d2f22'},m);
  for(let i=0;i<34;i++)svg('ellipse',{cx:R()*370,cy:R()*540,rx:18+R()*46,ry:8+R()*20,fill:R()<.5?'#22372a':'#19291e',opacity:.7},m);
- svg('path',{d:'M250,320Q300,300 370,330V470Q330,540 260,500Q215,440 250,320Z',fill:'#2a2620',opacity:.75},m);
+ svg('path',{d:'M262,372Q300,340 370,356V480Q330,540 270,505Q228,450 262,372Z',fill:'#2a2620',opacity:.75},m);
  const river=curve(data.map.river.map(([x,y])=>[X(x),Y(y)]));svg('path',{d:river,fill:'none',stroke:'#16374a','stroke-width':11,'stroke-linecap':'round'},m);svg('path',{d:river,fill:'none',stroke:'#2f7494','stroke-width':7,'stroke-linecap':'round'},m);
  for(const [pts,from,to] of data.map.roads){const hidden=to==='The orc camp'||/watchtower|west|shaft/.test(to);svg('path',{d:curve(pts.map(([x,y])=>[X(x),Y(y)])),class:'path'+(hidden?' faint':'')},m)}
  // mountains, far away in the north

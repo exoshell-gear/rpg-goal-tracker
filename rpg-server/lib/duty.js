@@ -5,7 +5,7 @@ import {MAP} from './spots.js';
 import {out,send,nearest,whereIs,orcsAtHome} from './roads.js';
 import {log,num,mood,chance,int,grave,freeCaptive} from './sim.js';
 const HOME='Briarwatch',CAMP='The orc camp',N=n=>num(n).toLowerCase(),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export const POSTS=['The old bridge','The woods','The mountain road','The mine','The farms','The old mine shaft'];
+export const POSTS=['The battlefield','The old bridge','The woods','The mountain road','The mine','The farms','The old mine shaft'];
 // Warriors who are in the village right now.
 export const atHome=w=>Math.max(0,w.warriors-out(w).filter(p=>['patrol','chase','attack','search'].includes(p.k)).reduce((n,p)=>n+p.n,0));
 export const guards=(w,place)=>out(w).filter(p=>p.k==='patrol'&&p.post===place&&p.here).reduce((n,p)=>n+p.n,0);
@@ -13,7 +13,7 @@ const own=(w,k)=>out(w).find(p=>p.k==='search'&&p.for===k);
 // Every post gets new people twice a day, but never all of them at the same time, so there is always somebody on the road.
 export function shifts(w){
  const h=w.tick%24;
- POSTS.forEach((post,i)=>{if((h-i*2+24)%12)return;const free=atHome(w)-6,near=w.worry==={'The farms':'farms','The mine':'mine','The mountain road':'road'}[post]?1:0,n=Math.min(free,3+near+(free>16?1:0));if(n>=2)send(w,'patrol',n,HOME,[post],{post,stay:26});});
+ POSTS.forEach((post,i)=>{if((h-i*2+24)%12&&!(post==='The battlefield'&&(h-6+24)%12===0))return;const free=atHome(w)-6,near=w.worry==={'The farms':'farms','The mine':'mine','The mountain road':'road'}[post]?1:0,n=Math.min(free,post==='The battlefield'?5+(free>18?3:free>12?1:0):3+near);if(n>=2)send(w,'patrol',n,HOME,[post],{post,stay:26});});
  w.posts={walls:atHome(w),farms:guards(w,'The farms'),mine:guards(w,'The mine'),road:guards(w,'The mountain road')};
 }
 // The new ones have arrived, so the old ones can go home.
@@ -21,12 +21,13 @@ export function relieve(w,p){for(const q of out(w))if(q!==p&&q.k==='patrol'&&q.p
 // Which way the orcs walk. They do not like to walk past the walls of the village.
 const PATH={'The old bridge':['The old bridge'],'The woods':['The woods'],'The mountain road':['The woods','The mountain road'],'The mine':['The woods','The mountain road','The hills','The mine'],'The old mine shaft':['The south road','The old mine shaft'],'The hills':['The woods','The mountain road','The hills'],'The river':['The woods','The mountain road','The river'],'The battlefield':['The battlefield']};
 export const path=to=>[...PATH[to]];
-const AIM=[['The woods',5],['The old bridge',4],['The mountain road',6],['The old mine shaft',2],['The mine',1.6],['The hills',1],['The river',1]];
+// The two armies meet on the battlefield. Everything else is a small group that tries something.
+const AIM=[['The battlefield',12],['The woods',4],['The old bridge',2],['The mountain road',7],['The old mine shaft',2],['The mine',1.6],['The hills',1],['The river',1]];
 export function orcWaves(w){
  if(w.tick%3!==1||w.truce>w.tick)return;
  for(let i=0;i<(orcsAtHome(w)>18?2:1);i++){const free=orcsAtHome(w)-6;if(free<2)return;
-  const l=[...AIM,...(w.field.scrap>2?[['The battlefield',2]]:[])];let r=int(w,1,1000)/1000*l.reduce((a,b)=>a+b[1],0),to=l[0][0];for(const [k,v] of l){r-=v;if(r<=0){to=k;break;}}
-  send(w,'hunt',Math.min(free,int(w,2,free>18?6:4)),CAMP,path(to),{stay:int(w,4,8)});}
+  const l=AIM;let r=int(w,1,1000)/1000*l.reduce((a,b)=>a+b[1],0),to=l[0][0];for(const [k,v] of l){r-=v;if(r<=0){to=k;break;}}
+  send(w,'hunt',Math.min(free,to==='The battlefield'?int(w,4,free>16?9:6):int(w,2,free>18?5:4)),CAMP,path(to),{stay:int(w,4,8)});}
 }
 // ---- The food for the dragon.
 export function foodPatrol(w){
@@ -91,6 +92,6 @@ export function dragonWatch(w){
 }
 // A happy dragon loves a good fight. If she sees one, she takes part in it, and she is on our side.
 export function dragonHelps(w,orcs,at){
- const d=w.dragon;if(d.full<75||w.feast||w.weather==='storm'||w.tick-(d.flew??-99)<14||!chance(w,.2))return 0;
+ const d=w.dragon;if(d.full<75||w.feast||w.weather==='storm'||w.tick-(d.flew??-99)<14||!chance(w,nearest(at)==='The battlefield'?.4:.06))return 0;
  d.flew=w.tick;d.to=nearest(at);d.full-=6;return Math.max(1,Math.round(orcs*(chance(w,.5)?1:.6)));
 }

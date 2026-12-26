@@ -27,7 +27,7 @@ body .light-stop,body .shop-item>button,body .setup .large,body .home .large{tex
 body .light-stop{min-height:72px;font-size:26px}body .light-stop.done{border:0;background:var(--do);color:#eef8f1}
 body .shop-item>button{min-height:48px;font-size:19px;padding:6px 14px;color:#eef8f1}body .stepper button{min-height:44px;padding:0;display:grid;place-items:center}
 body .mode-switch,dialog,body .victory,body .voice-card,body .volume-row,body input,body select,body textarea,body .error-box,body .more-voices{border-radius:0}dialog{border:0}body .victory{border:0;background:#141c17d9}
-body .roll-button{border:0;border-radius:0;background:var(--do)}@media(hover:hover){body .roll-button:hover{background:var(--do-over)}}
+body .roll-button,body .roll-button:hover,body .roll-button:active{border:0;border-radius:0;background:none!important}@media(hover:hover){body .roll-button:hover .d-body{fill:#2b5a3d}}
 body .back-page{font:400 19px/1.2 var(--label);color:#c5d9cd}
 
 /* Where you are, in old letters. */
@@ -53,3 +53,7 @@ dialog,.setup{font-family:var(--label);font-size:19px}.setup label,.field-label,
 .light-row .ic small,.stake,.lesson{font-family:var(--label);font-size:18px}
 /* Snow and stars stay faint behind the words, so nothing looks like a stray dot in a sentence. */
 #sky canvas{-webkit-mask:linear-gradient(#0000004d 45%,#000 78%);mask:linear-gradient(#0000004d 45%,#000 78%)}
+
+/* One more? The deeper you are in it, the darker it gets. */
+.stakes{display:grid;gap:8px;margin:0 0 14px}.stakes p{margin:0;font:400 19px/1.35 var(--label);color:#c5d9cd}.stakes .have{font-size:23px}.stakes .have strong{font-weight:500;color:var(--gold)}.stakes .lose{color:#ff9d8a}.danger-line{display:flex;align-items:center;gap:12px}.danger{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;flex:1}.danger i{height:12px;background:#000a}.danger i.on{background:#ff6f6f}
+#sky::after{content:'';position:absolute;inset:0;background:radial-gradient(130% 90% at 50% 40%,#0000 20%,#1a0303 100%);opacity:0;transition:opacity .9s}[data-heat='1'] #sky::after{opacity:.35}[data-heat='2'] #sky::after{opacity:.6}[data-heat='3'] #sky::after{opacity:.85}[data-heat='4'] #sky::after{opacity:1;background:radial-gradient(130% 90% at 50% 40%,#1a030399 0%,#3a0505 100%)}

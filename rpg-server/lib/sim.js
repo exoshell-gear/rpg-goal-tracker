@@ -103,8 +103,8 @@ function war(w){
  const z=rnd(w);
  if(z<.035){w.war=Math.max(5,w.war-14);w.news={bad:true,since:w.tick};mood(w,-4);log(w,'bad','A town somewhere in Veronium has fallen to the orc king.');if(!w.band)w.band={n:int(w,8,13),due:w.tick+36};if(chance(w,.6)){w.folk+=2;w.newcomers={since:w.tick};}}
  else if(z<.07){w.war=Math.min(95,w.war+14);w.news={bad:false,since:w.tick};mood(w,5);log(w,'good','A town somewhere in Veronium has beaten the orcs of the king.');if(!w.help)w.help={n:int(w,4,6),due:w.tick+36};}
- if(!w.band&&chance(w,(46-w.orcs.n)/16+(50-w.war)/250)){w.band={n:int(w,7,11)+Math.round(Math.max(0,40-w.orcs.n)*.55),due:w.tick+11};log(w,'bad',`Drums in the night. The orc king is sending ${w.orcs.n<20?'a big group of ':''}new orcs.`);}
- if(!w.help&&chance(w,(44-w.warriors-w.wounded)/14+(w.war-50)/250)){w.help={n:int(w,5,8)+Math.round(Math.max(0,40-w.warriors-w.wounded)*.4),due:w.tick+11};log(w,'info','A messenger rode into the village. New warriors are on their way to Briarwatch.');}
+ if(!w.band&&chance(w,(50-w.orcs.n)/14+(50-w.war)/250)){w.band={n:int(w,7,11)+Math.round(Math.max(0,44-w.orcs.n)*.75),due:w.tick+11};log(w,'bad',`Drums in the night. The orc king is sending ${w.orcs.n<20?'a big group of ':''}new orcs.`);}
+ if(!w.help&&chance(w,(44-w.warriors-w.wounded)/14+(w.war-50)/250)){w.help={n:int(w,5,8)+Math.round(Math.max(0,44-w.warriors-w.wounded)*.5),due:w.tick+11};log(w,'info','A messenger rode into the village. New warriors are on their way to Briarwatch.');}
 }
 // A storm can break the fence. Then the cows are really gone, until somebody finds them or somebody else does.
 function strays(w){
@@ -232,7 +232,7 @@ function raidArrives(w,p){
  mood(w,-3);
 }
 function dragonHour(w){
- w.dragon.full=Math.max(0,w.dragon.full-1.25);
+ w.dragon.full=Math.max(0,w.dragon.full-1.4);
  if(w.dragon.full<10&&!w.feast&&w.tick%24===17){
   const d=Math.min(Math.max(0,w.folk-8),int(w,3,6)),c=Math.min(w.cattle,2);w.folk-=d;w.cattle-=c;w.food=Math.max(0,w.food-40);const l=hurtWarriors(w,int(w,1,4));feed(w,48);mood(w,-16);
   w.mourn={d:d+l.dead,since:w.tick};log(w,'bad',`The dragon was starving, so she attacked the village. ${num(d+l.dead)} ${d+l.dead===1?'person':'people'} died.`);

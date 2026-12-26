@@ -5,7 +5,7 @@ const at=n=>[MAP[n].x,MAP[n].y];
 const BEND={fork:[.42,.06],bend:[.09,.5],ford:[-.58,.52],lane:[.05,-.78],field:[-.5,-.62],west:[-1.18,-1.3],keep:[.03,1.5]};
 export const NODES={...Object.fromEntries(Object.keys(MAP).map(n=>[n,at(n)])),...BEND,'Other towns':[0,-1.9]};
 export const ROADS=[['Briarwatch','bend'],['bend','The mountain road'],['The mountain road','keep'],['keep','The mountain'],['keep','The wizard’s castle'],['Briarwatch','The farms'],['The farms','lane'],['lane','The south road'],['The south road','Other towns'],
- ['Briarwatch','The enchanted forest'],['Briarwatch','The river'],['The river','ford'],['ford','The mine'],['ford','The hills'],['Briarwatch','fork'],['fork','The battlefield'],['fork','The woods'],['The farms','The old bridge'],['The farms','field'],['field','The old mine shaft'],['The old mine shaft','west'],['west','The old watchtower'],['The old bridge','The orc camp']];
+ ['Briarwatch','The enchanted forest'],['Briarwatch','The river'],['The river','ford'],['ford','The mine'],['ford','The hills'],['Briarwatch','fork'],['fork','The woods'],['The farms','The old bridge'],['The farms','field'],['field','The old mine shaft'],['The old mine shaft','west'],['west','The old watchtower'],['The old bridge','The battlefield'],['The battlefield','The orc camp']];
 // It comes down from the mountain, passes between the village and the enchanted forest, and leaves under the old bridge.
 export const RIVER=[[-.2,2.35],[-.28,1.7],[-.22,1.25],[-.34,.75],[-.4,.3],[-.13,.1],[-.1,-.1],[.06,-.2],[.45,-.45],[.85,-.62],[1.2,-.55],[1.7,-.75]];
 // The streets. This is drawn much bigger than the land, because everything here is only a few minutes away.

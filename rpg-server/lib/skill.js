@@ -8,4 +8,6 @@ export const words=need=>need>=12?['fail','fail','perfect','good','fail']:['fail
 export const HITS={perfect:20,good:12,fail:3};
 // Potions. You can only carry a few of them, and a few more when you have seen more of the world.
 export const slots=p=>2+Math.floor((p.level-1)/3);
-export const room=p=>slots(p)-(p.items.minor||0)-(p.items.greater||0);
+// The wizard’s potions are small and expensive. They have their own place in your bag.
+export const GREAT=2;
+export const room=(p,k='minor')=>k==='greater'?GREAT-(p.items.greater||0):slots(p)-(p.items.minor||0);

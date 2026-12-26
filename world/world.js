@@ -1,11 +1,11 @@
-import {renderMap} from './map.js?v=3';
+import {renderMap} from './map.js?v=4';
 const API='https://veronium-rpg-api.vercel.app/api/world',$=id=>document.getElementById(id);
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 let busy=false,next=0;
 const rows=(id,list)=>$(id).replaceChildren(...list.map(([a,b,c])=>{const r=el('div',null,'item'),l=el('div');l.append(el('strong',a));if(c)l.append(el('small',c));r.append(l,el('span',String(b),'tag'));return r}));
 const mood=f=>f>=75?'Happy. She burns orcs when she sees a fight':f>=35?'Fine, leaving people alone':f>=25?'Hungry. She may eat whoever brings the food':f>=10?'Very hungry. She goes to the farms for the cows':'Starving, about to attack the village';
 const news=w=>[w.missing?.known?'The warriors with the food are missing. '+((w.out||[]).some(p=>p.k==='search'&&p.for==='team')?'A search party is looking for them.':'Nobody is looking for them yet.'):w.missing?'The warriors with the food are not coming home, and the village does not know it yet.':w.team.away?'Three warriors are on the road with food for the dragon.':'',w.closed?'The road to the dragon is closed.':'',w.feast?'The dragon is at the farms and eats the cows. '+w.feast.eaten+' so far.':'',w.boy.at==='missing'?'The boy and the wolf are trapped in the old watchtower.':''].filter(Boolean).join(' ')||'Nothing is wrong right now.';
-const SPOTS={'near the village':[0,0],'near the farms':[0,-.35],'at the river':[-.4,.3],'at the old bridge':[.45,-.45],'in the woods':[.7,.5],'on the old battlefield':[1,0],'near the mine':[-.8,.7],'in the hills':[-.5,1],'on the mountain road':[0,1.1],'on the mountain':[0,2.8],'near the wizard’s castle':[-.32,1.75],'on the south road':[0,-1.2],'near the orc camp':[1.4,-1.4]};
+const SPOTS={'near the village':[0,0],'near the farms':[0,-.35],'at the river':[-.4,.3],'at the old bridge':[.45,-.45],'in the woods':[.7,.5],'on the old battlefield':[.95,-.85],'near the mine':[-.8,.7],'in the hills':[-.5,1],'on the mountain road':[0,1.1],'on the mountain':[0,2.8],'near the wizard’s castle':[-.32,1.75],'on the south road':[0,-1.2],'near the orc camp':[1.4,-1.4]};
 const near=p=>'Right now '+Object.entries(SPOTS).map(([k,[x,y]])=>[k,Math.hypot(x-p.x,y-p.y)]).sort((a,b)=>a[1]-b[1])[0][0];
 function render(d){
  const w=d.state,people=w.folk+w.farmers+w.miners+w.warriors+w.wounded+4,food=w.food/people,orcFood=w.orcs.food/Math.max(1,w.orcs.n),day=t=>Math.floor(t/24)+1;
