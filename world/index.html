@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101710"><meta name="robots" content="noindex"><title>Veronium — The world</title>
-<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=7"></head>
+<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=8"></head>
 <body><main class="shell">
 <header><a href="/rpg/" class="brand"><img src="../favicon.png" alt=""> VERONIUM</a><span class="pill">The world, for us only</span></header>
 <div class="intro"><div><h1>Briarwatch</h1><p id="when">Connecting to the world…</p></div></div>
 <div id="error" role="alert" hidden></div>
 <section id="dashboard" hidden>
+<section class="panel map-panel"><div class="panel-head"><h2>The map</h2><div class="tabs" role="group" aria-label="What the map shows"><button type="button" data-map="now" aria-pressed="true">Right now</button><button type="button" data-map="quests" aria-pressed="false">Quests</button></div></div>
+<div class="map-grid"><div><svg id="map" viewBox="0 0 370 505" role="group" aria-label="Map of the world"></svg><div id="legend" class="legend"></div></div><div><div id="mapInfo" class="map-info" aria-live="polite"></div><p id="noPlace" class="muted"></p></div></div></section>
 <div class="skip" role="group" aria-label="Skip time"><strong>Skip time</strong><button type="button" data-skip="1">+1 hour</button><button type="button" data-skip="6">+6 hours</button><button type="button" data-skip="24">+1 day</button><button type="button" data-skip="168">+1 week</button><button type="button" id="witch">Test: put the witch in trouble</button><span id="skipped" class="muted" role="status"></span></div>
 <h2>Problems right now</h2><div class="stats three" id="problems"></div>
 <div class="grid"><section class="panel"><h2>Who is where</h2><div id="people"></div></section><section class="panel"><h2>What there is</h2><div id="things"></div></section></div>
 <section class="panel log"><div class="panel-head"><h2>Diary</h2><span class="muted">Newest day first. Green text is what the village does not know.</span></div><div id="events"></div></section>
-<p class="footer">One game hour is 5 real minutes. Nobody writes this diary. It is what happened.</p>
-</section></main><script type="module" src="world.js?v=15"></script></body></html>
+<p class="footer">One game hour is 2 real minutes. Nobody writes this diary. It is what happened.</p>
+</section></main><script type="module" src="world.js?v=16"></script></body></html>

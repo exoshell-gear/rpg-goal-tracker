@@ -3,6 +3,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {newWorld,pass,log,HOUR_MS,VERSION} from './sim.js';
 import {begin,turn,sealed} from './play.js';
 import {QUESTS} from './quests.js';
+import {atlas} from './atlas.js';
 // A new world lives for five weeks before anybody plays in it, and it opens at a moment when at least two real problems are going on.
 export const troubles=w=>{const s={recent:[],met:[],mem:{},player:{mushrooms:0,items:{}}};return Object.entries(QUESTS).filter(([id,q])=>!['patrol','wizard','family','herbs'].includes(id)&&q.when(w,s)).map(([id])=>id);};
 export function grownWorld(seed){const w=pass(newWorld(seed),35*24-6);for(let i=0;i<14*24&&troubles(w).length<2;i++)pass(w,1);return w;}
@@ -24,7 +25,10 @@ async function withWorld(db,work){
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}
 }
 export const readWorld=(hours=0,db,trouble)=>withWorld(db,async(c,w,clock)=>{if(hours)pass(w,hours);
- if(trouble){const x=w.witch,all=['captive','hiding','lost','hurt'].filter(t=>t!==x.last);x.at=x.last=all[Math.floor(Math.random()*all.length)];x.since=w.tick;x.afraid=false;x.count=(x.count||0)+1;w.weather=x.at==='lost'?'storm':w.weather;log(w,'bad','The witch went into the woods for herbs and did not come home.');w.events.at(-1).s='We did this with the test button.';}return {...clock,version:VERSION,state:w};});
+ if(trouble){const x=w.witch,all=['captive','hiding','lost','hurt'].filter(t=>t!==x.last);x.at=x.last=all[Math.floor(Math.random()*all.length)];x.since=w.tick;x.afraid=false;x.count=(x.count||0)+1;w.weather=x.at==='lost'?'storm':w.weather;log(w,'bad','The witch went into the woods for herbs and did not come home.');w.events.at(-1).s='We did this with the test button.';}
+ // Where the player is right now, for the map.
+ const p=(await c.query("SELECT scene->>'location' AS place,scene->>'objective' AS quest,scene->'action'->>'type' AS doing,extract(epoch FROM clock_timestamp()-created_at)::int AS ago FROM world.live_turns ORDER BY created_at DESC LIMIT 1")).rows[0]||null;
+ return {...clock,version:VERSION,state:w,map:atlas(w),player:p};});
 export function playTurn({existing,token,input={},identity,old},{db,random}={}){
  const id=existing?.liveId||(existing?createHash('sha256').update(token).digest('hex'):randomUUID()),number=existing?.turn??0;
  return withWorld(db,async(c,w)=>{

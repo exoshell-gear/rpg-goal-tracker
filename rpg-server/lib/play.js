@@ -21,7 +21,7 @@ import {pass,log,dragonMood,feed,num as word} from './sim.js';
 import {newHero,gainXp} from './player.js';
 import {seal,skillsOf} from './engine.js';
 import {MOMENTS} from './more.js';
-import {TROUBLE,chased,bridge} from './trouble.js';
+import {TROUBLE,chased,bridge,howManyOrcs,danger} from './trouble.js';
 import {learn,introduce,explain,fewest,lesson} from './know.js';
 import {asks,giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
@@ -32,7 +32,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B85',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B86',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -219,7 +219,7 @@ function doIt(s,w,random,pick,lead){
  if(c.id==='spiders'&&pick.id==='free'&&manyPrey(w)){c.went=true;c.greed={act:'free',nest:true,heat:heat(c.heat||0,random(20))};return show(s,w,[...lead,go,...cutOne(w,c,c.greed.heat)],{step:{kind:'greed',act:'free',opts:NESTOPTS},place:s.pos});}
  const G=greedy(c,pick);if(G){pick.cost?.(s,w);c.went=true;c.greed={act:pick.id,n:0,heat:0};return show(s,w,[...lead,c.id==='wizard'||c.id==='witch'||c.id==='herbs'||c.id==='iron'?go:'',G.first],{step:{kind:'greed',act:pick.id,opts:greedOpts(G)},place:s.pos});}
  // Some choices lead to a real fight, and so does standing up to whoever is chasing you.
- const B=c.trouble?pick.id==='stand'&&{kind:'orc',n:2}:BATTLES[c.id+'/'+c.stage+'/'+pick.id];
+ const B=c.trouble?pick.id==='stand'&&{kind:'orc',n:c.orcs||2}:BATTLES[c.id+'/'+c.stage+'/'+pick.id];
  if(B){pick.cost?.(s,w);if(!c.trouble)c.went=true;s.fight=makeFight(s,w,{...B,next:'@'+(c.trouble?'trouble':pick.id)});return show(s,w,[...lead,go,s.fight.intro],{fight:true,place:s.pos});}
  // Nobody catches a rogue, and no orc finds a ranger in the woods.
  if(c.trouble&&['Rogue','Ranger'].includes(cls(s))){s.pending=null;return trouble(s,w,{...pick,win:cls(s)==='Rogue'?'But nobody catches a rogue. One moment you are there, and the next moment you are gone.':'But you know every tree in these woods, and they do not. They lose you after a minute.'},true,random,{place:s.pos},[go]);}
@@ -270,7 +270,7 @@ function act(s,w,random,sure,lead=[]){
  if(a.fail!==undefined){c.stage=a.fail;a.fx?.(w,s,c);if(q.scenes?.[a.fail])text.push(say(q.scenes[a.fail],w,s,c));return show(s,w,text,{lastRoll,place});} // some mistakes only cost you something, and the story goes on
  if(options(s,w).length){
   if(!q.noChase&&chased(text.find(t=>chased(t,harm))||'',harm)){
-   c.trouble=true;return show(s,w,[...text,DANGER[(c.seed+(c.rolls||0))%DANGER.length]],{lastRoll,place});}
+   c.trouble=true;c.orcs=howManyOrcs(text.at(-1));return show(s,w,[...text,danger(c.orcs,c.seed+(c.rolls||0))],{lastRoll,place});}
   return show(s,w,/one more time\.$/.test(text.at(-1))?text:[...text,bridge(c)],{lastRoll,place});
  }
  if(q.fail)return failed(s,w,[...text,c.id==='siege'?giveUp(w,s,c):'You have tried everything you can think of.'],{lastRoll});
@@ -305,8 +305,6 @@ function trouble(s,w,a,won,random,x,lead=[]){
  if(s.player.hp<=0){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,[...text,'You sit down for a moment, only to rest. Then everything goes dark.'],{...x,end:'failed'});}
  return show(s,w,[...text,bridge(c,true)],x);
 }
-// Before you choose how to get out of there, you have to know what you are in.
-const DANGER=['There are two orcs, and both of them have seen you. They are coming closer.','Now you are in trouble. Two orcs are coming toward you, and they look hungry.'];
 // A fight: you attack, he attacks, until one of you is done.
 function startFight(s,w,a,text){const c=s.quest;const cfg=a.fight(w,s,c);s.fight=cfg.boss?makeBoss(s,cfg.boss,a.next):makeFight(s,w,{next:a.next,...cfg});s.fight.opt=a.id;return show(s,w,[...text,s.fight.intro],{fight:true,place:s.pos});}
 function fightTurn(s,input,w,random){
@@ -361,9 +359,9 @@ function wild(s,w,random,d,id){
  const o=s.out,place=X.WHERE[o?.to];if(!o)return hub(s,w);
  if(d.at==='next')return id==='home'?wildHome(s,w):wildNext(s,w);
  if(d.at==='foe'){
-  if(id==='fight')return wildStart(s,w,d.foe,[]);
+  if(id==='fight')return wildStart(s,w,d.foe,[],d.n);
   const rare=d.foe==='captain',won=random(20)>=(rare?12:8)-Math.floor((s.player.skills?.wits||0)/2),[a,b]=X.sneaked[d.foe];
-  return won?onward(s,w,[a]):wildStart(s,w,d.foe,[b]);}
+  return won?onward(s,w,[a]):wildStart(s,w,d.foe,[b],d.n);}
  if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
  if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,[PASS_BY(b?b.us+b.orc:1)]);}
  if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
@@ -380,10 +378,10 @@ function wildNext(s,w,first){
  if(h)return show(s,w,[lead,h.first],{step:{kind:'wild',at:'hoard',id:h.id,n:1,heat:0,seed:Math.floor(Math.random()*4),opts:[['one',h.more],['stop',h.stop]]},place});
  if(t)return show(s,w,[lead,t.text],{step:{kind:'wild',at:'thing',id:t.id,opts:t.opts.map((p,i)=>['e'+i,p.label])},place});
  const k=X.foe(s,w);if(k==='dragon'){count(s,'dragon');s.out=null;s.dragon={...s.dragon,t:w.tick};return enter(s,w,'lost',[lead]);}
- return show(s,w,[lead,X.start(k,s)],{step:{kind:'wild',at:'foe',foe:k,opts:[['fight',k==='griffin'?'Fight the griffin':k==='captain'?'Fight the captain of the orcs':'Fight'],['sneak',X.sneak[k]]]},place});
+ const n=X.howMany(k,s);return show(s,w,[lead,X.start(k,s)+X.more(k,n)],{step:{kind:'wild',at:'foe',foe:k,n,opts:[['fight',k==='griffin'?'Fight the griffin':k==='captain'?'Fight the captain of the orcs':'Fight'],['sneak',X.sneak[k]]]},place});
 }
 const count=(s,k)=>{(s.foes??={})[k]=(s.foes[k]||0)+1;if(Object.values(s.foes).reduce((a,b)=>a+b,0)>60)for(const x in s.foes)s.foes[x]=Math.round(s.foes[x]/2);};
-function wildStart(s,w,k,lead){s.fight=k==='captain'?makeBoss(s,'captain'):makeFight(s,w,{kind:k,n:X.howMany(k,s),tough:k==='orc'?4:0});s.fight.wild=true;return show(s,w,[...lead,s.fight.intro],{fight:true,place:X.WHERE[s.out.to]});}
+function wildStart(s,w,k,lead,n=1){s.fight=k==='captain'?makeBoss(s,'captain'):makeFight(s,w,{kind:k,n,tough:k==='orc'?4:0});s.fight.wild=true;return show(s,w,[...lead,s.fight.intro],{fight:true,place:X.WHERE[s.out.to]});}
 function wildRoll(s,w,random){
  const d=s.pending,p=X.THINGS.find(t=>t.id===d.id).opts[d.opt],die=random(20),need_=Math.max(2,[10,13,16][p.tier]-(s.player.skills?.[p.how]||0)-Math.min(3,Math.floor((s.player.level-1)/3))),won=die===20||die!==1&&die>=need_,x={lastRoll:{roll:die}};
  if(won){gainXp(s.player,8+4*p.tier);return onward(s,w,[p.win(s,w)],x);}

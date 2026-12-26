@@ -1,3 +1,4 @@
+import {renderMap} from './map.js?v=1';
 const API='https://veronium-rpg-api.vercel.app/api/world',$=id=>document.getElementById(id);
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 let busy=false,next=0;
@@ -15,7 +16,7 @@ function render(d){
  rows('things',[['Cattle',w.cattle],['Iron',w.smith.iron],['Weapons and armor of the warriors',Math.round(w.gear)+' / 100'],['Witch’s herbs',w.witch.herbs,w.witch.near+' more near the village'],['Healers’ herbs',w.healers.herbs],['Scrap on the battlefield',w.field.scrap],['In the shop',`${w.shop.potion} potions · ${w.shop.great} wizard’s · ${w.shop.weapon} weapons · ${w.shop.armor} armor · ${w.shop.food} food`]]);
  const days=new Map();for(const e of w.events){const n=day(e.t);if(!days.has(n))days.set(n,[]);days.get(n).push(e)}
  $('events').replaceChildren(...[...days].reverse().map(([n,list])=>{const r=el('div',null,'event'),b=el('div');for(const e of list){const p=el('p',e.x,'k-'+e.k);if(e.s)p.append(el('span',' '+e.s,'secret'));b.append(p)}r.append(el('time','Day '+n),b);return r}));
- $('dashboard').hidden=false;$('error').hidden=true;
+ renderMap(d);$('dashboard').hidden=false;$('error').hidden=true;
 }
 async function call(hours,witch){
  if(busy)return;busy=true;const bs=[...document.querySelectorAll('[data-skip]')];bs.forEach(b=>b.disabled=true);if(hours)$('skipped').textContent='Time is passing…';

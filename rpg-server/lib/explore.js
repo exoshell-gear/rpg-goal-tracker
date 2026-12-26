@@ -60,7 +60,10 @@ const DEEP={
  hills:['The path is only as wide as your two feet now.','The wind up here sounds like somebody who is talking in the next room.','You can see the village behind you. You could put it into your pocket.','There is snow here, and there are tracks in it. They stop in the middle.'],
  field:['There are more broken swords here than grass.','You step over things, and you do not look at what they are.','The ground is soft here, and you know why.','A flag is still standing. You do not know whose it was.']
 };
-export const deeper=s=>{const l=DEEP[s.out.to];return l[Math.min(l.length-1,s.out.n-1)];};
+export const deeper=s=>DEEP[s.out.to][s.out.n-1]||'';
+// The story and the fight always agree about how many there are.
+const N=['','one','two','three','four','five','six','seven'];
+export const more=(k,n)=>n<2?'':k==='orc'?' Then you see that there is another one behind him.':n===2&&k==='undead'?' Then you see that there is another one behind him.':['spider','imp','undead'].includes(k)?` There are ${N[n]||n} of them.`:'';
 export const thing=s=>{const seen=s.outSeen??=[],l=THINGS.filter(t=>t.at.includes(s.out.to)&&!seen.includes(t.id));const t=l.length?one(l):null;if(t){seen.push(t.id);if(seen.length>9)seen.shift();}return t;};
 export const hoard=s=>{const seen=s.outSeen??=[],l=HOARDS.filter(t=>t.at.includes(s.out.to)&&!seen.includes(t.id));const t=l.length?one(l):null;if(t){seen.push(t.id);if(seen.length>9)seen.shift();}return t;};
 export const beatCaptain=(s,w)=>{(s.captain??={lost:0}).beat=true;trophy(s,w,'helmet','The captain’s helmet','You took it from him far away from the village, where nobody saw it.');return 'He gets down on one knee, and then on both. He takes off his helmet and holds it out to you. The other orcs look at the ground. Nobody stops you when you leave.';};
