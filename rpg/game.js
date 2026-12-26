@@ -149,7 +149,9 @@ function speakDevice(text,v,onStart=()=>{},onProgress=()=>{}){
 // One short piece at a time. The piece before it is gone, so choices and rewards sit right below the last one.
 let pageAt=0;
 const isVillage=s=>s.action?.type==='choice'&&!!s.action.village,isPeople=s=>s.action?.type==='choice'&&!!s.action.options?.some(o=>o.id.startsWith('v:'));
-function showPage(scene,i){const flat=isVillage(scene)||isPeople(scene);pageAt=Math.max(0,Math.min(flat?99:i,scene.narration.length-1));const text=flat?scene.narration.join('\n').replace('Who do you want to talk to?','').trim():scene.narration[pageAt]||'',box=$('storyText');box.replaceChildren(...text.split('\n').filter(Boolean).map(t=>el('p',t)));if(scene.note&&pageAt===scene.narration.length-1||scene.note&&!text)box.append(el('p',scene.note,'note'));syncBack()}
+// How close the trouble is: the last sentence turns from green to red.
+function warned(t,k){const p=el('p');if(!k?.warn||!t.endsWith(k.warn)){p.textContent=t;return p}p.append(t.slice(0,-k.warn.length),el('span',k.warn,'warn w'+k.heat));return p}
+function showPage(scene,i){const flat=isVillage(scene)||isPeople(scene);pageAt=Math.max(0,Math.min(flat?99:i,scene.narration.length-1));const text=flat?scene.narration.join('\n').replace('Who do you want to talk to?','').trim():scene.narration[pageAt]||'',box=$('storyText');box.replaceChildren(...text.split('\n').filter(Boolean).map(t=>warned(t,scene.action?.stake)));if(scene.note&&pageAt===scene.narration.length-1||scene.note&&!text)box.append(el('p',scene.note,'note'));syncBack()}
 function readPages(scene,from=0){
   hideLoading();playing=false;for(const id of ['pause','skip','retryVoice','readVoice','voiceNotice'])$(id).classList.add('hidden');
   activeScene=scene;showPage(scene,from);
@@ -254,9 +256,6 @@ function victoryCard(v){const c=el('section',null,'victory');c.append(el('p','Qu
  const gains=el('div',null,'victory-gains');if(v.gold)gains.append(el('strong','+'+v.gold+' gold'));gains.append(el('strong','+'+v.xp+' experience'));c.append(gains);
  if(v.level)c.append(el('p','You reached level '+v.level,'victory-level'));if(game?.character?.levelNeed)c.append(levelBar(game.character));return c}
 // One more? You always see what you have, what you can lose, and how close the trouble is.
-function stakeCard(k){const c=el('section',null,'stakes'),row=el('div',null,'danger');row.setAttribute('role','img');row.setAttribute('aria-label','Danger: '+(k.heat+1)+' of 5');for(let i=0;i<5;i++)row.append(el('i',null,i<=k.heat?'on':''));
- const have=el('p',null,'have');have.append(el('span','You have '),el('strong',k.have));const d=el('p',null,'danger-line');d.append(el('span','Danger'),row);c.append(have,d,el('p',k.lose,'lose'));return c}
-// Before a long trip you take three things with you.
 function renderPack(a,area){
  const took=new Set(),grid=el('div',null,'pack'),go=el('button',null,'primary');
  const draw=()=>{const left=a.count-took.size;go.textContent=left?'Take '+['','one','two','three'][left]+(left<a.count?' more':' things'):'Close the box and go';go.disabled=left>0};
@@ -267,7 +266,7 @@ function renderAction(){
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
   else if(isPeople(game)){const grid=el('div',null,'places');area.append(grid);for(const o of a.options){const back=o.id==='decline',b=el('button',o.label,'choice'+(back?' way-out':''));b.onclick=()=>advance({id:o.id});(back?area:grid).append(b)}}
-  else{if(a.stake)area.append(stakeCard(a.stake));for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}}
+  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));b.onclick=()=>advance({id:o.id});area.append(b)}}
  }else if(a.type==='pack')renderPack(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
@@ -284,14 +283,22 @@ function renderVillage(a,area){
  if(!quests.length)area.append(el('p','Nobody needs your help right now. New problems come by themselves.','quiet'));
  const out=by('explore');if(out){area.append(el('p','Outside','group'));const b=el('button',out.label,quests.length?'choice':'primary');b.onclick=()=>advance({id:'explore'});area.append(b)}
  area.append(el('p','In the village','group'));
- if(by('visit'))place('','Talk to somebody',()=>advance({id:'visit'}));if(by('train'))place('','Practice fighting',()=>advance({id:'train'}));
- place('full-storefront','Shop',openShop);place('full-first-aid-kit',t.heal?'Healing house · '+t.heal.price+' gold':'Healing house',()=>{const say=!t.heal?'You are not hurt.':game.character.gold<t.heal.price?'You do not have enough gold for the healers.':'';if(say){hint.textContent=say;return}advance({heal:true})});
+ if(t.smith)place('','Blacksmith',openSmith);place('','Shop',openShop);if(by('mara'))place('','Mara',()=>advance({id:'mara'}));if(by('train'))place('','Practice fighting',()=>advance({id:'train'}));
+ place('',t.heal?'Healing house · '+t.heal.price+' gold':'Healing house',()=>{const say=!t.heal?'You are not hurt.':game.character.gold<t.heal.price?'You do not have enough gold for the healers.':'';if(say){hint.textContent=say;return}advance({heal:true})});
  const hint=el('p','','quiet');hint.setAttribute('aria-live','polite');area.append(grid,hint)}
 // What you carry can be used at any time.
 function renderServices(area){
  const l=game?.town?.consumables||[];if(!l.length)return;const row=el('div',null,'carry');
  for(const item of l){const b=el('button',null,'secondary');b.append(icon(item.id==='ration'?'full-bread':'full-flask'),el('span',String(item.owned)));b.className='secondary '+item.id;b.setAttribute('aria-label',{minor:'Drink a potion',greater:'Drink the wizard’s potion',ration:'Eat something'}[item.id]+', '+item.owned+' left');b.title=item.name;b.onclick=()=>advance({useItem:item.id});row.append(b)}
  area.append(row)}
+// The blacksmith: better weapons and better armor, one step at a time.
+function openSmith(){
+ const p=panel('Blacksmith'),c=game.character,purse=el('p',null,'purse');purse.append(el('span',c.gold+' gold'));p.append(purse,el('p',game.town.smith.line,'smith-line'));
+ for(const g of game.town.smith.items){const item=el('div',null,'shop-item'),info=el('div',null,'shop-info');info.append(el('strong',g.name+(g.level?', level '+g.level:'')),el('small',g.level?g.does:'You do not have any yet. '+g.does));item.append(info);p.append(item);
+  if(!g.price){item.append(el('small','It cannot get any better.','shop-note'));continue}
+  if(g.cold||c.gold<g.price){item.append(el('small',g.cold?'Not possible right now.':g.price+' gold. You need '+(g.price-c.gold)+' more.','shop-note'));continue}
+  const b=el('button',(g.level?'Make it better · ':'Buy · ')+g.price+' gold','secondary');b.onclick=()=>{$('panel').close();advance({forge:g.id})};item.append(b)}
+}
 function openShop(){
  const p=panel('Village shop'),c=game.character,purse=el('p',null,'purse');purse.append(el('span',c.gold+' gold'),el('span','Potions '+(c.potions||0)+'/'+c.slots));p.append(purse);
  for(const g of game.town.shop||[]){const item=el('div',null,'shop-item'),info=el('div',null,'shop-info');info.append(el('strong',g.name),el('small',g.description));item.append(info);

@@ -1,4 +1,5 @@
 // The map. Everything has a place, and it takes time to walk there. One step on the map is one hour on foot. North is up.
+import {saw} from './village.js';
 import {pass,num,dragonMood,log} from './sim.js';
 import {out,whereIs,drop,SIDE} from './roads.js';
 import {MAP} from './spots.js';
@@ -68,7 +69,7 @@ export const REAL_MEET=[
         ['Wish them luck',()=>'“Thank you,” says one of them, and you both go on.']]},
  {kind:(w,p)=>['patrol','chase'].includes(p.k)&&p.n>0,
   text:(w,p)=>p.k==='chase'?`${cap(N(p.n,'warrior','warriors'))} from the village ${p.n===1?'runs':'run'} toward you. ${p.n===1?'He is':'They are'} looking for the orcs who robbed us.`:`You meet ${N(p.n,'warrior','warriors')} from the village. ${p.n===1?'He is':'They are'} keeping the road safe.`,
-  opts:[['Ask if they have seen orcs',(s,w)=>{const l=spotted(w);return l.length?`“${l.slice(0,2).join('. ')},” one of them says. “Be careful.”`:'“No orcs today,” one of them says. “The road is safe.”';}],
+  opts:[['Ask if they have seen orcs',(s,w)=>{const l=spotted(w);saw(s,w,out(w).filter(p=>['orc','dead'].includes(SIDE[p.k])));return l.length?`“${l.slice(0,2).join('. ')},” one of them says. “Be careful.”`:'“No orcs today,” one of them says. “The road is safe.”';}],
         ['Keep walking',()=>'You nod at each other, and you both go on.']]},
  {kind:(w,p)=>p.k==='help'&&w.help,
   text:(w)=>`${cap(N(w.help.n,'new warrior is','new warriors are'))} on the road. They have come to help Briarwatch, and they do not know the way.`,
@@ -82,7 +83,7 @@ export function real(s,w,from,to){
  // You do not meet the same group again on the same day, and friendly warriors only once while you are out.
  const met=s.metIds??={};for(const k in met)if(w.tick-met[k]>=24)delete met[k];
  const old=p=>met[p.id]!==undefined||s.out&&s.out.friends&&['patrol','chase'].includes(p.k);
- for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&!old(p)&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;met[p.id]=w.tick;if(s.out&&['patrol','chase'].includes(p.k))s.out.friends=true;return {event:'r'+i,text:m.text(w,p)};}}
+ for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&!old(p)&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;met[p.id]=w.tick;if(SIDE[p.k]!=='us')saw(s,w,[p]);if(s.out&&['patrol','chase'].includes(p.k))s.out.friends=true;return {event:'r'+i,text:m.text(w,p)};}}
  return null;
 }
 export function leave(s,w,to,extra){

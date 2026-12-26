@@ -42,6 +42,8 @@ const DAY={
   if(h<6||h>=21)return ['smithy','Sleeping'];
   if(h>=7&&h<10&&w.warriors>=6)return ['yard','Training with the warriors'];
   if(h===12&&w.tick%48<24)return ['shop','Buying food. The wolf eats a lot',.3];
+  // The wolf needs to run, so they are out a lot, and they get far.
+  if((h===10||h===13||h===16)&&w.weather!=='storm'&&once(me,'run'+h,w)){const d=(Math.floor(w.tick/24)*3+(h-10)/3)%7;return [[['The river','Swimming with the wolf'],['The woods','Looking for wolf tracks'],['The hills','Racing up the hill'],['The battlefield','Looking for iron'],['The farms','Playing with the dogs of the farmers'],['The woods','Building a hut'],['The river','Catching fish. The wolf eats them']][d],1.6].flat();}
   if(h===19&&w.weather!=='storm')return ['yard','Playing with the wolf'];
   return ['smithy','Helping the blacksmith'];},
  witch(w,h,me,L){
@@ -55,6 +57,7 @@ const DAY={
   if(h<7||h>=22)return ['The enchanted forest','Sleeping'];
   // On the other days, she looks for what does not grow in the woods.
   if(h===10&&w.weather!=='storm'&&once(me,'round',w)){const d=Math.floor(w.tick/24)%4;return [[['The river','Looking for herbs that grow in the water'],['The hills','Looking for herbs that only grow up here'],['The mountain road','Looking for moss between the rocks'],['The old mine shaft','Looking for mushrooms']][d],1.2].flat();}
+  if((h===14||h===18)&&w.weather!=='storm'&&once(me,'round'+h,w)){const d=(Math.floor(w.tick/24)*2+(h-14)/4)%5;return [[['The woods','Looking for roots'],['The river','Washing her herbs'],['The hills','Collecting flowers'],['The woods','Putting food out for the birds'],['The battlefield','Looking for a plant that only grows on graves']][d],1.4].flat();}
   return ['The enchanted forest',w.witch.herbs>=2?'Making potions':'At home. She has almost no herbs left'];},
  // He has his own way around. The dragon comes first, and then whatever he is working on.
  wizard(w,h,me){
@@ -72,7 +75,8 @@ const DAY={
  sister(w,h,me){
   if(h>=10&&h<16&&w.healers.herbs<4&&w.witch.at==='home'&&once(me,'herbs',w))return ['The enchanted forest','Asking the witch for herbs',.4];
   return ['healing',w.wounded?'Helping her sister':h<6||h>=22?'Sleeping':h===7?'Praying':'Making bandages'];},
- elves:(w)=>['The woods',w.elves.mushrooms<=0?'Out of mushrooms. Somebody has to get up':'Talking about whether the world is real'],
+ // They get up every few days, and they walk slowly.
+ elves:(w)=>[Math.floor(w.tick/72)%3===2?'The hills':'The woods',w.elves.mushrooms<=0?'Out of mushrooms. Somebody has to get up':'Talking about whether the world is real'],
  dragon(w,h,me){
   if(w.mourn?.since===w.tick)return ['Briarwatch','Attacking the village',.4];
   if(w.feast)return ['The farms',`Eating the cows. She has eaten ${w.feast.eaten} so far`];

@@ -55,7 +55,9 @@ const BOSSES={
  smith:{name:'the old blacksmith',kind:'spar',practice:true,intro:()=>'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'},
  captain:{name:'the captain of the orcs',kind:'orc',intro:s=>s.captain?.lost?'The captain of the orcs walks out alone. He looks at you for a while. “You,” he says.':'The captain of the orcs walks out alone. The other orcs take a few steps back.',attacks:['Big axe','Headbutt','Kick','Iron fist'],half:'He throws away his shield and picks up a second axe.'}
 };
-export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+(p.gear.weapon?1:0),max=Math.round(hit*(key==='smith'?SMITH_HITS:BOSS_HITS));
+// How good your weapon and your armor are, from 0 to 5.
+const gl=(p,k)=>Math.min(5,Number(p.gear?.[k])||0);
+export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+gl(p,'weapon'),max=Math.round(hit*(key==='smith'?SMITH_HITS:BOSS_HITS));
  return {v:3,n:1,kind:B.kind,boss:key,practice:!!B.practice,next,L,side:0,friends:[],dead:0,i:0,left:0,tough:0,foe:{name:B.name,hp:max,max},intro:B.intro(s)};}
 export const BOSS_HITS=11,SMITH_HITS=14,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
@@ -76,7 +78,7 @@ export function view(s){
 }
 // One round. Every beat is one short line, with the health of both sides after it.
 export function round(s,w,c,id,r,hit){
- const f=s.fight,p=s.player,cls=p.className||s.identity.className,beats=[];let who='Your turn';const say=(text,x={})=>beats.push({text,turn:who,hp:p.hp,foe:bar(f),...x}),bonus=Math.floor(f.L/3)+(p.gear.weapon?1:0);
+ const f=s.fight,p=s.player,cls=p.className||s.identity.className,beats=[];let who='Your turn';const say=(text,x={})=>beats.push({text,turn:who,hp:p.hp,foe:bar(f),...x}),bonus=Math.floor(f.L/3)+gl(p,'weapon');
  const K=f.boss?'boss':f.kind,it=beast(K)?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
  const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});};
  const bite=()=>{const big=f.foe.sub==='big';if(r(100)<=(big?78:80)){p.hp=Math.max(0,p.hp-share(big?.18+.04*r(3):.07+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
@@ -117,7 +119,7 @@ export function round(s,w,c,id,r,hit){
   else if(!f.web&&r(100)<=(f.foe.sub==='big'?35:14)){f.web=true;say(`${cap(f.foe.name)} throws its web over you! You can hardly move your arms.`,{shake:true});}
   else{bite();if(f.left>=2&&p.hp>0&&r(100)<=35){p.hp=Math.max(0,p.hp-share(.07+.03*r(2)));say('Another one bites you from behind!',{shake:true});}}}
  else if(f.foe.hp>0&&K==='griffin'){
-  if(up){say(`${cap(f.foe.name)} dives at you!`);f.up=false;if(block){f.power=true;say('It crashes into the ground! Your next hit will be stronger.');if(r(100)<=50){p.hp=Math.max(0,p.hp-share(.1+.03*r(4)));say('But one of its wings hits you.',{shake:true});}}else hurt(share(.24+.03*r(4))-(p.gear.armor?1:0));}
+  if(up){say(`${cap(f.foe.name)} dives at you!`);f.up=false;if(block){f.power=true;say('It crashes into the ground! Your next hit will be stronger.');if(r(100)<=50){p.hp=Math.max(0,p.hp-share(.1+.03*r(4)));say('But one of its wings hits you.',{shake:true});}}else hurt(share(.24+.03*r(4))-gl(p,'armor'));}
   else{say(`${cap(f.foe.name)} uses Claws!`);if(block)say('It does not hit you!');else if(r(100)<=30)say('It misses!');else hurt(share(.1+.03*r(4)));if(p.hp>0){f.up=true;say('It flies up!');}}
  }
  else if(f.foe.hp>0&&K==='imp'){
@@ -134,7 +136,7 @@ export function round(s,w,c,id,r,hit){
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*(Z.force||FORCE.undead)*.7)));}
   else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?'He does not hit you!':'You block it!')+' Your next hit will be stronger.');}
   else if(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))say('He misses!');
-  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1))-(p.gear.armor?1:0)-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
+  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1))-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
@@ -150,5 +152,5 @@ export function round(s,w,c,id,r,hit){
  if(over==='lost'){who='';say('You are down!');}
  return {beats,over};
 }
-export function runAway(s,r){const f=s.fight,p=s.player,beats=[],say=(text,x={})=>beats.push({text,hp:p.hp,foe:bar(f),...x});say('You run away!');const v=r(6);if(v>1){const n=Math.max(1,v-(p.gear.armor?1:0));p.hp=Math.max(1,p.hp-n);say(`${cap(f.foe.name)} hits you from behind.`,{shake:true});}return beats;}
+export function runAway(s,r){const f=s.fight,p=s.player,beats=[],say=(text,x={})=>beats.push({text,hp:p.hp,foe:bar(f),...x});say('You run away!');const v=r(6);if(v>1){const n=Math.max(1,v-gl(p,'armor'));p.hp=Math.max(1,p.hp-n);say(`${cap(f.foe.name)} hits you from behind.`,{shake:true});}return beats;}
 export function settle(w,f){if(f.practice||f.boss||f.kind==='imp'||f.wild&&f.kind!=='orc')return;const n=f.dead-(f.paid||0);if(f.kind==='orc')kill(w,n);else if(f.kind==='spider'){if(w.spiders)w.spiders.n=Math.max(0,w.spiders.n-n);}else if(f.kind==='undead')lay(w,n);}

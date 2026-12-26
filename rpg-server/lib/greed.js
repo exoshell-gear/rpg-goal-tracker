@@ -3,11 +3,11 @@ import {num,mood} from './sim.js';
 const N=n=>num(n).toLowerCase(),pay=(s,c,n)=>{c.extra=(c.extra||0)+n;};
 // How likely it goes wrong the next time you stay, out of twenty.
 export const RISK=[0,1,4,9,14];
-export const heat=(h,r)=>Math.min(4,h+(r<=5?0:r<=16?1:2));
-// What is on the screen while you decide: what you have, what happens if you stay too long, and how close the trouble is.
-export const stakes=(have,lose,heat)=>({have,lose,heat});
-const UNIT={'herbs/pick':['herb','herbs'],'witch/pick':['herb','herbs'],'iron/grab':['piece of iron','pieces of iron'],'wizard/dig':['crystal','crystals'],'hungry/raid':['bag of food','bags of food'],'band/camp':['bag of food','bags of food'],'horde/spy':['secret','secrets']};
-export const greedStakes=(key,n,heat,G)=>{const [one,many]=UNIT[key]||['thing','things'];return stakes(n?`${n===1?'1 extra '+one:n+' extra '+many}`:`Nothing extra yet`,G.fight?`If they catch you, you lose half of it, and you have to fight.`:'If the roof comes down, you lose half of it, and you get hurt.',heat);};
+export const heat=h=>Math.min(4,h+1);
+// The last sentence on the screen tells you how close the trouble is. It turns from green to red, one step every time you stay.
+export const stakes=(warn,heat)=>({warn,heat});
+const UNIT={'herbs/pick':'herbs','witch/pick':'herbs','iron/grab':'pieces of iron','wizard/dig':'crystals','hungry/raid':'bags of food','band/camp':'bags of food'};
+export const sofar=(key,n)=>n>1&&UNIT[key]?` That makes ${N(n)} extra ${UNIT[key]}.`:'';
 const HERBS={more:'Pick one more herb',stop:'Go home with the herbs',first:'The basket is full enough now, and the witch would be happy with it. But there are more herbs, a little deeper in the woods. Every one of them can help somebody in the healing house.',
  got:['You find another one under a bush.','There is a big one next to an old tree.','You have to lie down on your stomach to get this one.','You pull it out together with its roots.'],
  warn:['It is quiet.','Far away, a branch breaks.','You hear voices. They are orcs, and they are talking about food.','The voices have stopped.','Something is breathing behind the next tree.'],
