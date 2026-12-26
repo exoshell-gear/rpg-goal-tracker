@@ -6,7 +6,7 @@ export const RISK=[0,1,4,9,14];
 export const heat=h=>Math.min(4,h+1);
 // The last sentence on the screen tells you how close the trouble is. It turns from green to red, one step every time you stay.
 export const stakes=(warn,heat)=>({warn,heat});
-const UNIT={'herbs/pick':'herbs','witch/pick':'herbs','iron/grab':'pieces of iron','wizard/dig':'crystals','hungry/raid':'bags of food','band/camp':'bags of food'};
+const UNIT={'cliff/nest':'things','herbs/pick':'herbs','witch/pick':'herbs','iron/grab':'pieces of iron','wizard/dig':'crystals','hungry/raid':'bags of food','band/camp':'bags of food'};
 export const sofar=(key,n)=>n>1&&UNIT[key]?` That makes ${N(n)} extra ${UNIT[key]}.`:'';
 const HERBS={more:'Pick one more herb',stop:'Go home with the herbs',first:'The basket is full enough now, and the witch would be happy with it. But there are more herbs, a little deeper in the woods. Every one of them can help somebody in the healing house.',
  got:['You find another one under a bush.','There is a big one next to an old tree.','You have to lie down on your stomach to get this one.','You pull it out together with its roots.'],
@@ -15,6 +15,11 @@ const HERBS={more:'Pick one more herb',stop:'Go home with the herbs',first:'The 
  caught:n=>`An orc is standing right in front of you, and he is not alone. You drop ${n>1?'half of the herbs':'the herbs'}.`,fight:{kind:'orc',n:2},after:'The orcs are gone, but nobody wants to stay here now. You and the witch take the basket and go.',
  bonus:(w,s,c,n)=>{w.witch.herbs+=n;w.healers.herbs+=n;if(n>=3)w.shop.potion=Math.min(8,w.shop.potion+1);}};
 export const GREED={
+ 'cliff/nest':{more:'Look a little longer',stop:'Climb down',first:'The nest is full of bones, and something is shining between them. It has eaten people who had money.',
+  got:['You find a purse, and it is still full.','You find a silver button.','You find a ring. You have to take it off somebody first.','You find a gold cup with teeth marks in it.'],
+  warn:['The sky is empty.','Far away, something screams.','A shadow moves over the hill.','You can hear wings.','It gets dark above you.'],
+  leave:n=>n?'You put everything into your bag.':'You have seen enough.',caught:()=>'It lands right behind you. You jump over the edge, and a claw cuts your back. Half of what you found falls out of your bag.',harm:4,after:'You fall from one bush into the next one. At the bottom you are still alive, and that surprises you.',
+  bonus:(w,s,c,n)=>{s.player.gold+=n*7;}},
  'herbs/pick':HERBS,'witch/pick':HERBS,
  'iron/grab':{more:'Take one more piece of iron',stop:'Run home with the iron',first:'You have enough iron for a few swords now. But there is more of it everywhere, and the blacksmith pays 5 gold for every piece that you bring on top.',
   got:['You pull a sword out of the mud.','You find half of a shield.','You find a helmet. You look inside before you take it.','You need both hands for this one.'],

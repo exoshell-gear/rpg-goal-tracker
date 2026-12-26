@@ -8,7 +8,7 @@ test('one more: you can always stop, and staying too long goes wrong',()=>{
   for(const stop of [0,1,3,99])for(let k=0;k<12;k++){const {s,w}=start(id,isNaN(st[0])?st[0]:Number(st[0]));if(id==='wizard')w.wizard.need='crystals from the mine';if(id==='hungry')w.orcs.food=90;const a=st[1].find(x=>x.id===act);s.pos=typeof a.at==='function'?a.at(w,s,s.quest):a.at;s.quest.went=true;
    let r=turn(s,{id:act},w),n=0;sane(r);assert.equal(r.state.pending.kind,'greed',key+JSON.stringify(r.scene.narration));
    while(r.state.pending?.kind==='greed'&&n<40){r=turn(r.state,{id:n<stop?'one':'stop'},w);sane(r);n++;}
-   if(stop===99)assert(r.scene.action.type==='fight'||id==='wizard',key);const e=r.scene.action.type==='fight'?'caught':'fine';seen[key+' '+e]=1;
+   if(stop===99)assert(r.scene.action.type==='fight'||['wizard','cliff'].includes(id),key);const e=r.scene.action.type==='fight'?'caught':'fine';seen[key+' '+e]=1;
    for(let t=0;t<60&&r.scene.action.type==='fight';t++){r=turn(r.state,{id:'m:'+r.scene.action.moves[0].id},w);sane(r);}
    assert(r.state.pending?.status==='failed'||!r.state.quest?.greed,key);}}
  assert(Object.keys(seen).length>=10);

@@ -100,7 +100,7 @@ export function meeting(s,w,from,to){const r=real(s,w,from,to);if(r){
 // When a story says that it is night, or that it is the next morning, the clock agrees.
 export function clock(w,text){
  const t=text.replace(/last night|the night before/gi,''),last=re=>{let i=-1;for(const m of t.matchAll(re))i=m.index;return i;};
- const night=last(/until it is dark|\bin the dark\b|\bthe moon\b|\bat night\b|that night|moonlight|after dark|middle of the night|It is late|tonight,|in the dark woods|sun goes down/gi),day=last(/in the morning|during the day|(?:a|the) whole night|by morning|next morning|then it is morning|sun comes up|the next day|sun came up|until the morning/gi);
+ const night=last(/until it is dark|when it is dark|\bin the dark\b|\bthe moon\b|\bat night\b|that night|moonlight|after dark|middle of the night|It is late|tonight,|in the dark woods|sun goes down/gi),day=last(/in the morning|during the day|(?:a|the) whole night|by morning|next morning|then it is morning|sun comes up|the next day|sun came up|until the morning/gi);
  const go=h=>{let k=(h-w.tick%24+24)%24;if(k>0){pass(w,k);return true;}};
  if(day>night&&!(w.tick%24>=6&&w.tick%24<=11))return go(8)&&'You wait until the sun comes up.';else if(night>day&&!(w.tick%24>=20||w.tick%24<4))return go(21)&&'You wait until it is dark.';
 }

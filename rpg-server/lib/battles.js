@@ -1,6 +1,8 @@
 // Where a quest leads to a real fight. How many you have to beat yourself, and who is fighting next to you.
+import {TRAIL_FIGHTS} from './trails.js';
 const the=(name,n,many=true)=>[{k:'pal',name,n,many}];
 export const BATTLES={
+ ...TRAIL_FIGHTS,
  'boy/tower/both':{kind:'orc',n:5,share:3,friends:the('the wolf',7,false)},
  'witch/captive/fight':{kind:'orc',n:2},'witch/hiding/fight':{kind:'orc',n:3},'witch/afraid/show':{kind:'orc',n:3},
  'missing/1/fight':{kind:'orc',n:3},'cattle/1/fight':{kind:'orc',n:3},'herbs/1/watch':{kind:'orc',n:2},'iron/1/fight':{kind:'orc',n:2},

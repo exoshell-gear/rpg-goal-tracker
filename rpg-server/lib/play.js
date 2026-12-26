@@ -18,6 +18,7 @@ import {randomInt} from 'node:crypto';
 import {QUESTS,offered,wizardWhy,meet} from './quests.js';
 import {pass,log,dragonMood,feed,num as word} from './sim.js';
 import {newHero,gainXp} from './player.js';
+import {big} from './trails.js';
 import {has,quiet,chapter,progress} from './story.js';
 import {seal,skillsOf} from './engine.js';
 import {MOMENTS} from './more.js';
@@ -36,7 +37,7 @@ import {onTheWay,smith,forge,hall,tell,saw,level as gearOf} from './village.js';
 import * as FOLK from './people.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B97',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B98',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -83,7 +84,7 @@ const ACCEPT={boy:()=>'“He left this morning,” he says. “People remember a
 function arrive(s,w,before,only,talked){
  if(typeof only!=='string'||!open_(s,w,only)&&!onBoard(s,w).includes(only))return hub(s,w,before);
  before=before.map(t=>introduce(s,t));s.pos='Briarwatch';
- if(only==='spiders')s.nestSeen=true;const id=only,q=QUESTS[id],c=s.quest={id,stage:0,t0:s.turn,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const acc=talked&&ACCEPT[id],asked=s.offered?.[id],seen=!talked&&asked&&w.tick-asked.t<48?asked:null,here=talked&&!acc?talked:null,g=acc?null:here?(q.who===here?null:asks(id,here)||giver(s,w,id)):seen?giverOf({id,giver:seen.g}):giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
+ if(only==='spiders')s.nestSeen=true;const id=only,q=QUESTS[id],c=s.quest={id,stage:0,t0:s.turn,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const acc=talked&&ACCEPT[id],asked=s.offered?.[id],seen=!talked&&asked&&w.tick-asked.t<48?asked:null,here=talked&&!acc?talked:null,g=acc||id==='siege'&&big(s,1)?null:here?(q.who===here?null:asks(id,here)||giver(s,w,id)):seen?giverOf({id,giver:seen.g}):giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
  const name=nameOf(w,id);q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=name||say(q.title,w,s,c);
  const who=g?g.meet:c.quiet?null:q.start?c.who:q.who,open=g?.open?say(g.open,w,s,c):q.open(w,s,c);
  let text=Array.isArray(open)?open[0]:open;if(!['wizard','shop','miner'].includes(who))text=plain(text);if(!acc)text=warned(s,w,id,text); // only people who do business talk about money
@@ -236,7 +237,7 @@ function doIt(s,w,random,pick,lead){
 }
 // After most steps you are already standing where the next one happens. These are the exceptions.
 const STAY=['undead/heal','horde/ask','siege/scout','siege/poison','siege/warn'];
-const COMPANY={carried:'You start to walk home. The people you have saved stay very close to you, and nobody talks.',digger:'The miner puts his arm over your shoulder, and you walk home slowly.',cattle:'You start to walk home, and the cows walk behind you in a long line.',stormy:'You walk back to the village, wet and tired.',father:'You start to walk home. The boy holds on to the wolf, and nobody says anything.',herbs:'You walk home together. The witch hums all the way.',escort:'“Is it far?” one of the new warriors asks. “No,” you say. You all start to walk.',family:'The wagon starts to roll. The children want to walk next to you.',iron:'You carry the heavy bags home, and you have to stop a few times.',wizard:'You put everything into your bag and start to walk home.'};
+const COMPANY={carried:'You start to walk home. The people you have saved stay very close to you, and nobody talks.',digger:'The miner puts his arm over your shoulder, and you walk home slowly.',cattle:'You start to walk home, and the bags get heavier with every step.',stormy:'You walk back to the village, wet and tired.',father:'You start to walk home. The boy holds on to the wolf, and nobody says anything.',herbs:'You walk home together. The witch hums all the way.',escort:'“Is it far?” one of the new warriors asks. “No,” you say. You all start to walk.',family:'The wagon starts to roll. The children want to walk next to you.',iron:'You carry the heavy bags home, and you have to stop a few times.',wizard:'You put everything into your bag and start to walk home.'};
 const HURT=/\b(hits?|bites?|bit|burns?|cuts?|scratch(es)?|kicks?|hurts?|knocks?|throws?|falls?|fell|slams?|swell|sting|head|shoulder|back|arm|leg|knee|foot|ribs?|shoots|knife|teeth|rocks|slide|limp|horns|ants|branches|bottom|roll|hole|tree)\b/i;
 // In a long quest, the story walks with you from one place to the next.
 function takeRoad(s,w,random,to,then,text,lastRoll){

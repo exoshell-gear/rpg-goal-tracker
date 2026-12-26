@@ -1,6 +1,17 @@
 // The village shows what is really wrong in the world. You see it, and you choose who to talk to.
 import {quiet} from './story.js';
 export const SIGNS={
+ prints:['Somebody was at the wall last night.','Look at the footprints'],
+ map:['An orc has dropped a map.','Look at the map'],
+ drums:['There are drums in the woods.','Ask about the drums'],
+ feather:['A very big feather is lying on a roof.','Look at the feather'],
+ halforc:['Two warriors have found half an orc.','Ask about the half orc'],
+ cliff:['There is a nest on the cliff.','Ask about the nest'],
+ grave:['There is an empty grave.','Ask about the grave'],
+ knock:['Somebody knocks at a door every night.','Ask about the knocking'],
+ light:['There is a light on the battlefield.','Ask about the light'],
+ lines:['It has become very quiet in the orc camp.','Ask about the quiet orcs'],
+ alone:['A guard has come back alone.','Talk to the guard'],
  siege:['People are running home, because the orcs are getting ready to attack.','Ask about the attack'],
  carried:['Orcs have carried people away from the village.','Ask about the people the orcs took',/people/],
  witch:w=>w.witch.afraid&&w.witch.at==='home'?['There are almost no healing potions left in the shop.','Ask about the potions']:['The witch did not come home from the woods.','Ask about the witch',/The witch went/],
@@ -33,7 +44,8 @@ export const SIGNS={
  patrol:['Nobody knows what the orcs in the woods are planning.','Ask about the orcs']
 };
 // What the quests are called in the village. You see what it is about before you say yes.
-const NAMES={cattle:'Orcs robbed the farms',band:'New orcs are on the road',escort:'New warriors need a safe way here',patrol:'The orcs are planning something',wounded:'The healers need help',family:'A family is alone on the road',siege:'The orcs are coming tonight',
+const NAMES={prints:'Footprints under the wall',map:'An orc dropped a map',drums:'The drums are getting closer',feather:'A feather as long as your arm',halforc:'Something ate half an orc',cliff:'There is a nest on the cliff',grave:'There is an empty grave',knock:'Somebody knocks at night',light:'There is a light on the battlefield',lines:'The orcs have stopped fighting each other',alone:'A guard came back alone',
+ cattle:'Orcs robbed the farms',band:'New orcs are on the road',escort:'New warriors need a safe way here',patrol:'The orcs are planning something',wounded:'The healers need help',family:'A family is alone on the road',siege:'The orcs are coming tonight',
  griffin:'A griffin is taking the cows',dragon:'The dragon is hungry',missing:'They never came back from the mountain',forge:'The blacksmith has no iron',herbs:'The witch is out of herbs',witch:w=>w.witch.afraid&&w.witch.at==='home'?'The witch is afraid to go out':'The witch did not come home',hungry:'There is bread for one more day',refuge:'A light is burning under the shop',scared:'Somebody is hiding behind the village hall',
  undead:'The undead are walking home',mine:'Nobody dares to go into the mine',digger:'A miner did not come home',spiders:w=>w.spiders?.at==='The mine'?'Giant spiders live in the mine':'Giant spiders came to the farms',boy:'The blacksmith’s boy is gone',mourn:'They want to kill the dragon',recruits:'Almost nobody is left to guard the wall',hope:'Nobody laughs here anymore',
  carried:'Orcs took people from the village',horde:'The orc camp is bigger than ever'};

@@ -64,8 +64,9 @@ export const BOSS_HITS=11,SMITH_HITS=14,BD=.01,BH=1.3;
 const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
 const newFoe=(kind,i,L,n,t=0)=>{const sub=kind==='orc'&&n>2?null:kind==='spider'?(n===1?'big':null):kindOf(kind);return shape(kind,i,L,n,t,KIND[sub]?sub:null);};
 const shape=(kind,i,L,n,t,sub)=>{const K=KIND[sub],hp=kind==='imp'?Math.round(5+L*1.25):kind==='spider'&&sub==='big'?Math.round((9+L*1.9)*2.6):kind==='spider'?Math.round(6+L*1.05):Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);const h=Math.round(hp*(K?.hp||1)*(TOUGH[kind]||1));return {name:K?K.name:n===1&&kind==='spider'?'the giant spider':n===1&&kind==='imp'?'the imp':FOES[kind].names[i%FOES[kind].names.length],hp:h,max:h,sub:K?sub:undefined};};
-export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own}){
- const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
+export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own,name,sub}){
+ const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:sub===null?shape(kind,0,L,n-share,tough,null):newFoe(kind,0,L,n-share,tough)};
+ if(name)f.foe.name=name;
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max,boss:!!f.boss||undefined,of:f.n>1?`${Math.min((f.i||0)+1,f.n)} of ${f.n}`:''});
