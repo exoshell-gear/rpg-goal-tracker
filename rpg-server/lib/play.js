@@ -32,7 +32,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B89',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B90',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -360,15 +360,30 @@ function wild(s,w,random,d,id){
  if(d.at==='next')return id==='home'?wildHome(s,w):wildNext(s,w);
  if(d.at==='foe'){
   if(id==='fight')return wildStart(s,w,d.foe,[],d.n);
-  const rare=d.foe==='captain',won=random(20)>=(rare?12:8)-Math.floor((s.player.skills?.wits||0)/2),[a,b]=X.sneaked[d.foe];
-  return won?onward(s,w,[a]):wildStart(s,w,d.foe,[b],d.n);}
+  const label=X.sneak[d.foe];return show(s,w,[X.fresh(s,'try'+d.foe,X.sneaking[d.foe])],{wildroll:{foe:d.foe,n:d.n,label},place});}
+ if(d.at==='fish')return fishTurn(s,w,random,d,id);
+ if(d.at==='soup')return soupTurn(s,w,random,d,id);
  if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
  if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,[PASS_BY(b?b.us+b.orc:1)]);}
- if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
+ if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(p.play==='fish')return fishNext(s,w,{n:0,bad:0},[X.FISH.start[s.fish?1:0]]);if(p.play==='soup'){s.player.hp=Math.min(s.player.maxHp,s.player.hp+4);return show(s,w,[X.SOUP.first],{step:{kind:'wild',at:'soup',n:1,heat:0,opts:SOUPOPTS},place});}if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
  if(d.at==='hoard'){const h=X.HOARDS.find(h=>h.id===d.id),pay=()=>{const n=d.n*(5+random(4)+Math.floor(s.player.level/2));s.player.gold+=n;return n;};
   if(id==='stop'){const n=pay();gainXp(s.player,5*d.n);return onward(s,w,[h.out,`Everything together is worth ${n} gold.`]);}
   if(random(20)<=RISK[d.heat]){d.n=Math.floor(d.n/2);const n=pay();s.player.hp=Math.max(1,s.player.hp-Math.round(s.player.maxHp*.15));return onward(s,w,[h.bad,n?`You still have ${n} gold.`:'']);}
   const g=h.got[(d.n+(d.seed||0))%h.got.length],heat_=heat(d.heat,random(20));return show(s,w,[g,h.warn[heat_]],{step:{...d,n:d.n+1,heat:heat_,opts:[['one',h.more],['stop',h.stop]]},place});}
+}
+const SOUPOPTS=[['one',X.SOUP.more],['stop',X.SOUP.stop]];
+// Three good answers, and the ring is yours. Two wrong ones, and the fish is gone.
+function fishNext(s,w,d,lead){const l=Object.keys(X.FISH.does).filter(k=>k!==d.last||Math.random()<.3),now=l[Math.floor(Math.random()*l.length)];return show(s,w,[...lead,X.fresh(s,'fish'+now,X.FISH.does[now])],{step:{kind:'wild',at:'fish',n:d.n,bad:d.bad,now,last:now,opts:X.FISH.opts},place:X.WHERE[s.out.to]});}
+function fishTurn(s,w,random,d,id){
+ const F=X.FISH,right=id===d.now,text=X.fresh(s,(right?'fg':'fb')+id,F[right?'good':'bad'][id]);if(!text)throw Error('Choose an available action.');
+ if(right){if(d.n>=2){const n=34+random(18)+s.player.level*2;s.player.gold+=n;s.fish=(s.fish||0)+1;gainXp(s.player,30);return onward(s,w,[text,F.won(n)]);}return fishNext(s,w,{...d,n:d.n+1},[text]);}
+ s.player.hp=Math.max(1,s.player.hp-Math.round(s.player.maxHp*.12));if(d.bad>=1)return onward(s,w,[text,F.lost]);return fishNext(s,w,{...d,bad:d.bad+1},[text]);
+}
+function soupTurn(s,w,random,d,id){
+ const S=X.SOUP;if(id==='stop')return onward(s,w,[d.n>=3?S.strong:'',d.heat>=2?S.out:S.early]);
+ if(random(20)<=RISK[d.heat]){const r=wildStart(s,w,'orc',[S.bad],1);return r;}
+ s.player.hp=Math.min(s.player.maxHp,s.player.hp+4);const n=d.n+1,h=heat(d.heat,random(20));if(n===3)s.strong=true;
+ return show(s,w,[S.got[Math.min(d.n-1,S.got.length-1)],S.warn[h]],{step:{...d,n,heat:h,opts:SOUPOPTS},place:X.WHERE[s.out.to]});
 }
 function wildNext(s,w,first){
  const o=s.out,place=X.WHERE[o.to],lead=first?'':X.deeper(s);o.n++;
@@ -378,11 +393,12 @@ function wildNext(s,w,first){
  if(h)return show(s,w,[lead,h.first],{step:{kind:'wild',at:'hoard',id:h.id,n:1,heat:0,seed:Math.floor(Math.random()*4),opts:[['one',h.more],['stop',h.stop]]},place});
  if(t)return show(s,w,[lead,t.text],{step:{kind:'wild',at:'thing',id:t.id,opts:t.opts.map((p,i)=>['e'+i,p.label])},place});
  const k=X.foe(s,w);if(k==='dragon'){count(s,'dragon');s.out=null;s.dragon={...s.dragon,t:w.tick};return enter(s,w,'lost',[lead]);}
- const n=X.howMany(k,s);return show(s,w,[lead,X.start(k,s)+X.more(k,n)],{step:{kind:'wild',at:'foe',foe:k,n,opts:[['fight',k==='griffin'?'Fight the griffin':k==='captain'?'Fight the captain of the orcs':'Fight'],['sneak',X.sneak[k]]]},place});
+ const n=X.howMany(k,s);s.lastFoe=k;return show(s,w,[lead,X.start(k,s,n)+X.more(k,n)],{step:{kind:'wild',at:'foe',foe:k,n,opts:[['fight',k==='griffin'?'Fight the griffin':k==='spider'&&n===1?'Fight the giant spider':k==='captain'?'Fight the captain of the orcs':'Fight'],['sneak',X.sneak[k]]]},place});
 }
 const count=(s,k)=>{(s.foes??={})[k]=(s.foes[k]||0)+1;if(Object.values(s.foes).reduce((a,b)=>a+b,0)>60)for(const x in s.foes)s.foes[x]=Math.round(s.foes[x]/2);};
-function wildStart(s,w,k,lead,n=1){s.fight=k==='captain'?makeBoss(s,'captain'):makeFight(s,w,{kind:k,n,tough:k==='orc'?4:0});s.fight.wild=true;return show(s,w,[...lead,s.fight.intro],{fight:true,place:X.WHERE[s.out.to]});}
+function wildStart(s,w,k,lead,n=1,x={}){s.fight=k==='captain'?makeBoss(s,'captain'):makeFight(s,w,{kind:k,n,tough:k==='orc'?4:0});s.fight.wild=true;if(s.strong){s.strong=false;s.fight.power=true;lead=[...lead,'You still feel strong from the soup.'];}return show(s,w,[...lead,s.fight.intro],{...x,fight:true,place:X.WHERE[s.out.to]});}
 function wildRoll(s,w,random){
+ if(s.pending.foe){const {foe,n}=s.pending,die=random(20),won=die===20||die!==1&&die>=(foe==='captain'?13:9)-Math.floor((s.player.skills?.wits||0)/2),t=X.fresh(s,(won?'sy':'sn')+foe,X.sneaked[foe][won?0:1]);if(won)gainXp(s.player,8);const lastRoll={roll:die};return won?onward(s,w,[t],{lastRoll}):wildStart(s,w,foe,[t],n,{lastRoll});}
  const d=s.pending,p=X.THINGS.find(t=>t.id===d.id).opts[d.opt],die=random(20),need_=Math.max(2,[10,13,16][p.tier]-(s.player.skills?.[p.how]||0)-Math.min(3,Math.floor((s.player.level-1)/3))),won=die===20||die!==1&&die>=need_,x={lastRoll:{roll:die}};
  if(won){gainXp(s.player,8+4*p.tier);return onward(s,w,[p.win(s,w)],x);}
  if(p.harm){s.player.hp=Math.max(0,s.player.hp-softer(s,Math.round(s.player.maxHp*.09*p.harm)+1));if(s.player.hp<=0){s.out=null;return show(s,w,[p.lose,'You try to get up, but your legs do not listen anymore. Then everything goes dark.'],{...x,end:'failed',place:s.pos});}}
