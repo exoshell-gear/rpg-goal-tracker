@@ -36,7 +36,7 @@ test('every new quest can be played to the end, by every choice, and two people 
   if(r.state.quest?.id!==id)continue;
   for(let t=0;t<20;t++){for(const p of r.scene.narration){assert(!/undefined|NaN|null|\[object/.test(p),id+': '+p);lines.add(p)}const a=r.scene.action;if(a.type==='end'){won.add(a.status);break}const o=a.options?.filter(x=>x.id!=='decline'&&x.id!=='more');r=turn(r.state,a.type==='roll'?{auto:true}:{id:(o.length?o:a.options)[(i+t)%(o.length||1)].id},w)}}
   assert(won.has('completed'),id+' '+[...won]);}
- const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};let r=begin({name:'T',mode:'custom'},w);r.state.wins=5;r.state.recent=[]; // the first person who asks is sent away above, and it may have been the blacksmith
+ const w=pass(newWorld(9),30);w.boy.at='missing';w.boy.since=w.tick;w.prisoners={n:2,since:w.tick};w.band=null;w.help=null;w.mystery=null;w.strays=null;let r=begin({name:'T',mode:'custom'},w);r.state.wins=5;r.state.recent=[]; // the first person who asks is sent away above, and it may have been the blacksmith
  r=turn(r.state,{id:'look'},w);assert(r.scene.action.options.filter(o=>o.id.startsWith('q:')).length>1);r=goTo(r,w,'boy');assert.equal(r.state.quest.id,'boy');
  console.log('different lines seen',lines.size,'forks',forks);
 });
