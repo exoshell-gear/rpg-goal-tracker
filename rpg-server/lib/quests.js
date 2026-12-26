@@ -181,7 +181,6 @@ const ASK={boy:['Look for the blacksmith’s boy','“My boy is gone,” says th
 for(const [k,v] of Object.entries(ASK))QUESTS[k].ask=v;
 function truth(w,s){return w.mystery?.cause==='dragon'?'Near the top of the mountain you find three burned shields and no bodies. The dragon ate them. She must be starving, because she has never done that when she was fed.':'Halfway up, the ground is covered with broken arrows. Orcs attacked them here and stole the food that was meant for the dragon.';}
 
-// These are not offered anymore. What they were about still happens, but the world takes care of it without you.
-// The lost cows stay for the very first steps of a new hero.
-export const GONE=new Set('boy missing dragon cattle herbs wounded iron wizard patrol digger forge mourn hope recruits horde hungry family band escort exes witch undead stormy'.split(' '));
-export const offered=(id,s)=>!GONE.has(id)||id==='stormy'&&(s?.player?.level||9)<3;
+// Only quests that come from something that really happened in the world are offered. These two did not.
+export const GONE=new Set(['wizard','exes']);
+export const offered=id=>!GONE.has(id);
