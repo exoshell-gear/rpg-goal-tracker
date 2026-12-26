@@ -24,6 +24,8 @@ export const learn=(s,text)=>{s.known??=[];for(const [k,[re]] of Object.entries(
 export const unknown=(s,text)=>Object.entries(FACTS).filter(([k,[re]])=>!(s.known||[]).includes(k)&&re.test(text)).map(([k])=>k);
 const teach=(s,keys)=>{if(keys.includes('wolf')&&!s.known.includes('wolf')&&!s.known.includes('boy')){s.known.push('smith','boy','wolf');return [BOTH,...teach(s,keys.filter(k=>!['smith','boy','wolf'].includes(k)))];}
  const out=[];for(const k of keys){if(s.known.includes(k))continue;if(k==='buttercup'&&!s.known.includes('wizard')){s.known.push('wizard');out.push(FACTS.wizard[1]);}s.known.push(k);out.push(FACTS[k][1]);learn(s,FACTS[k][1]);}return out;};
+// Everything new in a few names, explained at once.
+export const lesson=(s,labels)=>{s.known??=[];const keys=[...new Set(labels.flatMap(l=>unknown(s,l)))];return keys.length?teach(s,keys):[];};
 // The last place before "at" where a new sentence can start without cutting somebody off while they speak.
 function gap(text,at){let open=0,last=0;for(let i=0;i<=at&&i<text.length;i++){if(i>0&&!open&&text[i-1]===' '&&/[.!?”]/.test(text[i-2]||''))last=i;if(text[i]==='“')open=1;if(text[i]==='”')open=0;}return last;}
 export function introduce(s,para){

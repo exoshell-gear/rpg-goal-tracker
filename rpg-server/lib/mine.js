@@ -46,7 +46,7 @@ export const MINE={who:'miner',title:'Nobody goes into the mine',goal:'Make the 
   ],
   wrong:[
    A('hold','Hold up the roof','might',0,M,'You get under the biggest beam and push up with your back.','It feels like the whole mountain is sitting on you. He crawls out. You count to three, and then you jump. The rocks fall where you were standing.','It is too heavy for you. He gets out, but a rock hits you on the back when you jump.',{next:'big',fail:'big',fx:(w,s,c)=>{c.saved=true;}}),
-   A('pull','Pull the miner away','wits',0,M,'You run, grab his arm, and pull as hard as you can.','You both fall over, and the rocks come down right next to your feet. He looks at the rocks, and then at you.','You get him out of there, but a rock hits you on the shoulder.',{next:'big',fail:'big',fx:(w,s,c)=>{c.saved=true;}}),
+   A('pull',(w,s,c)=>c?.with?'Pull the miner away':'Pull the orc away','wits',0,M,'You run, grab his arm, and pull as hard as you can.','You both fall over, and the rocks come down right next to your feet. He looks at the rocks, and then at you.','You get him out of there, but a rock hits you on the shoulder.',{next:'big',fail:'big',fx:(w,s,c)=>{c.saved=true;}}),
    D('jump','Get yourself out of the way',M,'You jump back and cover your head.',(w,s,c)=>{if(c.with){c.hurt=true;return 'The rocks fall, and then there is a lot of dust. Somebody screams. It is one of the miners.';}if(c.n>2){c.n--;kill(w,1);return 'The rocks fall, and then there is a lot of dust. One of the orcs does not get up again.';}return 'The rocks fall, and then there is a lot of dust. The orc got out by himself.';},{next:'big'})
   ],
   big:[

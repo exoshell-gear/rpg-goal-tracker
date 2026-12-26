@@ -10,7 +10,7 @@ import {nearVillage} from './dead.js';
 import {greedy,GREED,RISK,heat} from './greed.js';
 import {packs,trip,ask,result,KIT} from './pack.js';
 import {manyPrey,cutOne,lastOne,caughtThere} from './nest.js';
-import {actions,fought} from './nest.js';
+import {actions,fought,nest as nestOf} from './nest.js';
 import {bodiesNear,bury} from './dead.js';
 import {lairStart,lairStep,dragonFight,BACK,WAKE} from './dragon.js';
 import {nameOf,SIGNS,THEIRS,sign,news} from './hub.js';
@@ -22,7 +22,7 @@ import {newHero,gainXp} from './player.js';
 import {seal,skillsOf} from './engine.js';
 import {MOMENTS} from './more.js';
 import {TROUBLE,chased,bridge} from './trouble.js';
-import {learn,introduce,explain,fewest} from './know.js';
+import {learn,introduce,explain,fewest,lesson} from './know.js';
 import {asks,giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {real,inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
@@ -32,37 +32,54 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B84',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B85',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
-export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);const hello='You have just arrived in the village of Briarwatch. Orcs in the woods steal its food and eat its people, and a hungry dragon lives on the mountain.';learn(s,hello);return arrive(s,w,[hello]);}
+export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);const hello=['You travel from village to village. You help people, and they pay you for it. Some days they pay you in soup.','This is Briarwatch. Orcs steal its food, and a dragon lives on the mountain. You will not be bored here.'];learn(s,hello.join(' '));s.first=true;s.hubs=0;s.pos='Briarwatch';return show(s,w,hello,{step:{kind:'arrive',opts:[['go','Go into the village']]},place:'Briarwatch'});}
+// A new hero gets the easier jobs first. The deadly ones have to wait until you have done something here.
+const rookie=s=>(s.wins||0)<2&&s.player.level<3;
+const deadly=(w,id)=>['spiders','siege','horde','griffin','dragon','carried','mourn','band','missing'].includes(id)||id==='undead'&&(w.undead||0)>5;
+const EASY='hope hungry stormy cattle forge herbs scared father uncle refuge recruits family digger wounded undead mine boy iron escort patrol'.split(' ');
+// Whoever sends you there knows how dangerous it is, and they say so.
+const WARN={spiders:w=>`There are ${word(nestOf(w).n).toLowerCase()} of them. Please do not go alone.`,griffin:()=>'They are big enough to carry you away. Please be careful.',horde:()=>'Please do not just walk into that camp.',dragon:()=>'Nobody here can stop her if she gets angry. Please be careful.',undead:w=>(w.undead||0)>5?'There are a lot of them. Please be careful.':''};
+function warned(s,w,id,text){const t=s.player.level<6&&WARN[id]?.(w);if(!t)return text;return /”$/.test(text)?text.slice(0,-1)+' '+t+'”':text+' '+t.replace(/Please do not go alone/,'Nobody should go there alone').replace(/Please be careful/,'You should be careful').replace(/Please do not just walk/,'Nobody should just walk');}
+// When you are badly hurt, somebody tells you, once.
+function hurtLine(s,home){const p=s.player,part=p.hp/p.maxHp;if(part>=.6)s.hurtTold=false;if(s.hurtTold||p.hp<=0||part>(home?.4:.3))return '';s.hurtTold=true;const has=Object.values(p.items).some(n=>n>0);
+ if(home)return p.gold>=healPrice(s)?'“You look terrible,” an old woman tells you. “Go to the healing house before you do anything else.”':'“You look terrible,” an old woman tells you. “Eat something, and do not fight anybody today.”';
+ return has?'You are badly hurt. Something from your bag would help you now.':'You are badly hurt, and you have nothing with you that helps. The healing house in the village can help you.';}
 function outfit(s){const p=s.player;p.items={minor:0,greater:0,ration:0,...(p.consumables||{}),...(p.items||{})};delete p.consumables;p.mushrooms??=0;p.gear??={weapon:!!p.equipment?.includes('Tempered weapon'),armor:!!p.equipment?.includes('Forged armor')};}
 // A character saved by the old game keeps everything they earned.
 export function upgrade(s){if(s.engine===ENGINE)return s;const n={kind:s.kind,adventureId:ID,engine:ENGINE,turn:s.turn,history:s.history||[],met:[],recent:[],identity:s.identity,player:s.player,liveId:s.liveId,moved:true};if(n.player.hp<=0)n.player.hp=n.player.maxHp;outfit(n);return n;}
 // One thing at a time. Whatever happens between two quests gets its own screen.
 // Everything that is really wrong right now, the worst first.
 const problems=(s,w)=>{const seen=new Set();return Object.keys(SIGNS).filter(id=>open_(s,w,id)&&!(id==='patrol'&&open_(s,w,'siege'))).map(id=>[id,QUESTS[id].weight(w)-((s.played||[]).includes(id)?3:0)+(id==='spiders'&&!s.nestSeen?5:0)]).sort((a,b)=>b[1]-a[1]).map(([id])=>id).filter(id=>!seen.has(sign(w,id)[1])&&seen.add(sign(w,id)[1]));};
-const onBoard=(s,w)=>{const l=problems(s,w).slice(0,(s.turn||0)<6?2:3);if(l.length)return l;
+const onBoard=(s,w)=>{let l=problems(s,w);if(rookie(s)){const easy=l.filter(id=>!deadly(w,id));l=easy.length?easy:l;}l=l.slice(0,(s.hubs??99)<4?2:3);if(l.length)return l;
  // A problem that is still there is a problem, even if you have just tried to help with it. Only the last one has to wait.
  const last=s.recent.at(-1)?.id;return Object.keys(SIGNS).filter(id=>id!==last&&QUESTS[id].when(w,s)).sort((a,b)=>QUESTS[b].weight(w)-QUESTS[a].weight(w)).slice(0,2);};
 // The village. It always looks the same: what you can do, who needs help, and at most a line or two about what is going on.
 // If there is a longer story to tell first, it gets its own page.
 function hub(s,w,before=[]){
  const said=before.filter(Boolean);s.quest=null;s.talk=null;s.yard=false;s.fork=null;s.pos='Briarwatch';s.visited=[];
- if(said.join(' ').length>120)return show(s,w,said,{step:{kind:'arrive',opts:[['go','Go to the village']]},place:'Briarwatch'});
- const ids=onBoard(s,w),above=said.length?'':overhead(s,w),fresh=said.length||above?'':news(s,w,ids);
- return show(s,w,[...said,above,fresh||(!said.length&&!above?moment(s,w)||(s.passing=(s.passing||0)+1)%5===0&&PASSING[Math.floor(s.passing/5)%PASSING.length]:'')],{end:'quiet',hub:true});
+ // The first thing that happens to a new hero: somebody needs help. The village comes after that.
+ if(s.first){delete s.first;const id=EASY.find(id=>SIGNS[id]&&open_(s,w,id)&&!deadly(w,id));if(id)return arrive(s,w,said,id);}
+ const told=s.told,calm_=said.length||told||(s.hubs??99)<3;s.told=false;s.hubs=(s.hubs??99)+1;
+ const ids=onBoard(s,w),above=calm_?'':overhead(s,w),fresh=calm_||above?'':news(s,w,ids);
+ const now=[...said,above,fresh||(!calm_&&!above?moment(s,w)||(s.passing=(s.passing||0)+1)%5===0&&PASSING[Math.floor(s.passing/5)%PASSING.length]:''),hurtLine(s,true)].filter(Boolean).map(t=>introduce(s,t));
+ const facts=told?[]:lesson(s,ids.map(id=>nameOf(w,id)));if(facts.length)now.push((now.length?'':'People tell you about this place. ')+facts.join(' '));
+ // The buttons of the village are always in the same place, so anything longer gets its own page first.
+ if(now.join(' ').length>120){s.told=true;return show(s,w,now,{step:{kind:'arrive',opts:[['go','Go to the village']]},place:'Briarwatch'});}
+ return show(s,w,now,{end:'quiet',hub:true});
 }
 // You offered to help while you were already talking to them, so nobody introduces themselves again.
 const ACCEPT={boy:()=>'“He left this morning,” he says. “People remember a boy with a wolf as tall as a cow, so somebody must have seen him.” His hands are shaking, and he puts them behind his back.',forge:()=>'“I can pay you 30 gold,” he says. “I do not care where you find the iron, as long as it is real iron.”',herbs:()=>'“Oh, good!” she says. “I can give you 25 gold for it. I saw a few orcs there yesterday, but it is perfectly safe, really.” She takes her basket, and she is out of the door before you are.',wizard:w=>wizardWhy(w)+' I will pay you 55 gold.”'};
 function arrive(s,w,before,only,talked){
  if(typeof only!=='string'||!open_(s,w,only)&&!onBoard(s,w).includes(only))return hub(s,w,before);
  before=before.map(t=>introduce(s,t));s.pos='Briarwatch';
- if(only==='spiders')s.nestSeen=true;const id=only,q=QUESTS[id],c=s.quest={id,stage:0,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const acc=talked&&ACCEPT[id],asked=s.offered?.[id],seen=!talked&&asked&&w.tick-asked.t<48?asked:null,here=talked&&!acc?talked:null,g=acc?null:here?(q.who===here?null:asks(id,here)||giver(s,w,id)):seen?giverOf({id,giver:seen.g}):giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
+ if(only==='spiders')s.nestSeen=true;const id=only,q=QUESTS[id],c=s.quest={id,stage:0,t0:s.turn,tried:[],seed:Math.floor(Math.random()*1e6)};s.played=[...(s.played||[]),id].slice(-4);const acc=talked&&ACCEPT[id],asked=s.offered?.[id],seen=!talked&&asked&&w.tick-asked.t<48?asked:null,here=talked&&!acc?talked:null,g=acc?null:here?(q.who===here?null:asks(id,here)||giver(s,w,id)):seen?giverOf({id,giver:seen.g}):giver(s,w,id);if(g){c.giver=g.id;c.who=g.meet||'folk';c.gold=g.gold;if(g.wizard)c.wizard=true;(s.gave??={})[id]=g.id;}
  q.start?.(w,s,c);c.goal=say(q.goal,w,s,c);c.title=say(q.title,w,s,c);
  const who=g?g.meet:c.quiet?null:q.start?c.who:q.who,open=g?.open?say(g.open,w,s,c):q.open(w,s,c);
- let text=Array.isArray(open)?open[0]:open;if(!['wizard','shop','miner'].includes(who))text=plain(text); // only people who do business talk about money
+ let text=Array.isArray(open)?open[0]:open;if(!['wizard','shop','miner'].includes(who))text=plain(text);if(!acc)text=warned(s,w,id,text); // only people who do business talk about money
  const words=seen&&text.match(/“[^”]*”/g);if(words)text='You ask about it again. “'+words.map(t=>t.slice(1,-1).replace(/,$/,'.')).join(' ')+'”';if(asked)delete s.offered[id];
  const again=who&&!acc&&!words&&who!==here?hello(s,w,who,id):null;text=acc?acc(w):again?join(again.text,text,w,id,again.same):(who&&!words&&who!==here?meet(s,who)+' ':'')+text;
  // Nobody asks you again as if it were the first time.
@@ -90,7 +107,7 @@ export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[10,13,
 function nothingLeft(s,w,text){const c=s.quest;s.recent.push({id:c.id,t:w.tick,wait:24});return show(s,w,[...text,say(QUESTS[c.id].over,w,s,c)],{end:'resolved'});}
 export function turn(s,input,w,random=rollDie){
  for(const q of s.recent||[])if(q.id==='exes'&&q.wait<240)q.wait=240; // nobody asks for the same crystal three times in a row
- s=upgrade(s);
+ s=upgrade(s);s.lit??=(s.turn||0)>60;if(input.hit)s.lit=true;s.wins??=(s.turn||0)>60?9:0;
  s.mem??={};if(s.classes!==2){s.classes=2;s.player.skills=skillsOf(s.identity.className);}
  if(!s.nestSeen){s.recent=(s.recent||[]).filter(r=>r.id!=='spiders');s.played=(s.played||[]).filter(x=>x!=='spiders');} // the old spider quest does not block the new one
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
@@ -107,7 +124,7 @@ export function turn(s,input,w,random=rollDie){
   if(d.kind==='wild')return wild(s,w,random,d,input.id);
   if(d.kind==='greed')return greedTurn(s,w,random,input.id);
   if(d.kind==='lair')return lair(s,w,input.id);
-  if(d.kind==='bodies'){const b=bodiesNear(w,s.pos);if(input.id==='bury'&&b){pass(w,3);bury(w,b);s.sawDead=w.tick;return show(s,w,['You take a shovel from a broken cart and start to dig. It takes three hours. At the end you say something, because somebody should.'],{step:d.next,place:s.pos});}return show(s,w,[b?'You walk around them, and you try not to look at their faces.':'Somebody has already buried them.'],{step:d.next,place:s.pos});}
+  if(d.kind==='bodies'){const b=bodiesNear(w,s.pos);if(input.id==='bury'&&b){pass(w,3);bury(w,b);s.sawDead=w.tick;return show(s,w,['You take a shovel from a broken cart and start to dig. It takes three hours. At the end you say something, because somebody should.'],{step:d.next,place:s.pos});}return show(s,w,[b?PASS_BY(b.us+b.orc):'Somebody has already buried them.'],{step:d.next,place:s.pos});}
   if(d.kind==='road'){const e=d.event===null?null:eventOf(d.event)?.opts[Number(String(input.id).slice(1))];
    if(e){const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);return show(s,w,[t],{step:{...d,event:null,opts:[['go',inVillage(s.pos)?'Walk home':'Keep walking']]},place:'On the way'});}
    const c=s.quest;c.stage=d.then;s.pending={type:'choice'};return show(s,w,[arriveAt(s,w,s.pos,d.h),say(QUESTS[c.id].scenes[d.then],w,s,c)]);}
@@ -220,6 +237,8 @@ function takeRoad(s,w,random,to,then,text,lastRoll){
  text.push(leave(s,w,to,extra));const h=walk(s,w,to),m=meeting(s,w,here,to);c.went=true;if(m)text.push(m.text);
  return show(s,w,text,{lastRoll,step:{kind:'road',then,h,event:m?m.event:null,opts:m?eventOf(m.event).opts.map((o,i)=>['e'+i,o[0]]):[['go',home?'Walk home':'Keep walking']]},place:'On the way'});
 }
+// The same mistake twice is not told twice.
+function swap(c,t){c.swap=c.lastLose===t?t:null;c.lastLose=t;}
 function act(s,w,random,sure,lead=[]){
  const q=QUESTS[s.quest.id],c=s.quest,a=sure||stageOf(s,w).find(x=>x.id===s.pending.act),hit=sure?null:s.pending.hit,die=sure?null:hit?HITS[hit]:random(20),n=sure?0:need(s,a),won=sure||(hit?hit!=='fail':die===20||die!==1&&die>=n);
  if(q.live)return liveAct(s,w,a,die,won,lead,hit);
@@ -244,7 +263,7 @@ function act(s,w,random,sure,lead=[]){
  text.push(say(a.lose,w,s,c));(c.failed??=[]).push(a.id);if(!q.scenes)clock(w,text.at(-1));if(!sure)pass(w,1);
  const harm=a.harm??Math.round(s.player.maxHp*(die===1?.26:.15))+random(2);if(harm)s.player.hp=Math.max(0,s.player.hp-softer(s,harm));
  if(harm&&!HURT.test(text.at(-1)))text.push('That hurt.'); // nobody loses health without knowing why
- const missed=(c.miss??={})[was+a.id]=(c.miss[was+a.id]||0)+1;if(missed<2)c.tried=c.tried.filter(t=>t!==was+a.id); // one bad moment is not the end of a plan
+ swap(c,say(a.lose,w,s,c));const missed=(c.miss??={})[was+a.id]=(c.miss[was+a.id]||0)+1;if(missed<2)c.tried=c.tried.filter(t=>t!==was+a.id); // one bad moment is not the end of a plan
  // An artificer looks at what went wrong, fixes it, and can try the same plan once more.
  if(cls(s)==='Artificer'&&!c.fixed&&s.player.hp>0&&!a.sure){c.fixed=true;c.failed.push(a.id);text.push('You look at what went wrong, and you know how to fix it.');}
  if(s.player.hp<=0){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,[...text,'You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{lastRoll,place,end:'failed'});}
@@ -274,7 +293,7 @@ function lair(s,w,id){
 function liveAct(s,w,a,die,won,lead,hit){
  const c=s.quest,lastRoll=die&&!hit?{roll:die}:undefined,text=[...lead];c.tried=['live'];c.went=true;s.pos=say(a.at,w,s,c);if(a.fight)return startFight(s,w,a,text);
  text.push(...[won?a.win(w,s,c):a.lose(w,s,c)].flat().filter(Boolean));if(die)pass(w,1);
- if(!won){(c.failed??=[]).push(a.id);if(a.harm){s.player.hp=Math.max(0,s.player.hp-softer(s,Math.round(s.player.maxHp*.12)+1));if(s.player.hp<=0){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,[...text,'You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{lastRoll,place:s.pos,end:'failed'});}}}
+ if(!won){(c.failed??=[]).push(a.id);swap(c,text.at(-1));if(a.harm){s.player.hp=Math.max(0,s.player.hp-softer(s,Math.round(s.player.maxHp*.12)+1));if(s.player.hp<=0){s.recent.push({id:c.id,t:w.tick,wait:0});return show(s,w,[...text,'You try to stand up, but your legs do not listen anymore. Then everything goes dark.'],{lastRoll,place:s.pos,end:'failed'});}}}
  return c.ending?liveEnd(s,w,text,{lastRoll,best:die===20}):show(s,w,text,{lastRoll,place:s.pos});
 }
 function liveEnd(s,w,text,x){if(inVillage(s.pos))return complete(s,w,text,x);return goHome(s,w,text,x);}
@@ -293,9 +312,9 @@ function startFight(s,w,a,text){const c=s.quest;const cfg=a.fight(w,s,c);s.fight
 function fightTurn(s,input,w,random){
  const c=s.quest,f=s.fight;
  if(f?.v!==3){if(f?.practice)return practiceOver(s,w,[]);s.fight=null;s.player.hp=s.player.maxHp;const a=c&&QUESTS[c.id].stages[c.stage]?.find(o=>o.fight&&o.next===f?.next);return a?startFight(s,w,a,['You take a deep breath, and you start again.']):arrive(s,w,[]);} // a fight that began under the old rules starts over
- if(input.id==='flee'&&!f.boss){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);s.fight=null;if(f.next==='@trouble'){c.trouble=false;return show(s,w,[bridge(c,true)],{beats,place:s.pos});}return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
+ if(input.id==='flee'&&!f.boss){if(f.practice)return practiceOver(s,w,[]);const beats=runAway(s,random);settle(w,f);if(c){c.killed=(c.killed||0)+f.dead-(f.paid||0);c.foe=f.kind;}s.fight=null;if(f.next==='@trouble'){c.trouble=false;return show(s,w,[bridge(c,true)],{beats,place:s.pos});}return failed(s,w,['You run until you cannot hear them anymore. Then you walk home.'],{beats});}
  const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
- const {beats,over}=round(s,w,c,id,random,input.hit);
+ const {beats,over}=round(s,w,c,id,random,input.hit);if(over&&c&&!f.practice&&!f.boss){c.killed=(c.killed||0)+f.dead-(f.paid||0);c.foe=f.kind;}
  if(f.boss==='dragon'){if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:s.pos});s.fight=null;s.lostTo='dragon-fight';return show(s,w,['Everything goes white.'],{beats,place:s.pos,end:'failed'});}
  if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place:f.practice?YARD:s.pos});
  if(f.practice)return practiceOver(s,w,beats,over);
@@ -307,7 +326,7 @@ function fightTurn(s,input,w,random){
  const q=QUESTS[c.id],end=say(q.stages[c.stage].find(o=>o.id===f.opt)?.after,w,s,c);if(f.next===undefined)return complete(s,w,[f.news,end].filter(Boolean),{beats});c.stage=f.next;return show(s,w,[f.news,found,end,say(q.scenes?.[f.next],w,s,c)].filter(Boolean),{beats,place:s.pos});
 }
 // The training yard. The warriors practice there with wooden swords, and you can join them whenever you want.
-const YARD='The training yard',YARD_OPTS=[['spar1','Fight one warrior'],['spar3','Fight three warriors, one after the other'],['boss','Fight the old blacksmith'],['leave','Go back to the village']];
+const YARD='The training yard',YARD_OPTS=[['spar1','Fight one warrior'],['spar3','Fight three warriors, one after the other'],['boss','Fight the old blacksmith'],['leave','Back to the village']];
 function practice(s,w,input){
  if(input.id==='leave'){return hub(s,w);}
  if(input.id==='boss'){
@@ -333,7 +352,8 @@ function loot(s,f,random,outside){
  const up=gainXp(p,15*n);return `${f.kind==='imp'?'They have dropped a small bag, and it is full of other people’s things. In it you':f.wild&&f.kind==='griffin'?'It flies away, and it does not look back. Where it was standing, you':tiny&&outside?'There is an old bag lying in the grass. In it you':tiny?'An old bag is hanging in the web. In it you':f.kind==='griffin'?'You look into the nest. Between the bones you':`You look through ${n>1?'their':'his'} pockets and`} find ${got.join(' and ')}.${full}${up?` You have learned something in this fight. You are level ${p.level} now.`:''}`;
 }
 // Exploring. Nothing here moves the clock of the world, so everybody can stay out for as long as they are brave.
-const ONWARD=[['further','Go further'],['home','Go home']];
+const PASS_BY=n=>n===1?'You walk past, and you try not to look at the face.':'You walk around them, and you try not to look at their faces.';
+const ONWARD=[['further','Go further'],['home','Back to the village']];
 const onward=(s,w,text,x={})=>show(s,w,text,{...x,step:{kind:'wild',at:'next',opts:ONWARD},place:X.WHERE[s.out.to]});
 function wildHome(s,w,why){const o=s.out,n=o?s.player.gold-o.gold:0;s.out=null;return hub(s,w,[why||(!o||o.n<1?'':n>0?`You come home with ${n} gold more than before.`:n<0?`You come home with ${-n} gold less than before.`:'You come home, and your pockets are as full as they were before.')]);}
 function wild(s,w,random,d,id){
@@ -345,7 +365,7 @@ function wild(s,w,random,d,id){
   const rare=d.foe==='captain',won=random(20)>=(rare?12:8)-Math.floor((s.player.skills?.wits||0)/2),[a,b]=X.sneaked[d.foe];
   return won?onward(s,w,[a]):wildStart(s,w,d.foe,[b]);}
  if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
- if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,['You walk around them, and you try not to look at their faces.']);}
+ if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,[PASS_BY(b?b.us+b.orc:1)]);}
  if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
  if(d.at==='hoard'){const h=X.HOARDS.find(h=>h.id===d.id),pay=()=>{const n=d.n*(5+random(4)+Math.floor(s.player.level/2));s.player.gold+=n;return n;};
   if(id==='stop'){const n=pay();gainXp(s.player,5*d.n);return onward(s,w,[h.out,`Everything together is worth ${n} gold.`]);}
@@ -390,16 +410,18 @@ const REST_XP=8;
 function restXp(s,n){const c=s.quest,xp=n*REST_XP;if(gainXp(s.player,xp)&&c)c.up=true;if(c)c.restXp=(c.restXp||0)+xp;s.rested=(s.rested||0)+n;}
 function complete(s,w,text,x){
  if(s.quest.laid){restXp(s,s.quest.laid);s.quest.laid=0;}
- const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0)+(c.extra||0),xp=q.xp;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
+ const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0)+(c.extra||0),xp=Math.round(q.xp*(s.turn-(c.t0??-99)<=5?.6:1));s.wins=(s.wins||0)+1;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
  s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:WAIT[s.quest.id]||8});
  return show(s,w,[...text,say(giverOf(c)?.end||q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp:xp+(c.restXp||0),level:up||c.up?p.level:undefined}});
 }
+// You lost, but what you did still counts.
+function done_(c,w){const n=c.killed||0;if(!n)return '';const N=word(n);if(c.foe==='spider'){const left=w.spiders?.n||0;return `But ${N.toLowerCase()} of them ${n===1?'is':'are'} dead because of you${left?`, and only ${word(left).toLowerCase()} ${left===1?'is':'are'} left`:''}.`;}return c.foe==='orc'?`But ${N.toLowerCase()} ${n===1?'orc':'orcs'} will never hurt anybody again, because of you.`:c.foe==='undead'?`But ${N.toLowerCase()} of the undead can rest now, because of you.`:'';}
 function wake(s,w){
  const lostQ=s.quest,cost=lostQ&&QUESTS[lostQ.id]?.fail?.(w,s,lostQ);if(cost){(s.saidNo??={})[lostQ.id]={t:w.tick,tried:true};remember(s,lostQ,'refused');}
  const p=s.player,bill=Math.floor(p.gold/4);p.gold-=bill;p.hp=p.maxHp;pass(w,24);log(w,'info','A stranger was carried into the healing house and woke up a day later.');
  const q=lostQ&&QUESTS[lostQ.id],still=!!q?.when(w,s),back=q?fell(s,lostQ,still,say(q.over,w,s,lostQ)):null;if(q&&!still)for(const x of s.recent)if(x.id===lostQ.id&&!x.wait)x.wait=WAIT[x.id]||48; // it is over, so it does not start again tomorrow
  if(q)note(s,w,lostQ.who||q.who,'lost',lostQ.id);const first=!(s.known??=[]).includes('healer');if(first)s.known.push('healer');
- return arrive(s,w,[`You wake up in the healing house${first?', where people who are hurt are taken care of':''}. A whole day has passed, and the village did not wait for you.${bill?` The healers take ${bill} gold for their work.`:' You have no gold, so the healers let you go for free.'}`,...(cost&&q?.live?[fell(s,lostQ,false,''),cost]:cost?[cost]:back?[back]:[]),...(s.lostTo?[WAKE(s.lostTo==='dragon-fight')]:[]),(s.lostTo=null,'')]);
+ return arrive(s,w,[`You wake up in the healing house${first?', where people who are hurt are taken care of':''}. A whole day has passed, and the village did not wait for you.${bill?` The healers take ${bill} gold for their work.`:' You have no gold, so the healers let you go for free.'}`,...(cost&&q?.live?[fell(s,lostQ,false,''),cost]:cost?[cost]:back?[back]:[]),...(still?[done_(lostQ,w)]:[]),...(s.lostTo?[WAKE(s.lostTo==='dragon-fight')]:[]),(s.lostTo=null,'')]);
 }
 const GOODS=[['minor','potion','Healing potion',8,'Made by the witch. Heals some of your wounds.'],['greater','great','Wizard’s potion',60,'Made by the wizard. Heals all of your wounds.'],['ration','food','Food',4,'Heals a little. Orcs like it too.'],['weapon','weapon','Better weapon',40,'Made by the blacksmith. Helps in every fight.'],['armor','armor','Armor',50,'Made by the blacksmith. You get hurt less.']];
 const healPrice=s=>Math.max(2,Math.ceil((s.player.maxHp-s.player.hp)*.8));
@@ -429,14 +451,17 @@ function service(s,input,w){
 }
 function show(s,w,narration,x={}){
  if(x.end&&x.end!=='quiet'||x.fresh){s.talk=null;s.yard=false;}if(!x.keep&&!x.again)s.hub=!!x.hub;
- const p=s.player,q=s.quest;let action;s.turn++;if(!x.again)narration=narration.filter(Boolean).map(t=>vary(s,fit(w,introduce(s,t))));
+ const p=s.player,q=s.quest;let action;s.turn++;
+ if(q?.swap){narration=narration.map(t=>t===q.swap?'It goes wrong again, just like the last time.'+(HURT.test(t)?' And it hurts again.':''):t);q.swap=null;}
+ if((q||s.out)&&!x.again&&!x.keep&&!x.end&&!x.fight&&!x.roll&&!x.wildroll&&!x.pack&&!x.offer){const h=hurtLine(s,false);if(h)narration=[...narration,h];}
+ if(!x.again)narration=narration.filter(Boolean).map(t=>vary(s,fit(w,introduce(s,t))));
  if(x.end&&x.end!=='failed'&&x.end!=='quiet'||x.end==='quiet'&&!x.place)s.pos=x.end==='completed'||x.end==='quiet'?'Briarwatch':s.pos;
  if(x.step||x.keep&&s.pending?.type==='step'){if(x.step)s.pending={type:'step',...x.step};action={type:'choice',step:true,options:s.pending.opts.map(([id,label])=>({id,label}))};}
  else if(x.wildroll){s.pending={type:'wildroll',...x.wildroll};action={type:'roll',label:x.wildroll.label};}
  else if(x.offer||x.keep&&s.pending?.type==='offer'){s.pending={type:'offer'};action={type:'choice',options:[{id:'accept',label:q.quiet?'Stay here':'I will do it'},...buyable(s,w),{id:'decline',label:'No, back to the village'}]};}
  else if(x.pack)action={type:'pack',items:Object.entries(KIT).map(([id,name])=>({id,name})),count:3};
  else if(x.fight){if(s.pending?.type!=='fight'&&!s.fight.practice)count(s,s.fight.boss||s.fight.kind);s.pending={type:'fight'};action=view(s);}
- else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest),...(upToYou(s.quest.id,x.roll)?{skill:{speed:speed(need(s,x.roll)),words:words(need(s,x.roll)),stake:stake(s.quest.id,x.roll)}}:{})};
+ else if(x.roll)action={type:'roll',label:say(x.roll.label,w,s,s.quest),...(upToYou(s.quest.id,x.roll)?{skill:{speed:speed(need(s,x.roll)),words:words(need(s,x.roll)),stake:stake(s.quest.id,x.roll),...(s.lit?{}:{lesson:'This is not about luck. It is about the right moment. Stop the light on the target.'})}}:{})};
  else if(x.end){s.pending={type:'end',status:x.end,victory:x.victory};action=x.end==='quiet'?calm(s,w):endAction(x.end);}
  else if(x.keep){action=s.pending.type==='end'?(s.pending.status==='quiet'?calm(s,w):endAction(s.pending.status)):choices(s,w);if(s.pending.victory)x.victory=s.pending.victory;}
  else action=choices(s,w);
@@ -445,8 +470,8 @@ function show(s,w,narration,x={}){
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn,narration};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.place||(status==='quiet'?'Briarwatch':s.pos)||'Briarwatch';s.place=place;
- return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),weather:w.weather,undead:nearVillage(w),objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
-  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,potions:(p.items.minor||0)+(p.items.greater||0),slots:slots(p),xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,note:x.note,build:BUILD}};
+ return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),weather:w.weather,undead:(s.known||[]).includes('undead')?nearVillage(w):undefined,objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
+  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,levelXp:Math.max(0,p.xp-75*p.level*(p.level-1)),levelNeed:150*p.level,potions:(p.items.minor||0)+(p.items.greater||0),slots:slots(p),xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,note:x.note,build:BUILD}};
 }
 const calm=(s,w)=>{if(s.yard)return {type:'choice',options:YARD_OPTS.map(([id,label])=>({id,label}))};if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...buyable(s,w),{id:'decline',label:'Say goodbye'}]};
  if(s.hub){const q=onBoard(s,w);return {type:'choice',village:true,options:[...q.map(id=>({id:'q:'+id,label:nameOf(w,id)})),{id:'explore',label:'Go exploring'},{id:'visit',label:'Talk to somebody'},{id:'train',label:'Practice fighting'}]};}
@@ -458,7 +483,7 @@ function choices(s,w){
  s.pending={type:'choice'};const all=fewest(s,options(s,w).map(a=>({a,text:String(say(a.label,w,s,s.quest))}))).map(x=>x.a),near=s.quest.failed?.length&&!s.quest.trouble&&!QUESTS[s.quest.id].live?all.filter(a=>spot(say(a.at,w,s,s.quest))===spot(s.pos||'Briarwatch')):[],split=near.length>0&&near.length<all.length,pg=s.quest.page||0;
  // After something went wrong, you first see what you can do right where you are.
  const n=split?5:all.length,start=n>4?(pg*4)%all.length:0,list=split?(pg%2?all.filter(a=>!near.includes(a)):near).slice(0,4):n>4?Array.from({length:4},(_,i)=>all[(start+i)%n]):all;
- return {type:'choice',options:[...list.map(a=>({id:a.id,label:say(a.label,w,s,s.quest)})),...(power(s,w)?[{id:'power',label:power(s,w).label}]:[]),...buyable(s,w),...(n>4?[{id:'more',label:'Other ideas'}]:[]),...(s.quest.trouble||QUESTS[s.quest.id].noLeave?.includes(s.quest.stage)?[]:[{id:'decline',label:s.quest.tried.length||s.quest.went||s.quest.failed?.length?'Walk away':(s.quest?.quiet?'Leave quietly':'Not now')}])]};
+ return {type:'choice',options:[...list.map(a=>({id:a.id,label:say(a.label,w,s,s.quest)})),...(power(s,w)?[{id:'power',label:power(s,w).label}]:[]),...buyable(s,w),...(n>4?[{id:'more',label:'Other ideas'}]:[]),...(s.quest.trouble||QUESTS[s.quest.id].noLeave?.includes(s.quest.stage)?[]:[{id:'decline',label:'Give up this quest'}])]};
 }
-function bag(s){const p=s.player,base=(s.identity.inventory||[]).slice(0,5);return [...base,...(p.gear.weapon?['Better weapon']:[]),...(p.gear.armor?['Armor']:[]),...(p.mushrooms?['Glowing mushrooms × '+p.mushrooms]:[]),...GOODS.filter(([id])=>p.items[id]>0).map(([id,,name])=>name+' × '+p.items[id])];}
+function bag(s){const p=s.player,base=(s.identity.inventory||[]).slice(0,5).filter(x=>!/rope|lantern|lamp|suppl|tool|kit\b/i.test(x));return [...base,...(p.gear.weapon?['Better weapon']:[]),...(p.gear.armor?['Armor']:[]),...(p.mushrooms?['Glowing mushrooms × '+p.mushrooms]:[]),...GOODS.filter(([id])=>p.items[id]>0).map(([id,,name])=>name+' × '+p.items[id])];}
 export const sealed=r=>({...r.scene,token:seal(r.state)});

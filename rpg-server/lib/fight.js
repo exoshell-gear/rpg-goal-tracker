@@ -20,12 +20,11 @@ const heavy=m=>m.die>6;
 function light(s,f,m){
  if(m.guard||m.bribe||f.boss==='dragon'||f.up&&!FAR.includes(m.id))return null;
  const small=['spider','imp'].includes(f.kind)&&!f.boss,v=heavy(m)?1.05+(small?.3:0):.62+(small?.06:0);
- return {speed:Math.round((v+(f.up?.25:0))*(1-Math.min(.2,.02*(f.L-1)))*100)/100,words:heavy(m)?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail']};
+ return {speed:Math.round((v+(f.up?.25:0))*(1-Math.min(.2,.02*(f.L-1)))*100)/100,words:heavy(m)?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail'],...(s.lit?{}:{lesson:'Stop the light on the target. The skull means that you miss.'})};
 }
 // Now that your attacks are up to you, they land more often. So everybody can take more.
 const TOUGH={orc:1.45,undead:1.55,spider:1.35,griffin:1.45,imp:1.15,spar:1.35};
 const LAND={perfect:1,good:1,fail:1};
-const hint=(f,m)=>m.guard?'protects you':m.bribe?'maybe he leaves':f.up&&!FAR.includes(m.id)?'it is too high up':heavy(m)?'hard to land, big hit':'easy to land, small hit';
 const FOES={
  orc:{names:['the big orc','the one-eared orc','the small orc','the red-nosed orc','the old orc'],attacks:[[8,'Club'],[6,'Rock throw'],[4,'Bite'],[6,'Headbutt']]},
  imp:{names:['the first imp','the second imp','the third imp','the fourth imp']},
@@ -66,7 +65,7 @@ const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
 export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
- return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label,hint:f.boss==='dragon'?undefined:hint(f,m),skill:light(s,f,m)})),potion:potion?{label:`Potion · ${(p.items.minor||0)+(p.items.greater||0)} left`}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
+ return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label,skill:light(s,f,m)})),potion:potion?{label:`Potion · ${(p.items.minor||0)+(p.items.greater||0)} left`}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
 // One round. Every beat is one short line, with the health of both sides after it.
 export function round(s,w,c,id,r,hit){
@@ -123,17 +122,17 @@ export function round(s,w,c,id,r,hit){
   else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1))-(p.gear.armor?1:0)-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
  }
  let over=p.hp<=0?'lost':null;
- if(!over&&f.foe.hp<=0){f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
-  const nextFoe=()=>{f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough);if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
-  if(f.left>0){f.left--;nextFoe();if(K==='spider'){bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
+ if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
+  const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough);if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
+  if(f.left>0){f.left--;nextFoe();if(K==='spider'){who='Its turn';bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
   else if(f.side>0){ // your friends fought in the background, and now you hear how it went
    const n=f.side,names=f.friends.map(a=>a.name).join(' and '),b=battle(w,{n:f.friends.reduce((k,a)=>k+a.n,0),p:.2},{n,p:.13});f.side=0;
    if(b.downA&&f.friends.some(a=>a.k==='miners')&&c)c.hurt='fight';
    if(b.won){f.dead+=n;f.news=`${cap(names)} ${f.friends.length>1||f.friends[0].many?'have':'has'} won too.`;over='won';}
    else{f.dead+=n-1;nextFoe();say(`${cap(names)} could not stop the last one. ${cap(f.foe.name)} wants to fight you!`);}
   }else over='won';
-  if(over==='won')say(f.kind==='imp'&&!f.dead?'They are gone, and so are your things.':'You have won the fight!');}
- if(over==='lost')say('You are down!');
+  if(over==='won')who='';if(over==='won')say(f.kind==='imp'&&!f.dead?'They are gone, and so are your things.':'You have won the fight!');}
+ if(over==='lost'){who='';say('You are down!');}
  return {beats,over};
 }
 export function runAway(s,r){const f=s.fight,p=s.player,beats=[],say=(text,x={})=>beats.push({text,hp:p.hp,foe:bar(f),...x});say('You run away!');const v=r(6);if(v>1){const n=Math.max(1,v-(p.gear.armor?1:0));p.hp=Math.max(1,p.hp-n);say(`${cap(f.foe.name)} hits you from behind.`,{shake:true});}return beats;}

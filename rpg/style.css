@@ -105,5 +105,13 @@
 
 /* A fight: whose turn it is, what each attack is good for, and one big button for the light. */
 .whose-turn{display:block;font:600 14px Inter,system-ui,sans-serif;color:var(--green);margin:0 0 8px}.whose-turn.foe{color:#ff8f8f}
-.move-hint{float:right;margin-left:12px;font:400 14px/1.6 Inter,system-ui,sans-serif;color:var(--muted,#a3bfb0)}
 .light-stop.done{pointer-events:none;background:transparent;border:1px solid #ffffff22;color:var(--text)}
+
+/* Small things that have to be easy to touch and easy to read. */
+#closePanel,#replay{min-width:44px;min-height:44px}
+.whose-turn{min-height:19px}
+.lesson{margin:0 0 14px;font-size:17px;line-height:1.45;color:var(--text)}
+.level-bar{display:grid;gap:7px;margin:0 0 6px}.level-bar p{margin:0;font-size:15px;color:var(--muted)}.level-bar p:first-child{font-weight:600;color:var(--text)}.level-bar .bar span{background:var(--gold)}
+.bag{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:16px}
+.menu-list .group{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.places+.way-out{margin-top:10px}.shop-item small,.shop-note{font-size:14px}
