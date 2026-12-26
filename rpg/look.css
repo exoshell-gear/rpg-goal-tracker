@@ -60,3 +60,5 @@ body .choice.risk{transition:background .4s}body .choice.risk.calm{background:#1
 .smith-line{margin:0 0 14px;font:400 19px/1.35 var(--label);color:#c5d9cd}
 #sky::after{content:'';position:absolute;inset:0;background:radial-gradient(130% 90% at 50% 40%,#0000 20%,#1a0303 100%);opacity:0;transition:opacity .9s}[data-heat='1'] #sky::after{opacity:.35}[data-heat='2'] #sky::after{opacity:.6}[data-heat='3'] #sky::after{opacity:.85}[data-heat='4'] #sky::after{opacity:1;background:radial-gradient(130% 90% at 50% 40%,#1a030399 0%,#3a0505 100%)}
 .purse span:first-child{color:var(--gold)}
+.dice-label{text-align:center;margin:0 0 8px;font-size:18px}
+body .primary.centered{text-align:center;justify-content:center}

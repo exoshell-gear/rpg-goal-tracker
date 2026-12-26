@@ -4,7 +4,7 @@ import {setSky} from './sky.js?v=2';
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];
-const VOICE_STORE='veronium-rpg-voice-v2',LIVING_ID='briarwatch-living',LIVING_STORE='veronium-rpg-briarwatch-v1';
+const VOICE_STORE='veronium-rpg-voice-v2',LIVING_ID='briarwatch-living',STORY=/[?&]story\b/.test(location.search),LIVING_STORE=STORY?'veronium-rpg-story-v1':'veronium-rpg-briarwatch-v1';
 function cleanScene(scene){return scene}
 function readSave(){try{const value=JSON.parse(localStorage.getItem(LIVING_STORE)||'null');if(value?.game?.action&&value.game.adventureId===LIVING_ID){cleanScene(value.game);return value}return null}catch{return null}}
 let livingSaved=readSave();
@@ -218,7 +218,7 @@ const small=(label,run)=>{const b=el('button',label,'secondary');b.onclick=run;r
 // The player rolls. The server decides where the die lands, and the story says what it meant.
 const D20='<svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-body" d="M50 4 91 27v46L50 96 9 73V27z"/><path class="d-line" d="M50 4 26 36h48zM26 36 9 27M74 36l17-9M26 36l24 40 24-40M26 36 9 73l41 3 41-3-17-37M50 76v20"/></svg>';
 function dieFace(text,cls=''){const d=el('div',null,'die '+cls);d.innerHTML=D20;d.append(el('span',text,'die-number'));return d}
-function renderDice(area){const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
+function renderDice(area){if(game.story)area.append(el('p',game.action.label,'dice-label'));const b=el('button',null,'roll-button');b.setAttribute('aria-label','Roll the dice');b.append(dieFace('20'));b.onclick=()=>advance({auto:true},true);area.append(b);b.focus({preventScroll:true})}
 // If it is up to the player, there is no die. A light moves over five words, and the player stops it.
 function renderLight(skill,area,after){
  const row=el('div',null,'light-row'),LIGHT={fail:'skull',good:'check-fat',perfect:'target'},words=(skill.words||['fail','good','perfect','good','fail']).map(w=>{const e=icon(LIGHT[w]);e.dataset.k=w;if(skill.lesson)e.append(el('small',{fail:'Miss',good:'Hit',perfect:'Perfect'}[w]));row.append(e);return e}),dot=el('i',null,'light-dot'),b=el('button',null,'primary light-stop'),say=el('p',null,'sr-only'),goal=skill.stake?el('p',skill.stake,'stake'):null;b.textContent='Start';if(!after&&skill.lesson)area.append(el('p',skill.lesson,'lesson'));if(goal)area.append(goal);if(skill.lesson)row.classList.add('named');row.setAttribute('aria-hidden','true');say.setAttribute('aria-live','polite');row.append(dot);area.append(row,b,say);
@@ -270,7 +270,7 @@ function renderAction(){
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else if(a.status!=='failed')area.append(el('p',a.outcome,'end-title'));
-  if(a.canReturn){const r=el('button',big(a.status),a.status==='failed'?'secondary':'primary');r.onclick=()=>advance({id:'return'});area.append(r)}}
+  if(a.canReturn){const r=el('button',game.story?a.returnLabel:big(a.status),a.status==='failed'?'secondary':'primary');if(game.story)r.classList.add('centered');r.onclick=()=>advance({id:'return'});area.append(r)}}
  if(a.type!=='pack')renderServices(area)}
 // The village: quests, places and people, always in the same spot.
 function renderVillage(a,area){
@@ -343,7 +343,7 @@ const CLASS_INFO={Warrior:'The best fighter. Gets hurt less than everybody else.
 for(const b of document.querySelectorAll('[data-class]'))b.onclick=()=>{className=b.dataset.class;document.querySelectorAll('[data-class]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};
 $('voiceChooser').onclick=()=>openNarrator();
 $('narratorBtn').onclick=()=>openNarrator();
-$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(livingSaved?.game&&!confirm('Replace your saved Briarwatch journey with a new character?'))return;const replaceToken=livingSaved?.game?.token;game=null;journal=[];$('setupError').textContent='';dispatch({adventureId:LIVING_ID,...(replaceToken?{replaceToken}:{}),character:{mode:'custom',name:$('name').value,className}},true)};
+$('characterForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(livingSaved?.game&&!confirm('Replace your saved Briarwatch journey with a new character?'))return;const replaceToken=livingSaved?.game?.token;game=null;journal=[];$('setupError').textContent='';dispatch({adventureId:LIVING_ID,...(replaceToken?{replaceToken}:{}),character:{mode:'custom',name:$('name').value,className,...(STORY?{story:true}:{})}},true)};
 
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first,lastRequest.rolling)};
 $('replay').onclick=()=>{if(!busy&&activeScene){if(voice==='off'||voiceBroken){readPages(activeScene,Math.max(0,pageAt-1));return}if(activeScene===game&&game.beats?.length&&game.action.type==='fight')renderGame(game);else narrate(activeScene)}};

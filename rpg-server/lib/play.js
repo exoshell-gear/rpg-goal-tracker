@@ -19,6 +19,7 @@ import {QUESTS,offered,wizardWhy,meet} from './quests.js';
 import {pass,log,dragonMood,feed,num as word} from './sim.js';
 import {newHero,gainXp} from './player.js';
 import {big} from './trails.js';
+import {beginTale,taleTurn} from './tale.js';
 import {has,quiet,chapter,progress} from './story.js';
 import {seal,skillsOf} from './engine.js';
 import {MOMENTS} from './more.js';
@@ -37,11 +38,11 @@ import {onTheWay,smith,forge,hall,tell,saw,level as gearOf} from './village.js';
 import * as FOLK from './people.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B98',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B99',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
-export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);const hello=['You travel from village to village. You help people, and they pay you for it. Some days they pay you in soup.','This is Briarwatch. Orcs steal its food, and people here do not like to talk about the mountain. You will not be bored here.'];learn(s,hello.join(' '));s.first=true;s.hubs=0;s.pos='Briarwatch';return show(s,w,hello,{step:{kind:'arrive',opts:[['go','Go into the village']]},place:'Briarwatch'});}
+export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);if(identity?.story===true)return beginTale(s,w);const hello=['You travel from village to village. You help people, and they pay you for it. Some days they pay you in soup.','This is Briarwatch. Orcs steal its food, and people here do not like to talk about the mountain. You will not be bored here.'];learn(s,hello.join(' '));s.first=true;s.hubs=0;s.pos='Briarwatch';return show(s,w,hello,{step:{kind:'arrive',opts:[['go','Go into the village']]},place:'Briarwatch'});}
 // A new hero gets the easier jobs first. The deadly ones have to wait until you have done something here.
 const rookie=s=>(s.wins||0)<2&&s.player.level<3;
 const deadly=(w,id)=>['spiders','siege','horde','griffin','dragon','carried','mourn','band','missing'].includes(id)||id==='undead'&&(w.undead||0)>5;
@@ -117,7 +118,7 @@ export function need(s,a){const p=s.player;return Math.max(2,Math.min(17,[10,13,
 function nothingLeft(s,w,text){const c=s.quest;s.recent.push({id:c.id,t:w.tick,wait:24});return show(s,w,[...text,say(QUESTS[c.id].over,w,s,c)],{end:'resolved'});}
 export function turn(s,input,w,random=rollDie){
  for(const q of s.recent||[])if(q.id==='exes'&&q.wait<240)q.wait=240; // nobody asks for the same crystal three times in a row
- s=upgrade(s);s.lit??=(s.turn||0)>60;if(input.hit)s.lit=true;s.wins??=(s.turn||0)>60?9:0;
+ s=upgrade(s);if(s.tale)return taleTurn(s,input,w,random);s.lit??=(s.turn||0)>60;if(input.hit)s.lit=true;s.wins??=(s.turn||0)>60?9:0;
  s.mem??={};if(s.classes!==2){s.classes=2;s.player.skills=skillsOf(s.identity.className);}
  if(!s.nestSeen){s.recent=(s.recent||[]).filter(r=>r.id!=='spiders');s.played=(s.played||[]).filter(x=>x!=='spiders');} // the old spider quest does not block the new one
  if(s.moved){delete s.moved;return arrive(s,w,[]);}
