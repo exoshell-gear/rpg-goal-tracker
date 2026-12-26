@@ -180,3 +180,8 @@ Object.assign(QUESTS,MORE,LORE,SECRETS);
 const ASK={boy:['Look for the blacksmith’s boy','“My boy is gone,” says the old blacksmith.'],witch:['Look for the witch','“The witch has not come home,” says one of them.'],dragon:['Bring food to the dragon','“If nobody feeds the dragon today, she comes down here,” says Mara.'],missing:['Find out what happened to the warriors','“Three of my warriors never came back,” says Mara.'],siege:['Help to stop the attack','“The orcs are starving, and they are coming tonight,” says Mara.'],mine:['Clear the orcs out of the mine','“There are orcs in our mine,” says one of the miners.'],cattle:['Get the stolen cattle back','“They took our cows last night!” says a farmer.'],wounded:['Help in the healing house','“I have more wounded people than beds,” says the healer.']};
 for(const [k,v] of Object.entries(ASK))QUESTS[k].ask=v;
 function truth(w,s){return w.mystery?.cause==='dragon'?'Near the top of the mountain you find three burned shields and no bodies. The dragon ate them. She must be starving, because she has never done that when she was fed.':'Halfway up, the ground is covered with broken arrows. Orcs attacked them here and stole the food that was meant for the dragon.';}
+
+// These are not offered anymore. What they were about still happens, but the world takes care of it without you.
+// The lost cows stay for the very first steps of a new hero.
+export const GONE=new Set('boy missing dragon cattle herbs wounded iron wizard patrol digger forge mourn hope recruits horde hungry family band escort exes witch undead stormy'.split(' '));
+export const offered=(id,s)=>!GONE.has(id)||id==='stormy'&&(s?.player?.level||9)<3;

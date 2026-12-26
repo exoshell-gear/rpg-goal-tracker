@@ -16,7 +16,7 @@ import {lairStart,lairStep,dragonFight,BACK,WAKE} from './dragon.js';
 import {nameOf,SIGNS,THEIRS,sign,news} from './hub.js';
 import {fell,giveUp,hello,join,note} from './again.js';
 import {randomInt} from 'node:crypto';
-import {QUESTS,wizardWhy,meet} from './quests.js';
+import {QUESTS,offered,wizardWhy,meet} from './quests.js';
 import {pass,log,dragonMood,feed,num as word} from './sim.js';
 import {newHero,gainXp} from './player.js';
 import {seal,skillsOf} from './engine.js';
@@ -32,7 +32,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B92',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B93',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -57,7 +57,7 @@ export function upgrade(s){{const p=s.player,min=75*(p.level||1)*((p.level||1)-1
 const problems=(s,w)=>{const seen=new Set();return Object.keys(SIGNS).filter(id=>open_(s,w,id)&&!(id==='patrol'&&open_(s,w,'siege'))).map(id=>[id,QUESTS[id].weight(w)-((s.played||[]).includes(id)?3:0)+(id==='spiders'&&!s.nestSeen?5:0)]).sort((a,b)=>b[1]-a[1]).map(([id])=>id).filter(id=>!seen.has(sign(w,id)[1])&&seen.add(sign(w,id)[1]));};
 const onBoard=(s,w)=>{let l=problems(s,w);if(rookie(s)){const easy=l.filter(id=>!deadly(w,id));l=easy.length?easy:l;}l=l.slice(0,(s.hubs??99)<4?2:3);if(l.length)return l;
  // A problem that is still there is a problem, even if you have just tried to help with it. Only the last one has to wait.
- const last=s.recent.at(-1)?.id;return Object.keys(SIGNS).filter(id=>id!==last&&QUESTS[id].when(w,s)).sort((a,b)=>QUESTS[b].weight(w)-QUESTS[a].weight(w)).slice(0,2);};
+ const last=s.recent.at(-1)?.id;return Object.keys(SIGNS).filter(id=>id!==last&&offered(id,s)&&QUESTS[id].when(w,s)).sort((a,b)=>QUESTS[b].weight(w)-QUESTS[a].weight(w)).slice(0,2);};
 // The village. It always looks the same: what you can do, who needs help, and at most a line or two about what is going on.
 // If there is a longer story to tell first, it gets its own page.
 function hub(s,w,before=[]){
@@ -90,8 +90,8 @@ function arrive(s,w,before,only,talked){
 // How long until the same job may come back, in game hours. Small jobs stay away much longer.
 const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:1,griffin:72,spiders:72};WAIT.herbs=480;
 const waits=(id,least=12)=>Math.max(least,['patrol','wizard','herbs','family','exes','father'].includes(id)?WAIT[id]:0);
-const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
-const open_=(s,w,id)=>QUESTS[id].when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait);
+const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&offered(id,s)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
+const open_=(s,w,id)=>offered(id,s)&&QUESTS[id].when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait);
 function moment(s,w){const seen=s.seen??=[],l=MOMENTS.map((m,i)=>[m,i]).filter(([m,i])=>m[0](w,s)&&!seen.includes(i));if(!l.length)return '';const [m,i]=l[Math.floor(Math.random()*l.length)];seen.push(i);if(/around the same corner/.test(m[1]))s.saw=true; // you see this once, and nobody explains it
  if(seen.length>7)seen.shift();return m[1];}
 const stageOf=(s,w)=>s.quest.trouble?TROUBLE:QUESTS[s.quest.id].live?(QUESTS[s.quest.id].actions||actions)(w,s,s.quest):QUESTS[s.quest.id].stages[s.quest.stage];
@@ -184,7 +184,7 @@ export function turn(s,input,w,random=rollDie){
   c.went=true;const get=pick.fetch&&c.company!==pick.fetch&&(inVillage(here)?['father','iron'].includes(c.id)?`You leave the village with ${pick.fetch} and take ${MAP[spot(to)].how}.`:`First you go and get ${pick.fetch}. Then you leave the village${/^a /.test(pick.fetch)?'':' together'} and take ${MAP[spot(to)].how}.`:`You walk back to the village and get ${pick.fetch}. ${/^a /.test(pick.fetch)?'Then':'Together,'} you take ${MAP[spot(to)].how}.`);
   const waited=clock(w,String(say(pick.label,w,s,c))),road=leave(s,w,to,get||null),text=[];if(get&&!inVillage(here))walk(s,w,'Briarwatch');if(pick.fetch)c.company=pick.fetch;const h=walk(s,w,to),m=h>=.3&&(c.events||0)<2?meeting(s,w,here,to):null,event=m?m.event:null;const plain=m||c.trip?road.slice(0,-(s.lastView.length+1)):road;if(waited||get||m&&!c.trip)text.push((waited?waited+' ':'')+plain);if(c.trip){text.push(...c.trip);delete c.trip;}if(m){c.events=(c.events||0)+1;text.push(m.text);}
   if(event===null){s.pending={type:'step',kind:'travel',act:pick.id,h,event,pre:text,opts:[['go','Keep walking']]};return turn(s,{id:'go'},w,random);} // nothing happens on the way, so there is nothing to press
-  return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:eventOf(event).opts.map((o,i)=>['e'+i,o[0]])},place:'On the way'});
+  return show(s,w,text,{step:{kind:'travel',act:pick.id,h,event,opts:event===null?[['go','Keep walking']]:roadOpts(event)},place:'On the way'});
  }
  if(!c.trouble){if(pick.sure&&spot(to)!==spot(here))walk(s,w,to);else s.pos=to;}
  return doIt(s,w,random,pick,[]);
@@ -235,7 +235,7 @@ const HURT=/\b(hits?|bites?|bit|burns?|cuts?|scratch(es)?|kicks?|hurts?|knocks?|
 function takeRoad(s,w,random,to,then,text,lastRoll){
  const c=s.quest,here=s.pos,home=inVillage(to),extra=home?(c.with?c.carried?'You all walk home slowly, and you take a break every few minutes.':c.hurt?'You all walk home slowly. The miners carry their friend.':'You all walk home together.':null):c.with?`You leave the village together and take ${MAP[spot(to)].how}.`:null;
  text.push(leave(s,w,to,extra));const h=walk(s,w,to),m=meeting(s,w,here,to);c.went=true;if(m)text.push(m.text);
- return show(s,w,text,{lastRoll,step:{kind:'road',then,h,event:m?m.event:null,opts:m?eventOf(m.event).opts.map((o,i)=>['e'+i,o[0]]):[['go',home?'Walk home':'Keep walking']]},place:'On the way'});
+ return show(s,w,text,{lastRoll,step:{kind:'road',then,h,event:m?m.event:null,opts:m?roadOpts(m.event):[['go',home?'Walk home':'Keep walking']]},place:'On the way'});
 }
 // The same mistake twice is not told twice.
 function swap(c,t){c.swap=c.lastLose===t?t:null;c.lastLose=t;}
@@ -349,6 +349,8 @@ function loot(s,f,random,outside){
  if(luck<=30)found('minor','a healing potion');else if(luck<=50){p.items.ration++;got.push('some food');}else if(luck<=52)found('greater','a small bottle that looks very expensive');
  const up=gainXp(p,15*n);return `${f.kind==='imp'?'They have dropped a small bag, and it is full of other people’s things. In it you':f.wild&&f.kind==='griffin'?'It flies away, and it does not look back. Where it was standing, you':tiny&&outside?'There is an old bag lying in the grass. In it you':tiny?'An old bag is hanging in the web. In it you':f.kind==='griffin'?'You look into the nest. Between the bones you':`You look through ${n>1?'their':'his'} pockets and`} find ${got.join(' and ')}.${full}${up?` You have learned something in this fight. You are level ${p.level} now.`:''}`;
 }
+// On the way to somewhere else, you do not start a fight.
+const roadOpts=e=>eventOf(e).opts.map((o,i)=>['e'+i,o[0],o.fight]).filter(o=>!o[2]);
 // Exploring. Nothing here moves the clock of the world, so everybody can stay out for as long as they are brave.
 const PASS_BY=n=>n===1?'You walk past, and you try not to look at the face.':'You walk around them, and you try not to look at their faces.';
 const ONWARD=[['further','Go further'],['home','Back to the village']];
@@ -363,7 +365,7 @@ function wild(s,w,random,d,id){
   const label=X.sneak[d.foe];return show(s,w,[X.fresh(s,'try'+d.foe,X.sneaking[d.foe])],{wildroll:{foe:d.foe,n:d.n,label},place});}
  if(d.at==='fish')return fishTurn(s,w,random,d,id);
  if(d.at==='soup')return soupTurn(s,w,random,d,id);
- if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
+ if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);if(e.fight){const p=(w.out||[]).find(p=>p.id===s.metParty);if(!p||p.n<1)return onward(s,w,['They are gone.']);const x=wildStart(s,w,e.fight,[],Math.min(p.n,4));x.state.fight.party=p.id;return x;}const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
  if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,[PASS_BY(b?b.us+b.orc:1)]);}
  if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(p.play==='fish')return fishNext(s,w,{n:0,bad:0},[X.FISH.start[s.fish?1:0]]);if(p.play==='soup'){s.player.hp=Math.min(s.player.maxHp,s.player.hp+4);return show(s,w,[X.SOUP.first],{step:{kind:'wild',at:'soup',n:1,heat:0,opts:SOUPOPTS,stake:SOUPSTAKE(1,0)},place});}if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
  if(d.at==='hoard'){const h=X.HOARDS.find(h=>h.id===d.id),have=d.gold??d.n*7;
@@ -390,7 +392,7 @@ function soupTurn(s,w,random,d,id){
 function wildNext(s,w,first){
  const o=s.out,place=X.WHERE[o.to],lead=first?'':X.deeper(s);o.n++;
  const b=!o.dead&&bodiesNear(w,place);if(b){o.dead=true;const n=b.us+b.orc;return show(s,w,[lead,`${word(n)} ${n===1?'dead body is':'dead bodies are'} lying in the grass. Nobody has buried ${n===1?'it':'them'}.`],{step:{kind:'wild',at:'dead',opts:[['bury',n===1?'Bury it':'Bury them'],['go','Walk on']]},place});}
- const m=Math.random()<.4?real(s,w,'Briarwatch',place):null;if(m)return show(s,w,[lead,m.text],{step:{kind:'wild',at:'real',event:m.event,opts:eventOf(m.event).opts.map((x,i)=>['e'+i,x[0]])},place});
+ const m=Math.random()<.4?real(s,w,'Briarwatch',place):null;if(m)return show(s,w,[lead,m.text],{step:{kind:'wild',at:'real',event:m.event,opts:eventOf(m.event).opts.map((x,i)=>['e'+i,x[0],x.fight]).filter(x=>!x[2]||(w.out||[]).find(p=>p.id===s.metParty)?.n<=4)},place});
  const x=Math.random(),h=x>=.52&&x<.66?X.hoard(s):null,t=x>=.52&&!h?X.thing(s):null;
  if(h){const gold=5+Math.ceil(Math.random()*4)+Math.floor(s.player.level/2);return show(s,w,[lead,h.first],{step:{kind:'wild',at:'hoard',id:h.id,n:1,gold,heat:0,seed:Math.floor(Math.random()*4),opts:hoardOpts(h),stake:stakes(gold+' gold',h.lose,0)},place});}
  if(t)return show(s,w,[lead,t.text],{step:{kind:'wild',at:'thing',id:t.id,opts:t.opts.map((p,i)=>['e'+i,p.label])},place});
@@ -411,6 +413,7 @@ function wildFight(s,input,w,random){
  if(input.id==='flee'&&!f.boss){const beats=runAway(s,random);settle(w,f);s.fight=null;return show(s,w,['You run until you cannot hear anything behind you anymore. Then you see that you are almost home.'],{beats,step:{kind:'arrive',opts:[['go','Go to the village']]},place:'On the way'});}
  const id=String(input.id).match(/^m:([a-z]+)/)?.[1];if(!id)throw Error('Choose an available action.');
  const {beats,over}=round(s,w,null,id,random,input.hit);if(!over)return show(s,w,[beats.at(-1).text],{fight:true,beats,place});
+ if(f.party){const p=(w.out||[]).find(p=>p.id===f.party),n=f.dead-(f.paid||0);if(p){p.n=Math.max(0,p.n-n);w.out=w.out.filter(q=>q.n>0||q.k==='team');}if(f.kind==='undead')w.undead=Math.max(0,(w.undead||0)-n);if(over==='won'&&n)log(w,'good',`A stranger ${f.kind==='orc'?'fought orcs':'put the dead to rest'} ${X.near(place)}.`);}
  settle(w,f);s.fight=null;
  if(over==='lost'){s.out=null;return show(s,w,['Everything goes dark.'],{beats,place,end:'failed'});}
  if(f.boss){gainXp(s.player,120);return onward(s,w,[X.beatCaptain(s,w)],{beats});}

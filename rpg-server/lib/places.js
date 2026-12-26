@@ -40,6 +40,8 @@ const spotted=(w,me)=>out(w).filter(p=>p!==me&&SIDE[p.k]==='orc').map(p=>`${cap(
 const goal=p=>MAP[spot(p.path?.at(-1)||'')]?p.path.at(-1).replace(/^The /,'the '):'';
 const home=p=>{p.back=true;p.path=['The orc camp'];p.wait=0;p.stay=0;};
 const target=p=>p.army?'Briarwatch':p.path?.includes('The mine')?'the mine':'the farms';
+// Out there on your own, you can also just fight them. They are really gone afterwards.
+const FIGHT=(label,fight)=>Object.assign([label,()=>''],{fight});
 export const REAL_MEET=[
  {kind:(w,p,s)=>['hunt','raid'].includes(p.k)&&(p.loot?.cows||p.loot?.people)&&p.n>=2&&p.n<=12&&!['cattle','carried'].includes(s.quest?.id),
   text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on their way back to their camp, and they have ${p.loot.people?'people from the village':p.loot.cows===1?'a stolen cow':N(p.loot.cows,'stolen cow','stolen cows')} with them. They have not seen you.`,
@@ -50,13 +52,15 @@ export const REAL_MEET=[
   opts:[['Lead them away with a noise',(s,w)=>{const p=find(s,w);if(p){home(p);log(w,'good','A stranger led a group of orcs away before they could attack.');}return 'You throw a stone far away. “Rabbit!” shouts one of them, and they all run after the sound. Nobody will be robbed tonight.';}],
         ['Run ahead and warn the people',(s,w)=>{const p=find(s,w),t=p?target(p):'the farms';if(p){if(p.army)w.wall=Math.min(100,(w.wall||0)+25);else p.warned=true;}return `You are faster than they are. You reach ${t} first, and everybody has time to ${t==='the farms'?'hide the cows':t==='the mine'?'hide':'get ready'}.`;}],
         ['Let them pass',(s,w)=>{const p=find(s,w);return `You hide, and they walk past you. They go on to ${p?target(p):'the farms'}.`;}]]},
- {kind:(w,p,s)=>s.quest?.id!=='band'&&p.k==='hunt'&&!p.loot&&!p.back&&p.n>=2,
+ {kind:(w,p,s)=>s.quest?.id!=='band'&&p.k==='hunt'&&!p.loot&&!p.back&&!p.boy&&p.n>=2,
   text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the road. They are looking for something to eat, and they have not seen you.`,
   opts:[['Lead them away with a noise',(s,w)=>{const p=find(s,w);if(p)home(p);return 'You throw a stone far away. “Rabbit!” shouts one of them, and they all run after the sound. In the end, they go home hungry.';}],
+        FIGHT('Fight them','orc'),
         ['Let them pass',()=>'You hide behind a rock until they are gone. They keep looking for food.']]},
  {kind:(w,p,s)=>p.k==='undead'&&p.n>0&&s.quest?.id!=='undead',
   text:(w,p)=>p.until?`${cap(N(p.n,'of the undead is','of the undead are'))} standing in the grass, not far from the road. ${p.n===1?'He does':'They do'} not move. It looks like ${p.n===1?'he is':'they are'} waiting for somebody.`:`${cap(N(p.n,'of the undead is','of the undead are'))} walking past you, very slowly. ${p.who==='orc'?`${p.n===1?'He was an orc, and he is':'They were orcs, and they are'} on the way home to the camp.`:`${p.n===1?'He is wearing the armor of the village, and he is':'They are wearing the armor of the village, and they are'} on the way home.`}`,
   opts:[['Hang a lamp in a tree and leave',(s,w)=>{const p=find(s,w);if(p){w.undead=Math.max(0,w.undead-p.n);w.out=out(w).filter(q=>q!==p);log(w,'good','A stranger hung a lamp in a tree for the dead, and they stayed there.');}return 'They turn their heads. Then they walk to the light and stand around it, and they wait for somebody to open the door. They will not go any further.';}],
+        FIGHT('Fight','undead'),
         ['Walk around them',(s,w)=>{const p=find(s,w);return p?.until?'You walk around them, and they do not turn their heads.':`You walk around them, and they do not turn their heads. They go on to ${p?.who==='orc'?'the orc camp':'Briarwatch'}.`;}]]},
  {kind:(w,p)=>p.k==='team'&&!!w.team.cargo,
   text:(w)=>`${cap(N(w.team.n,'warrior is','warriors are'))} on the road with ${w.team.cargo.what}. It is food for the dragon. Orcs often attack them on the way.`,

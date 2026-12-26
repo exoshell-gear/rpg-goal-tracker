@@ -2,7 +2,8 @@ import {spiderNight} from './nest.js';
 import {fallen,deadHour} from './dead.js';
 // The world. Everything here runs by itself, one game hour at a time, with no AI.
 // Every rule comes from the world map Reesh approved. Change a number here and the whole world follows.
-import {shifts,relieve,orcWaves,foodPatrol,lost as goneMissing,missing,trapped,boySearch,dragonWatch,atHome,path as orcPath} from './duty.js';
+import {shifts,relieve,orcWaves,foodPatrol,lost as goneMissing,missing,trapped,boySearch,dragonWatch,maraTrip,atHome,path as orcPath} from './duty.js';
+import {herdHour,hunt} from './herds.js';
 import {livesHour} from './lives.js';
 import {MAP as MAP_} from './spots.js';
 import {walkAll,send,orcMorning,warriorMorning,orcsAtHome,chase} from './roads.js';
@@ -75,7 +76,7 @@ function arrive(w,p,place){
  if(p.k==='attack'&&place==='The orc camp')return void attackCamp(w,p);
  if(p.k==='band'){const n=w.band.n;w.orcs.n+=n;w.orcs.food+=n*1.5;log(w,'bad',`${num(n)} new orcs reached the camp in the woods.`);w.band=null;return;}
  if(p.k==='help'){const n=w.help.n;w.help=null;w.warriors+=n;if(chance(w,.3)&&w.vets<w.warriors)w.vets++;mood(w,3);log(w,'good',`${num(n)} new warriors from other towns in Veronium reached the village.`);return;}
- if(p.k==='hunt'){if(place==='The orc camp'){w.orcs.food+=(p.food||0)+(p.loot?.dragon||0);return;}if(p.boy)return;if(place==='The mine'&&!w.mine.afraid)return raidArrives(w,p);p.food=int(w,2,5);if(place==='The battlefield'){const s=Math.min(4,w.field.scrap);w.field.scrap-=s;p.food+=s*2;}return;}
+ if(p.k==='hunt'){if(place==='The orc camp'){w.orcs.food+=(p.food||0)+(p.loot?.dragon||0);return;}if(p.boy)return;if(place==='The mine'&&!w.mine.afraid)return raidArrives(w,p);p.food=int(w,2,5);if(hunt(w,p,.6,.5))p.food+=10;if(place==='The battlefield'){const s=Math.min(4,w.field.scrap);w.field.scrap-=s;p.food+=s*2;}return;}
  if(p.k==='raid'){if(place==='The orc camp'){if(p.loot)w.orcs.food+=(p.loot.food||0)+(p.loot.cows||0)*20+(p.loot.dragon||0);return;}return raidArrives(w,p);}
  if(p.k==='undead'&&p.night){if(place==='The orc camp')return deadAtCamp(w,p);return deadAtWall(w,p);}
 }
@@ -257,7 +258,7 @@ export function hour(w){
  w.vets??=Math.round(w.warriors*.3);w.war??=50;w.king??=20;w.band??=null;w.help??=null;
  if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;for(const p of w.out||[]){p.px=p.x;p.py=p.y;}const h=w.tick%24;dragonHour(w);
  if(h===6)dawn(w);if(h===7){wizardDay(w);rescues(w);}settleIn(w);dragonWatch(w);foodPatrol(w);shifts(w);orcWaves(w);
- if(h===5)orcMorning(w);if(h===9)warriorMorning(w);if(h===23)orcNight(w);deadHour(w);walkAll(w,arrive);missing(w);boySearch(w);
+ if(h===5)orcMorning(w);if(h===9)warriorMorning(w);if(h===23)orcNight(w);deadHour(w);walkAll(w,arrive);herdHour(w);maraTrip(w);missing(w);boySearch(w);
  w.exes=null;witchDay(w);if(h===10)boyDay(w);
  if(h===12&&!w.mine.afraid&&w.spiders?.at!=='The mine')w.smith.iron=Math.min(30,w.smith.iron+Math.round(w.miners*.4));
  if(h===14&&smithWorks(w)){if(w.smith.iron>=2){w.smith.iron-=2;w.gear=Math.min(100,w.gear+5);if(chance(w,.3)&&w.shop.weapon<3)w.shop.weapon++;else if(chance(w,.3)&&w.shop.armor<2)w.shop.armor++;w.smith.idle=false;}else if(!w.smith.idle){w.smith.idle=true;log(w,'bad','The blacksmith ran out of iron and had to stop working.');}}

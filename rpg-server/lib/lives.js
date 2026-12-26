@@ -14,6 +14,7 @@ const boyGone=w=>w.boy.at!=='forge';
 // What each of them wants to do now: where, what, and for how long at least.
 const DAY={
  mara(w,h,me){
+  if(w.mara?.away)return ['Other towns','Asking the next town for more warriors',1];
   if(h<6||h>=22)return ['hall','Sleeping'];
   if(w.missing?.known&&h>=7&&h<21)return ['north','Waiting for news about the missing warriors'];
   if(h===7&&w.team.away&&w.team.due===w.tick+7&&once(me,'bye',w))return ['north','Saying goodbye to the warriors who feed the dragon',.4];
@@ -130,5 +131,5 @@ export function livesHour(w){
  meetings(w,L,T);
  for(const id in WHO)L[id].s=L[id].s.filter(s=>s[1]>T-KEEP);
  // Where the groups were, hour by hour, so that the last day can be played again.
- (w.trail??=[]).push([T,(w.out||[]).map(p=>[p.id,p.k,p.k==='team'?w.team.n:p.k==='help'?w.help?.n||0:p.k==='band'?w.band?.n||0:p.n,r2(p.x),r2(p.y)])]);if(w.trail.length>KEEP+1)w.trail.shift();
+ (w.trail??=[]).push([T,(w.out||[]).map(p=>[p.id,p.k,p.k==='team'?w.team.n:p.k==='help'?w.help?.n||0:p.k==='band'?w.band?.n||0:p.n,r2(p.x),r2(p.y)]),(w.herds||[]).map(a=>[a.id,a.k,a.n,a.x,a.y])]);if(w.trail.length>KEEP+1)w.trail.shift();
 }

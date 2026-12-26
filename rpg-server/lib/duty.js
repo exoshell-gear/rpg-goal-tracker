@@ -2,6 +2,7 @@
 // Three warriors take food to the dragon twice a day. If they do not come back, nobody knows why, until somebody goes and looks.
 // Nothing here is written in advance. It only says who leaves, where to, and what they do with what they find.
 import {MAP} from './spots.js';
+import {hunt} from './herds.js';
 import {out,send,nearest,whereIs,orcsAtHome} from './roads.js';
 import {log,num,mood,chance,int,grave,freeCaptive} from './sim.js';
 const HOME='Briarwatch',CAMP='The orc camp',N=n=>num(n).toLowerCase(),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -36,7 +37,7 @@ export function foodPatrol(w){
  // Dead orcs do not get up again if somebody eats them.
  const b=(w.bodies||[]).find(b=>b.orc>=2&&!b.far&&Math.hypot(b.x,b.y)<1.3);let cargo;
  if(b){const n=Math.min(4,b.orc);b.orc-=n;cargo={what:`${N(n)} dead orcs`,fill:5*n+2};}
- else if(chance(w,.6)||w.cattle<8)cargo={what:'a deer they hunted',fill:16};else{w.cattle--;cargo={what:'a cow',fill:24};}
+ else{const got=hunt(w,{x:0,y:.4},1.1,.7);if(got)cargo={what:got.one+' they hunted',fill:got.fill};else if(w.cattle>=5){w.cattle--;cargo={what:'a cow',fill:24};}else return;}
  t.none=false;w.warriors-=3;w.team={...t,n:3,hurt:0,fed:false,away:true,failed:false,due:w.tick+7,cargo};send(w,'team',3,HOME,['The mountain road','The mountain']);
 }
 // Nobody came home. The world knows what happened. The village does not.
@@ -94,4 +95,10 @@ export function dragonWatch(w){
 export function dragonHelps(w,orcs,at){
  const d=w.dragon;if(d.full<75||w.feast||w.weather==='storm'||w.tick-(d.flew??-99)<14||!chance(w,nearest(at)==='The battlefield'?.4:.06))return 0;
  d.flew=w.tick;d.to=nearest(at);d.full-=6;return Math.max(1,Math.round(orcs*(chance(w,.5)?1:.6)));
+}
+// ---- Mara. Once a month she walks to the next town and asks for more warriors. She does not send a letter, because letters can say no.
+export function maraTrip(w){
+ const m=w.mara??={next:w.tick+int(w,20,60)},h=w.tick%24;
+ if(!m.away){if(w.tick>=m.next&&h===8&&w.weather!=='storm'&&!w.missing&&!w.closed&&!w.feast&&w.boy.at==='forge'){m.away=true;m.until=w.tick+12;m.next=w.tick+720+int(w,-60,60);log(w,'info','Mara left for the next town. She wants to ask for more warriors.');}return;}
+ if(w.tick>=m.until){m.away=false;const n=int(w,4,8);if(w.help)w.help.n+=n;else w.help={n,due:w.tick+20};log(w,'good',`The next town said yes to Mara. ${num(n)} warriors will follow her to Briarwatch.`);}
 }

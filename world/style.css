@@ -24,3 +24,4 @@
 .night{fill:#04081c;opacity:0;pointer-events:none;transition:opacity 1s}
 .maps .group .tag{fill:#0b120d;stroke:none;font-size:12px;transform:translateY(14px)}.key{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 0;font:500 16px Grenze,Georgia,serif;color:#c5d9cd}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}#now{margin:0 0 12px;font:500 20px/1.35 Grenze,Georgia,serif;color:var(--gold)}
 @media(max-width:750px){main{overflow-x:clip}figure{min-width:0}}
+.maps .game .tag{font-size:10.5px}.maps .game .body{stroke-width:1.5}

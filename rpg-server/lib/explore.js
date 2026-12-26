@@ -100,3 +100,5 @@ export const thing=s=>{const seen=s.outSeen??=[],l=THINGS.filter(t=>t.at.include
 export const hoard=s=>{const seen=s.outSeen??=[],l=HOARDS.filter(t=>t.at.includes(s.out.to)&&!seen.includes(t.id));const t=l.length?one(l):null;if(t){seen.push(t.id);if(seen.length>9)seen.shift();}return t;};
 export const beatCaptain=(s,w)=>{(s.captain??={lost:0}).beat=true;trophy(s,w,'helmet','The captain’s helmet','You took it from him far away from the village, where nobody saw it.');return 'He gets down on one knee, and then on both. He takes off his helmet and holds it out to you. The other orcs look at the ground. Nobody stops you when you leave.';};
 export {nearVillage};
+const NEAR={'The woods':'in the woods','The river':'at the river','The hills':'in the hills','The battlefield':'on the old battlefield'};
+export const near=p=>NEAR[p]||'near the village';

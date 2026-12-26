@@ -30,7 +30,7 @@ export const VISITS={
   [(w,s)=>m(s,'witch').helped>0,'She has told everybody how you helped her. “Thank you again,” she says, and she makes you a cup of tea.'],
   [()=>true,'She opens and smiles at you. “You look wonderful today,” she says. There is mud all over your face. She is just being nice.'],
   [()=>true,'Nobody opens, so you look into the garden. She is singing to her plants. “It helps them grow,” she says, and her face turns a little red.']]},
- mara:{label:'See how Mara is doing',go:'You go to see Mara.',ok:()=>true,lines:[
+ mara:{label:'See how Mara is doing',go:'You go to see Mara.',ok:w=>!w.mara?.away,lines:[
   [(w,s)=>w.dragon.full<40,'She is looking at the mountain. “The dragon is getting hungry again,” she says. “When she is too hungry, she comes down here. I think about that every morning.”'],
   [(w,s)=>w.orcs.n>=38,'There is a map on her table, and every small stone on it is an orc. “I am running out of stones,” she says. She looks worried.'],
   [(w,s)=>foodDays(w)<2,'There is not much food left in the village. She still offers you half of her bread. You tell her that you are not hungry, so that she will eat it.'],
