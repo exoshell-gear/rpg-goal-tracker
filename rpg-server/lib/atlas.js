@@ -4,7 +4,7 @@ import {QUESTS} from './quests.js';
 import {ROADS,bow,RIVER,NODES,TOWN} from './land.js';
 import {WHO} from './lives.js';
 import {SIGNS,nameOf} from './hub.js';
-const HOME=['The village wall','The village gate','The healing house','The smithy','The shop','The village hall','The wizard’s house'];
+const HOME=['The village wall','The village gate','The healing house','The smithy','The shop','The village hall'];
 // These quests have no fixed script, so their places are written down here.
 const LIVE={undead:['The battlefield','Briarwatch'],griffin:['The farms','The mountain road'],spiders:['The woods','The mine','The river','The hills']};
 const NAMES={wizard:'Bring the wizard something for his potion',exes:'Bring back what they left behind'};

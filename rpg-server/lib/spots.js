@@ -11,6 +11,7 @@ export const MAP={
  'The mine':P(-.8,.7,'the road up to the mine','you can see the dark entrance of the mine'),
  'The hills':P(-.5,1,'the narrow path into the hills','you are standing high up, and you can see the whole land'),
  'The mountain road':P(0,1.1,'the north road, toward the mountain','the road gets steep, and there are rocks on both sides'),
+ 'The wizard’s castle':P(-.32,1.75,'the narrow road to the castle of the wizard','you can see the tower of the castle, and a purple light is burning in it'),
  'The mountain':P(0,2.8,'the north road, all the way up the mountain','you are so high up that Briarwatch looks like a toy'),
  'The south road':P(0,-1.2,'the south road, which goes to the other towns','there is nothing around you but the road and the wind'),
  'The orc camp':P(1.4,-1.4,'a hidden path to the orc camp','you can smell smoke, and you can hear orcs'),

@@ -43,7 +43,7 @@ export function join(again,text,w,id,same){
 // When nothing worked, you go back and say so, and somebody answers. A story never just stops.
 const GAVE_UP={
  herbs:()=>'You and the witch go home with an empty basket. “We tried,” she says. “Nobody can say that we did not try.”',
- exes:(w,s,c)=>c.from==='witch'?'You go back to the witch and tell her that you do not have the crystal. “Thank you for trying,” she says. “Then I will make a different potion.” She looks out of the window, in the direction of the wizard’s house.':'You go back to the wizard and tell him that you do not have the plant. “Then I will do it without the plant,” he says. You are already at the door when he asks, “Did she look happy?”',
+ exes:(w,s,c)=>c.from==='witch'?'You go back to the witch and tell her that you do not have the crystal. “Thank you for trying,” she says. “Then I will make a different potion.” She looks out of the window, in the direction of the wizard’s castle.':'You go back to the wizard and tell him that you do not have the plant. “Then I will do it without the plant,” he says. You are already at the door when he asks, “Did she look happy?”',
  boy:()=>'You go back to the blacksmith without the boy. He looks behind you, and then he looks at you. “Thank you for trying,” he says. Then he puts on his boots and goes to look for the boy himself.',
  witch:()=>'You go back to the village without the witch. People are waiting at the gate. They look behind you, but nobody is there.',
  iron:(w,s,c)=>c.company?'You bring the boy and the wolf home, and nobody has any iron. “We will find some another day,” says the boy.':'You go home without any iron. The boy is waiting at the door of the smithy. He looks at your empty bags, and he does not ask.',

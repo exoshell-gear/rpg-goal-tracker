@@ -40,7 +40,7 @@ export const VISITS={
   [(w,s)=>m(s,'mara').refused>m(s,'mara').helped,'She is friendly, but she has a lot of work. “If you ever want to help us, you know where I am,” she says.'],
   [(w,s)=>w.mood>=70,'She is standing in the street and listening. Somebody is laughing in a house nearby. “I have not heard that in a long time,” she says, and she smiles.'],
   [()=>true,'She is counting how much food and how many arrows the village has left. “It is enough for now,” she says. “But I count again every day.”']]},
- wizard:{label:'Knock on the wizard’s door',go:'You go to the wizard’s house and knock on the door.',ok:w=>w.wizard.home,lines:[
+ wizard:{label:'Knock on the wizard’s door',go:'You walk up the north road to the castle of the wizard, and you knock on the door.',ok:w=>w.wizard.home,lines:[
   [(w,s)=>s.dragon?.fought&&!s.dragon.told,'He is not smiling today. “You hit her?” he asks. You do not know what to say. “She asked me what that was,” he says. “She thought that it was a fly.”',s=>{s.dragon.told=true;}],
   [(w,s)=>s.dragon?.met&&!s.dragon.told,'“She told me about you!” he says, and he is very happy. “She never talks about people. Not when they are still alive.”',s=>{s.dragon.told=true;}],
   [(w,s)=>w.dragon.full>=50,'“Buttercup made this for me,” he says, and he shows you a sword. It has melted, and it is bent like a flower. He does not say whose sword it was. You do not think that he has ever asked.'],

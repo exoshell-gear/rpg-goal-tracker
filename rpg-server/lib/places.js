@@ -3,7 +3,7 @@ import {pass,num,dragonMood,log} from './sim.js';
 import {out,whereIs,drop,SIDE} from './roads.js';
 import {MAP} from './spots.js';
 export {MAP};
-const INSIDE=['The village wall','The village gate','The healing house','The smithy','The shop','The village hall','The wizard’s house'];
+const INSIDE=['The village wall','The village gate','The healing house','The smithy','The shop','The village hall'];
 export const spot=at=>MAP[at]?at:'Briarwatch';
 export const inVillage=at=>spot(at)==='Briarwatch';
 export const far=(a,b)=>{const p=MAP[spot(a)],q=MAP[spot(b)];return Math.hypot(p.x-q.x,p.y-q.y);};

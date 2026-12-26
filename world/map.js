@@ -5,9 +5,9 @@ const NS='http://www.w3.org/2000/svg',HOUR=120000,X=x=>176+Math.max(-1.6,Math.mi
  Y=y=>y>1.1?150-(y-1.1)*50:150+(1.1-Math.max(-2,y))*118;
 const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const svg=(t,a,p,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;p?.append(e);return e};
-const LABEL={'Briarwatch':[64,24],'The enchanted forest':[-62,2],'The farms':[-38,14],'The river':[-22,-4],'The old bridge':[30,15],'The woods':[14,-31],'The battlefield':[2,-22],'The mine':[-6,-20],'The hills':[-6,-24],'The mountain road':[46,4],'The mountain':[52,-2],'The south road':[-42,4],'The orc camp':[0,34],'The old watchtower':[8,28],'The old mine shaft':[2,20]};
-const SAID={'near the village':'Briarwatch','near the farms':'The farms','at the river':'The river','at the old bridge':'The old bridge','in the woods':'The woods','on the old battlefield':'The battlefield','in the mine':'The mine','near the mine':'The mine','in the hills':'The hills','on the mountain road':'The mountain road','on the mountain':'The mountain','on the south road':'The south road','the orc camp':'The orc camp','the camp in the woods':'The orc camp','the farms':'The farms','watchtower':'The old watchtower'};
-const KIND={patrol:['us','warriors on patrol'],chase:['us','warriors chasing orcs'],attack:['us','warriors on the way to attack the orc camp'],team:['us','warriors with food for the dragon'],help:['us','new warriors'],hunt:['orc','orcs looking for food'],raid:['orc','orcs on a raid'],band:['orc','new orcs'],undead:['dead','undead']};
+const LABEL={'Briarwatch':[64,24],'The enchanted forest':[-62,2],'The farms':[-38,14],'The river':[-22,-4],'The old bridge':[30,15],'The woods':[14,-31],'The battlefield':[2,-22],'The mine':[-6,-20],'The hills':[-44,-12],'The mountain road':[46,4],'The mountain':[52,-2],'The wizard’s castle':[-54,-4],'The south road':[-42,4],'The orc camp':[0,34],'The old watchtower':[8,28],'The old mine shaft':[2,20]};
+const SAID={'near the village':'Briarwatch','near the farms':'The farms','at the river':'The river','at the old bridge':'The old bridge','in the woods':'The woods','on the old battlefield':'The battlefield','in the mine':'The mine','near the mine':'The mine','in the hills':'The hills','on the mountain road':'The mountain road','on the mountain':'The mountain','near the wizard’s castle':'The wizard’s castle','on the south road':'The south road','the orc camp':'The orc camp','the camp in the woods':'The orc camp','the farms':'The farms','watchtower':'The old watchtower'};
+const KIND={search:['us','warriors looking for somebody'],patrol:['us','warriors'],chase:['us','warriors chasing orcs'],attack:['us','warriors on the way to attack the orc camp'],team:['us','warriors with food for the dragon'],help:['us','new warriors'],hunt:['orc','orcs looking for food'],raid:['orc','orcs on a raid'],band:['orc','new orcs'],undead:['dead','undead']};
 const n1=(n,one,many)=>n+' '+(n===1?one:many),plain=p=>p.replace(/^The /,'the ');
 
 const size=(w,p)=>p.k==='team'?w.team.n:p.k==='help'?w.help?.n||0:p.k==='band'?w.band?.n||0:p.n;
@@ -15,12 +15,12 @@ const nearest=p=>data.map.places.map(q=>[q.name,Math.hypot(q.x-p.x,q.y-p.y)]).so
 function story(w,p){
  const [side,what]=KIND[p.k]||['us','people'],n=size(w,p),to=p.path?.at(-1),at=nearest(p),one=n===1,name=n+' '+(one?what.replace(/^warriors/,'warrior').replace(/^orcs/,'orc').replace(/^new warriors/,'new warrior').replace(/^new orcs/,'new orc'):what);
  const carry=p.loot?.people?' They have people from the village with them.':p.loot?.cows?' They have '+n1(p.loot.cows,'stolen cow','stolen cows')+' with them.':p.food?' They have found food.':'';
- return {side,n,name,text:(p.back?(side==='orc'?'On the way back to the camp.':'On the way home.'):to?(p.stay?'They stay at '+plain(to)+' for a while.':'On the way to '+plain(to)+'.'):'Standing still.')+carry,to:p.back?(side==='orc'?'The orc camp':'Briarwatch'):to,at:at[0]};
+ return {side,n,name,text:(p.here?'Guarding '+plain(p.post)+'.':p.post&&!p.back?'On the way to '+plain(p.post)+', to take over from the others.':p.wait>0&&side==='orc'?'They are staying '+(p.boy?'in front of the tower, and they are waiting for the boy to come out.':'here for a while.'):p.for?(p.for==='boy'?'They are looking for the boy.':'They are looking for the warriors with the food.'):p.back?(side==='orc'?'On the way back to the camp.':'On the way home.'):to?(p.stay?'They stay at '+plain(to)+' for a while.':'On the way to '+plain(to)+'.'):'Standing still.')+carry,to:p.back?(side==='orc'?'The orc camp':'Briarwatch'):to,at:at[0]};
 }
 // Who is at this place, in plain words.
 function here(w,name){
  const l=[],add=(t,s='us')=>l.push([t,s]),gone=k=>(w.out||[]).filter(p=>k.includes(p.k)).reduce((n,p)=>n+p.n,0);
- if(name==='Briarwatch'){add(n1(w.folk,'villager','villagers'));add(n1(Math.max(0,w.warriors-gone(['patrol','chase','attack'])),'warrior','warriors'));if(w.wounded)add(w.wounded+' in the healing house');}
+ if(name==='Briarwatch'){add(n1(w.folk,'villager','villagers'));add(n1(Math.max(0,w.warriors-gone(['patrol','chase','attack','search'])),'warrior','warriors'));if(w.wounded)add(w.wounded+' in the healing house');}
  if(name==='The farms'){add(n1(w.farmers,'farmer','farmers'));add(n1(w.cattle,'cow','cows'));}
  if(name==='The mine'){w.mine.afraid?add('Closed. The miners are afraid.','none'):add(n1(w.miners,'miner','miners'));}
  if(name==='The orc camp'){add(n1(Math.max(0,w.orcs.n-gone(['hunt','raid'])),'orc','orcs'),'orc');if(w.prisoners)add(n1(w.prisoners.n,'prisoner','prisoners'));}
@@ -72,6 +72,7 @@ function land(){
  const [bx,by]=P('The battlefield');for(const [x,y,a] of [[-10,-3,20],[4,-9,-25],[13,3,10],[-3,7,-12],[-17,6,30]])svg('path',{d:'M0,-6V6M-3,-2.5H3',stroke:'#a9a698','stroke-width':1.5,transform:`translate(${bx+x},${by+y})rotate(${a})`},m);
  const [ix,iy]=P('The mine');peak(m,ix,iy+7,24,26);svg('path',{d:`M${ix-6},${iy+7}v-7a6,6 0 0 1 12,0v7Z`,fill:'#0b0a08',stroke:'#7a5a34','stroke-width':1.6},m);
  const [ox,oy]=P('The orc camp');for(const [x,y] of [[-15,1],[1,-8],[16,2],[-3,11]]){svg('path',{d:`M${ox+x-9},${oy+y+5}L${ox+x},${oy+y-10}L${ox+x+9},${oy+y+5}Z`,fill:'#6b3326',stroke:'#3b1a13'},m)}svg('circle',{cx:ox+1,cy:oy+2,r:3,fill:'#ff8a3c'},m);
+ const [kx,ky]=P('The wizard’s castle');svg('path',{d:`M${kx-13},${ky+9}V${ky-4}h4v-10l4,-8l4,8v6h3v-14l4,-9l4,9v18h3V${ky+9}Z`,fill:'#5f6f9e',stroke:'#2b3352'},m);svg('circle',{cx:kx+6,cy:ky-9,r:1.8,fill:'#d59bff'},m);
  const [tx,ty]=P('The old watchtower');svg('path',{d:`M${tx-6},${ty+10}V${ty-13}h3v3h2v-3h3v3h2v-3h2V${ty+10}Z`,fill:'#7c7f77',stroke:'#3c3f3a'},m);
  const [qx,qy]=P('The old mine shaft');svg('ellipse',{cx:qx,cy:qy,rx:9,ry:5,fill:'#080706',stroke:'#6d5a3c','stroke-width':1.6},m);
  const [wx,wy]=P('The old bridge');svg('path',{d:'M-10,0H10M-7,-4V4M0,-4V4M7,-4V4',stroke:'#a8804e','stroke-width':2.4,transform:`translate(${wx},${wy})rotate(62)`},m);
@@ -83,13 +84,12 @@ function land(){
 function village(){
  const m=$('town'),T=data.map.town;svg('rect',{width:370,height:300,fill:'#1d2f22'},m);
  svg('path',{d:'M0,60Q30,110 12,150T20,300',fill:'none',stroke:'#2f7494','stroke-width':12},m);svg('path',{d:'M185,12C300,8 356,70 350,140S300,282 180,284S34,230 38,150S80,16 185,12Z',fill:'#29291e',stroke:'#7d6746','stroke-width':6},m);
- const line=(a,b)=>svg('path',{d:`M${T[a].slice(0,2)}L${T[b].slice(0,2)}`,class:'street'},m);for(const [a,b] of [['north','hall'],['south','shop'],['west','hall'],['east','hall'],['hall','shop'],['hall','smithy'],['hall','healing'],['hall','wizard'],['hall','yard'],['shop','wall'],['healing','shop']])line(a,b);
+ const line=(a,b)=>svg('path',{d:`M${T[a].slice(0,2)}L${T[b].slice(0,2)}`,class:'street'},m);for(const [a,b] of [['north','hall'],['south','shop'],['west','hall'],['east','hall'],['hall','shop'],['hall','smithy'],['hall','healing'],['hall','yard'],['shop','wall'],['healing','shop']])line(a,b);
  for(const k of ['north','south','east','west']){const [x,y]=T[k];svg('rect',{x:x-9,y:y-9,width:18,height:18,fill:'#7d6746',stroke:'#3b3020','stroke-width':1.5},m);svg('rect',{x:x-4,y:y-3,width:8,height:12,fill:'#1a160e'},m)}
  for(const [x,y,c] of [[140,58,'#5b4a38'],[142,250,'#5b4a38'],[262,246,'#4e4636'],[70,142,'#5b4a38'],[258,138,'#4e4636'],[134,164,'#4e4636'],[302,216,'#5b4a38'],[70,242,'#4e4636']])house(m,x,y,1.3,c,'#6f634d');
- const G={};for(const [k,s,c] of [['hall',2.5,'#8c5a34'],['smithy',2.2,'#7a4632'],['shop',2.2,'#3f7a5c'],['healing',2.3,'#a04a5a'],['wizard',2,'#3e5fa0']]){G[k]=svg('g',{class:'pl'},m);house(G[k],T[k][0],T[k][1]-14,s,c)}
- svg('path',{d:`M${T.wizard[0]+13},${T.wizard[1]-8}V${T.wizard[1]-44}l7,-13l7,13V${T.wizard[1]-8}Z`,fill:'#54658f'},G.wizard);
+ const G={};for(const [k,s,c] of [['hall',2.5,'#8c5a34'],['smithy',2.2,'#7a4632'],['shop',2.2,'#3f7a5c'],['healing',2.3,'#a04a5a']]){G[k]=svg('g',{class:'pl'},m);house(G[k],T[k][0],T[k][1]-14,s,c)}
  G.yard=svg('g',{class:'pl'},m);svg('ellipse',{cx:T.yard[0],cy:T.yard[1]-8,rx:27,ry:12,fill:'#a48f5f'},G.yard);G.wall=svg('g',{class:'pl'},m);
- for(const k in G){svg('circle',{cx:T[k][0],cy:T[k][1]-12,r:24,class:'hit'},G[k]);svg('text',{x:T[k][0],y:T[k][1]+(k==='wall'?-14:k==='yard'?-24:k==='hall'?-46:k==='wizard'?-60:-39),class:'name'},G[k],{hall:'Village hall',smithy:'Smithy',shop:'Shop',healing:'Healing house',wizard:'Wizard’s house',yard:'Training yard',wall:'Wall'}[k]);tap(G[k],'t:'+k,T[k][2])}
+ for(const k in G){svg('circle',{cx:T[k][0],cy:T[k][1]-12,r:24,class:'hit'},G[k]);svg('text',{x:T[k][0],y:T[k][1]+(k==='wall'?-14:k==='yard'?-24:k==='hall'?-46:-39),class:'name'},G[k],{hall:'Village hall',smithy:'Smithy',shop:'Shop',healing:'Healing house',yard:'Training yard',wall:'Wall'}[k]);tap(G[k],'t:'+k,T[k][2])}
  svg('rect',{id:'nightB',width:370,height:300,class:'night'},m);
  for(const [k,t,dx,dy,a] of [['north','To the mountain',14,-6,'start'],['south','To the farms',14,16,'start'],['west','To the witch',-22,24,'start'],['east','To the woods',22,-15,'end']])svg('text',{x:T[k][0]+dx,y:T[k][1]+dy,class:'gate',style:'text-anchor:'+a},m,t);
  V={people:svg('g',{},m)};
@@ -101,7 +101,7 @@ function dot(id,color,text,layer,r=6){
  let g=dots.get(id);if(!g){g=svg('g',{class:'who'});svg('circle',{r:17,class:'hit'},g);svg('circle',{r,fill:color,class:'body'},g);svg('text',{y:layer===V.people?18:-10,class:'tag'},g,text);dots.set(id,g);tap(g,id,text)}
  if(g.parentNode!==layer){layer.append(g);g.querySelector('.tag').setAttribute('y',layer===V.people?18:-10)}return g;
 }
-const GROUP={patrol:['us','warrior'],chase:['us','warrior'],attack:['us','warrior'],team:['us','warrior'],help:['us','warrior'],hunt:['orc','orc'],raid:['orc','orc'],band:['orc','orc'],undead:['dead','undead']},GC={us:'#5fd6a0',orc:'#f0593e',dead:'#b9a7f2'};
+const GROUP={search:['us','warrior'],patrol:['us','warrior'],chase:['us','warrior'],attack:['us','warrior'],team:['us','warrior'],help:['us','warrior'],hunt:['orc','orc'],raid:['orc','orc'],band:['orc','orc'],undead:['dead','undead']},GC={us:'#5fd6a0',orc:'#f0593e',dead:'#b9a7f2'};
 function groupsAt(t){const T=data.state.trail,b=T.find(x=>x[0]>=t)||T.at(-1),a=T[T.indexOf(b)-1]||b,k=b[0]===a[0]?1:Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));return b[1].filter(g=>g[2]>0).map(g=>{const o=a[1].find(x=>x[0]===g[0])||g;return {id:g[0],k:g[1],n:g[2],x:o[3]+(g[3]-o[3])*k,y:o[4]+(g[4]-o[4])*k}})}
 function step(){
  if(!data||!built)return;const now=performance.now(),dt=Math.min(100,now-last);last=now;const L1=live();if(fast&&at!=null){at+=dt/1000*fast;if(at>=L1){at=null;fast=0;controls()}}
@@ -109,7 +109,7 @@ function step(){
  for(const id in data.map.who){const p=P[id]=where(w.lives[id],t);if(!p||p.to==='Other towns'&&!p.walks)continue;const key='p:'+id,g=dot(key,COLOR[id],TAG[id],p.m==='v'?V.people:L.people,id==='dragon'?7.5:6);seen.add(key);
   let x=p.m==='v'?p.x:X(p.x),y=p.m==='v'?p.y:Y(p.y);if(!p.walks){const i=used[p.m+p.to]=(used[p.m+p.to]??-1)+1;x+=p.m==='v'?[0,-52,52,-28,30][i%5]:[0,-26,26][i%3];y+=p.m==='v'?[0,2,2,24,24][i%5]:[2,10,10][i%3]}
   g.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)})`);g.classList.toggle('walks',p.walks);g.classList.toggle('on',picked===key);g.classList.toggle('dim',!!picked?.startsWith('p:')&&picked!==key)}
- for(const p of groupsAt(t)){const [side,one]=GROUP[p.k]||['us','person'],key='g:'+p.id,g=dot(key,GC[side],'',L.people,5);seen.add(key);g.querySelector('.tag').textContent=n1(p.n,one,side==='dead'?'undead':one+'s');g.classList.add('group');g.classList.toggle('on',picked===key);g.setAttribute('transform',`translate(${X(p.x).toFixed(1)},${(Y(p.y)+13).toFixed(1)})`)}
+ for(const p of groupsAt(t)){const [side,one]=GROUP[p.k]||['us','person'],key='g:'+p.id,cell=Math.round(p.x*4)+'/'+Math.round(p.y*4),i=used[cell]=(used[cell]??-1)+1,g=dot(key,GC[side],'',L.people,8);seen.add(key);g.querySelector('.tag').textContent=p.n;g.classList.add('group');g.classList.toggle('on',picked===key);g.setAttribute('transform',`translate(${(X(p.x)+[0,-24,24,-12,14][i%5]).toFixed(1)},${(Y(p.y)+[13,17,17,30,32][i%5]).toFixed(1)})`)}
  if(data.player&&at==null){const q=data.map.places.find(p=>p.name===data.player.place),inside=!q||q.name==='Briarwatch',k=Object.keys(data.map.town).find(k=>data.map.town[k][2]===data.player.place)||'hall',g=dot('you','#0b0f0c','You',inside?V.people:L.people);seen.add('you');g.classList.add('you');g.setAttribute('transform',inside?`translate(${data.map.town[k][0]-48},${data.map.town[k][1]-6})`:`translate(${X(q.x)-20},${Y(q.y)-8})`)}
  for(const [id,g] of dots)if(!seen.has(id)){g.remove();dots.delete(id)}
  const m=Math.floor(t*60);if(shown!==m+'/'+picked+quests){shown=m+'/'+picked+quests;$('mapTime').textContent=(at==null?'Live. ':'')+day(t)+', '+clock(t);const h=t%24;for(const id of ['nightA','nightB'])$(id).style.opacity=h<5||h>=21?.42:h<7||h>=19?.2:0;if(document.activeElement!==$('scrub')||fast)$('scrub').value=at==null?1000:Math.round((at-oldest())/(L1-oldest())*1000);list(P,t);detail(P,t)}

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101710"><meta name="robots" content="noindex"><title>Veronium — The world</title>
-<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=9"></head>
+<link rel="icon" href="../favicon.png"><link rel="stylesheet" href="style.css?v=10"></head>
 <body><main class="shell">
 <header><a href="/rpg/" class="brand"><img src="../favicon.png" alt=""> VERONIUM</a><span class="pill">The world, for us only</span></header>
 <div class="intro"><div><h1>Briarwatch</h1><p id="when">Connecting to the world…</p></div></div>
@@ -9,7 +9,7 @@
 <section id="dashboard" hidden>
 <section class="map-panel">
 <div class="map-bar"><strong id="mapTime"></strong><div class="tabs"><button type="button" id="goLive" aria-pressed="true">Live</button><button type="button" id="replay">Watch the last day</button><button type="button" id="questBtn" aria-pressed="false">Show quests</button></div><input id="scrub" type="range" min="0" max="1000" value="1000" aria-label="Go back in time, up to one day"></div>
-<div class="maps"><figure><figcaption>The land</figcaption><svg id="map" viewBox="0 0 370 540" role="group" aria-label="Map of the land"></svg></figure>
+<p id="now"></p><div class="maps"><figure><figcaption>The land</figcaption><svg id="map" viewBox="0 0 370 540" role="group" aria-label="Map of the land"></svg><div class="key"><span><i style="background:#5fd6a0"></i>Warriors</span><span><i style="background:#f0593e"></i>Orcs</span><span><i style="background:#b9a7f2"></i>Undead</span></div></figure>
 <div class="side"><figure><figcaption>The village</figcaption><svg id="town" viewBox="0 -8 370 308" role="group" aria-label="Map of the village"></svg></figure><div id="mapInfo" class="map-info" hidden></div></div></div>
 <div class="grid lives"><section class="panel"><h2>Where everybody is</h2><div id="who"></div></section><section class="panel"><h2>Who ran into whom</h2><ul id="meets"></ul></section></div></section>
 <div class="skip" role="group" aria-label="Skip time"><strong>Skip time</strong><button type="button" data-skip="1">+1 hour</button><button type="button" data-skip="6">+6 hours</button><button type="button" data-skip="24">+1 day</button><button type="button" data-skip="168">+1 week</button><button type="button" id="witch">Test: put the witch in trouble</button><span id="skipped" class="muted" role="status"></span></div>
@@ -17,4 +17,4 @@
 <div class="grid"><section class="panel"><h2>Groups on the road</h2><div id="people"></div></section><section class="panel"><h2>What there is</h2><div id="things"></div></section></div>
 <section class="panel log"><div class="panel-head"><h2>Diary</h2><span class="muted">Newest day first. Green text is what the village does not know.</span></div><div id="events"></div></section>
 <p class="footer">One game hour is 2 real minutes. Nobody writes this diary. It is what happened.</p>
-</section></main><script type="module" src="world.js?v=17"></script></body></html>
+</section></main><script type="module" src="world.js?v=18"></script></body></html>

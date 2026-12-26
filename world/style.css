@@ -22,3 +22,5 @@
 .map-info{background:var(--panel);padding:16px;margin-top:12px}.map-info h3{font-size:14px;color:var(--muted);font-weight:600;margin:14px 0 6px}.map-info h2{margin:0 0 6px}.map-info ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:15px}.map-info li small{display:block;color:var(--muted);font-size:13px}.map-info .s-orc{color:#ff9d8a}.map-info .s-dead{color:#c9bbf7}.map-info .s-gold{color:#ffd257}
 @media(max-width:750px){.maps{grid-template-columns:minmax(0,1fr)}.maps svg{width:calc(100% + 20px);margin:0 -10px}}
 .night{fill:#04081c;opacity:0;pointer-events:none;transition:opacity 1s}
+.maps .group .tag{fill:#0b120d;stroke:none;font-size:12px;transform:translateY(14px)}.key{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 0;font:500 16px Grenze,Georgia,serif;color:#c5d9cd}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}#now{margin:0 0 12px;font:500 20px/1.35 Grenze,Georgia,serif;color:var(--gold)}
+@media(max-width:750px){main{overflow-x:clip}figure{min-width:0}}

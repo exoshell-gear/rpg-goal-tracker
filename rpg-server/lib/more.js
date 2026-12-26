@@ -183,7 +183,7 @@ export const MOMENTS=[
  [w=>w.elves.mushrooms<=1,'You are walking down the street, and a high elf is standing in the middle of it and staring at his hands. “Without the mushrooms, everything looks real,” he says to you. “I know that it is not. But today I cannot see it.”'],
  [w=>w.boy.bold>=3&&w.boy.at==='forge','You are walking past the smithy when the boy comes toward you with a bag that is much too heavy. “It is only laundry,” he says. But you can hear iron in the bag. He has been to the battlefield again, and he is not allowed to go there.'],
  [w=>w.wounded>=3&&day(w)&&w.weather==='clear','A row of wounded warriors is sitting in the sun in front of the healing house. They are betting on which one can stand up first.'],
- [w=>w.wizard.home,'You are walking past the wizard’s house. There is a loud bang inside, and purple smoke comes out of the window. “That one was on purpose!” he shouts.'],
+ [w=>w.wizard.home,'From the wall, you can see the castle of the wizard. There is a loud bang inside, and purple smoke comes out of the window. “That one was on purpose!” he shouts.'],
  [w=>!w.wizard.home,'You walk past the wizard’s house, and it is dark. There is a note on the door: “Back soon. Do not touch the frog.”'],
  [w=>w.dragon.full>=70&&day(w),'You can see the farms from the wall. A huge shadow goes over them. All of the cows lie down at the same time, and they do not get up again until the evening.'],
  [w=>w.dragon.full<40,'You hear a long, deep growl from the mountain. All over the village, people stop talking for a moment.'],

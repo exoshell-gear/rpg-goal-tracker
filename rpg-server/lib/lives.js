@@ -4,9 +4,10 @@
 import {TOWN,NODES,way,fly,inTown} from './land.js';
 import {MAP} from './spots.js';
 import {num} from './sim.js';
-export const WHO={mara:['Mara','hall'],smith:['The blacksmith','smithy'],boy:['The boy and the wolf','smithy'],witch:['The witch','The enchanted forest'],wizard:['The wizard','wizard'],keeper:['The shopkeeper','shop'],healer:['One of the healers','healing'],sister:['The other healer','healing'],elves:['The high elves','The woods'],dragon:['The dragon','The mountain']};
+export const WHO={mara:['Mara','hall'],smith:['The blacksmith','smithy'],boy:['The boy and the wolf','smithy'],witch:['The witch','The enchanted forest'],wizard:['The wizard','The wizard’s castle'],keeper:['The shopkeeper','shop'],healer:['One of the healers','healing'],sister:['The other healer','healing'],elves:['The high elves','The woods'],dragon:['The dragon','The mountain']};
 const HOUSE=[['smith','boy'],['healer','sister']]; // they live together, so it is not news when they meet
 const KEEP=24;
+const known=p=>!!(TOWN[p]||NODES[p]);
 export const nameOf=p=>TOWN[p]?.[2]||{north:'The north gate',south:'The south gate',east:'The east gate',west:'The west gate'}[p]||p;
 const once=(me,key,w)=>{if(me.did?.[key]===Math.floor(w.tick/24))return false;(me.did??={})[key]=Math.floor(w.tick/24);return true;};
 const boyGone=w=>w.boy.at!=='forge';
@@ -14,10 +15,11 @@ const boyGone=w=>w.boy.at!=='forge';
 const DAY={
  mara(w,h,me){
   if(h<6||h>=22)return ['hall','Sleeping'];
-  if(h===7&&w.team.away&&w.team.due===w.tick+8&&once(me,'bye',w))return ['north','Saying goodbye to the warriors who feed the dragon',.4];
+  if(w.missing?.known&&h>=7&&h<21)return ['north','Waiting for news about the missing warriors'];
+  if(h===7&&w.team.away&&w.team.due===w.tick+7&&once(me,'bye',w))return ['north','Saying goodbye to the warriors who feed the dragon',.4];
   if(h===7)return ['wall','Deciding who guards what today'];
   if(h===9&&w.gear<45&&once(me,'gear',w))return ['smithy','Asking the blacksmith for better weapons',.4];
-  if(h===11&&(w.undead||0)>=2&&w.wizard.home&&me.was!=='undead'&&once(me,'undead',w)){me.was='undead';return ['wizard','Asking the wizard about the undead',.6];}
+  if(h===11&&(w.undead||0)>=2&&w.wizard.home&&me.was!=='undead'&&once(me,'undead',w)){me.was='undead';return ['The wizard’s castle','Asking the wizard about the undead',.6];}
   if(h===11&&w.shop.potion===0&&w.witch.at==='home'&&once(me,'potions',w))return ['The enchanted forest','Asking the witch for potions',.4];
   if((w.undead||0)<2)me.was=null;
   if(h===10&&w.wounded&&once(me,'sick',w))return ['healing',`Visiting the wounded (${w.wounded})`,.7];
@@ -34,7 +36,7 @@ const DAY={
   if(h===17&&w.tick%48<24)return ['shop','Bringing what he made to the shop',.3];
   return ['smithy',boyGone(w)?'Sitting at the cold fire. He cannot work while the boy is gone':w.smith.iron<2?'Waiting for iron':'Making weapons'];},
  boy(w,h,me){
-  if(boyGone(w))return ['The old watchtower','Hiding from the orcs',1];
+  if(boyGone(w))return ['The old watchtower',(w.out||[]).some(p=>p.boy&&p.n>0&&!p.back)?'Hiding. The orcs are waiting outside':'Hiding from the orcs',1];
   if(w.boy.trip===w.tick||me.at==='smithy'&&w.tick-(w.boy.trip??-99)<3&&once(me,'trip',w))return ['The battlefield','Looking for iron. The blacksmith does not know',.5];
   if(h<6||h>=21)return ['smithy','Sleeping'];
   if(h>=7&&h<10&&w.warriors>=6)return ['yard','Training with the warriors'];
@@ -50,16 +52,20 @@ const DAY={
    if(g.potions&&me.did?.potions!==g.t){(me.did??={}).potions=g.t;return ['shop',`Bringing ${num(g.potions).toLowerCase()} ${g.potions===1?'potion':'potions'} to the shop`,.3];}
    if(g.herbs&&me.did?.herbs!==g.t){(me.did??={}).herbs=g.t;return ['healing','Bringing herbs to the healers',.5];}}
   if(h<7||h>=22)return ['The enchanted forest','Sleeping'];
+  // On the other days, she looks for what does not grow in the woods.
+  if(h===10&&w.weather!=='storm'&&once(me,'round',w)){const d=Math.floor(w.tick/24)%4;return [[['The river','Looking for herbs that grow in the water'],['The hills','Looking for herbs that only grow up here'],['The mountain road','Looking for moss between the rocks'],['The old mine shaft','Looking for mushrooms']][d],1.2].flat();}
   return ['The enchanted forest',w.witch.herbs>=2?'Making potions':'At home. She has almost no herbs left'];},
+ // He has his own way around. The dragon comes first, and then whatever he is working on.
  wizard(w,h,me){
+  const C='The wizard’s castle',day=Math.floor(w.tick/24);
   if(!w.wizard.home)return ['Other towns','Selling potions and spells in other towns',2];
+  if(w.dragon.called===w.tick)return ['The farms','Talking to the dragon',.6];
   if(w.wizard.visit===w.tick)return ['The mountain','Bringing food to the dragon',1.5];
-  if(h===9&&Math.floor(w.tick/24)%3===0&&w.weather!=='storm'&&once(me,'dragon',w))return ['The mountain','Visiting the dragon',2];
-  if(h>=16&&h<21&&h>=16+Math.floor(w.tick/24)*7%3&&w.wizard.made&&me.did?.made!==w.wizard.made){(me.did??={}).made=w.wizard.made;return ['shop','Bringing an expensive potion to the shop',.4];}
-  if(h===13&&(w.undead||0)>=2&&Math.floor(w.tick/24)%4===1&&once(me,'proof',w))return ['The battlefield','Looking for proof that there is a necromancer',1];
-  if(h===17&&Math.floor(w.tick/24)%4===2&&once(me,'shop',w))return ['shop','Asking the shopkeeper if his potions sell well',.4];
-  if(h>=3&&h<8)return ['wizard','Sleeping'];
-  return ['wizard',w.shop.great<2?'Working on a potion':'Working on something new'];},
+  if(h>=3&&h<8)return [C,'Sleeping'];
+  if(h===8&&day%2===0&&once(me,'dragon',w))return ['The mountain','Visiting the dragon',2];
+  if(h===8&&day%2&&w.weather!=='storm'&&once(me,'walk',w))return [[['The battlefield','Looking for proof that there is a necromancer'],['The woods','Collecting mushrooms for a potion'],['The mine','Looking for crystals'],['The hills','Collecting herbs that only grow up here']][(day>>1)%4],1.2].flat();
+  if(h>=14&&h<18&&(w.wizard.made&&me.did?.made!==w.wizard.made||day%4===1)&&once(me,'shop',w)){(me.did??={}).made=w.wizard.made;return ['shop','Selling his potions to the shopkeeper',.5];}
+  return [C,w.shop.great<2?'Working on a potion':'Working on something new'];},
  keeper:(w,h)=>['shop',h<6||h>=22?'Sleeping':'Selling things'],
  healer:(w,h)=>['healing',w.wounded?`Taking care of the wounded (${w.wounded})`:h<6||h>=22?'Sleeping':h===7?'Praying':'Nobody is hurt right now'],
  sister(w,h,me){
@@ -68,7 +74,9 @@ const DAY={
  elves:(w)=>['The woods',w.elves.mushrooms<=0?'Out of mushrooms. Somebody has to get up':'Talking about whether the world is real'],
  dragon(w,h,me){
   if(w.mourn?.since===w.tick)return ['Briarwatch','Attacking the village',.4];
-  if(w.dragon.full>=70&&h===12&&w.weather!=='storm'&&once(me,'cows',w))return ['The farms','Flying around over the cows. She thinks they are hers',.8];
+  if(w.feast)return ['The farms',`Eating the cows. She has eaten ${w.feast.eaten} so far`];
+  if(w.dragon.flew===w.tick&&w.dragon.to)return [w.dragon.to,'Burning orcs',.3];
+  if(w.dragon.full>=75&&h===12&&w.weather!=='storm'&&once(me,'cows',w))return ['The farms','Flying around over the cows. She thinks they are hers',.8];
   return ['The mountain',w.dragon.full>=70?'Sleeping. She is full':w.dragon.full>=40?'Lying in the sun':w.dragon.full>=15?'Hungry. She is watching the road':'Starving'];}
 };
 const r2=n=>Math.round(n*1000)/1000;
@@ -92,12 +100,12 @@ export function where(me,t){
  const l=s[5],d=l.slice(1).map((p,i)=>Math.hypot(p[0]-l[i][0],p[1]-l[i][1])),all=d.reduce((a,b)=>a+b,0);let left=all*Math.max(0,t-s[0])/(s[1]-s[0]),i=0;while(i<d.length-1&&left>d[i])left-=d[i++];const k=d[i]?left/d[i]:0;
  return {m:s[2],x:l[i][0]+(l[i+1][0]-l[i][0])*k,y:l[i][1]+(l[i+1][1]-l[i][1])*k,to:s[3],what:s[4],walks:true};
 }
-const IN={'The woods':'in the woods','The mountain':'on the mountain','The battlefield':'on the old battlefield','The hills':'in the hills','The mountain road':'on the mountain road','The south road':'on the south road','The enchanted forest':'at the house of the witch','The mine':'in the mine'},near=p=>Object.entries(MAP).map(([k,q])=>[k,Math.hypot(q.x-p.x,q.y-p.y)]).sort((a,b)=>a[1]-b[1])[0][0],the=s=>s.replace(/^The /,'the ');
+const IN={'The woods':'in the woods','The mountain':'on the mountain','The battlefield':'on the old battlefield','The hills':'in the hills','The mountain road':'on the mountain road','The south road':'on the south road','The enchanted forest':'at the house of the witch','The mine':'in the mine'},SPOTS=Object.entries(MAP),near=p=>{let b=null,m=9;for(const [k,q] of SPOTS){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<m){m=d;b=k;}}return b;},the=s=>s.replace(/^The /,'the ');
 const HATES=(a,b)=>a==='witch'&&b==='wizard';
 const FOE={hunt:'orc',raid:'orc',band:'orc',undead:'dead'};
 // Who ran into whom in the last hour, and who was close to something dangerous.
 function meetings(w,L,T){
- const ids=Object.keys(WHO),M=w.meets??=[],put=(key,t,x,k)=>{if(M.some(m=>m.key===key&&t-m.t<20))return;M.push({t:r2(t),key,x,k});if(M.length>60)M.shift();};
+ const ids=Object.keys(WHO),M=w.meets??=[],put=(key,t,x,k)=>{if(M.some(m=>m.key===key&&t-m.t<20))return;M.push({t:r2(t),key,x,k});if(M.length>70)M.shift();};
  const still=ids.every(i=>{const x=L[i].s.at(-1);return x&&!x[5]&&x[0]<=T-1;});if(still&&w.tick%6)return; // nobody moved, so nobody new was met
  for(let t=T-1;t<T-1e-6;t+=still?.5:.1){
   const p={};for(const i of ids)p[i]=where(L[i],t);
@@ -115,6 +123,8 @@ function meetings(w,L,T){
 }
 export function livesHour(w){
  const T=w.tick,L=w.lives??={};
+ // Somebody whose old place is not on the map anymore starts again at home.
+ for(const id in WHO)if(L[id]&&(!known(L[id].at)||L[id].s.some(s=>!known(s[3]))))delete L[id];
  for(const id in WHO)L[id]??={at:WHO[id][1],to:WHO[id][1],t:T-1,s:[]};
  for(const id in WHO)move(w,id,L,T);
  meetings(w,L,T);

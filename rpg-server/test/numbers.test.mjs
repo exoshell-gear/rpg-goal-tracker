@@ -7,4 +7,4 @@ test('the story and the fight agree about how many there are',()=>{
    const o=a.options||[];r=turn(s,a.type==='fight'?{id:'m:'+a.moves[0].id}:a.type==='roll'?{auto:true}:a.type==='end'?{id:'return'}:a.village?{id:'explore'}:a.type==='pack'?{take:['rope','lamp','meat']}:{id:(o.find(x=>x.id==='fight')||o.filter(x=>x.id!=='back'&&x.id!=='home')[Math.floor(Math.random()*o.filter(x=>x.id!=='back'&&x.id!=='home').length)]||o[0]).id},w);
    if(two&&r.scene.action.type==='fight'){seen++;assert.equal(n>1?2:1,two);assert.equal(r.state.fight.n,n);c[p.foe+n]=(c[p.foe+n]||0)+1;}}}
  console.log('fights checked',seen,c);assert(seen>50);});
-test('the map knows every quest and every place',()=>{const a=atlas(grownWorld(5));assert.equal(a.places.length,15);assert(a.quests.every(q=>q.name&&q.places.length),JSON.stringify(a.quests.filter(q=>!q.places.length)));});
+test('the map knows every quest and every place',()=>{const a=atlas(grownWorld(5));assert.equal(a.places.length,16);assert(a.quests.every(q=>q.name&&q.places.length),JSON.stringify(a.quests.filter(q=>!q.places.length)));});
