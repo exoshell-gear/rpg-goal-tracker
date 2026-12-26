@@ -2,6 +2,7 @@ import {spiderNight} from './nest.js';
 import {fallen,deadHour} from './dead.js';
 // The world. Everything here runs by itself, one game hour at a time, with no AI.
 // Every rule comes from the world map Reesh approved. Change a number here and the whole world follows.
+import {livesHour} from './lives.js';
 import {walkAll,send,orcMorning,warriorMorning,orcsAtHome,chase} from './roads.js';
 export const VERSION=1,HOUR_MS=120000;
 export function newWorld(seed=Date.now()%2147483647){return {v:VERSION,tick:6,rng:seed||1,
@@ -170,8 +171,9 @@ function witchDay(w){
   x.at='home';const got=x.far?5:Math.min(6,x.near);if(!x.far)x.near-=got;x.herbs+=got;
  }
  if(h===18&&x.at==='home'){
-  while(x.herbs>=2&&w.shop.potion<7&&chance(w,.7)){x.herbs-=2;w.shop.potion++;}
-  if(w.healers.herbs<4&&x.herbs>0){const g=Math.min(3,x.herbs);x.herbs-=g;w.healers.herbs+=g;}
+  const gave=x.gave={t:w.tick,potions:0,herbs:0};
+  while(x.herbs>=2&&w.shop.potion<7&&chance(w,.7)){x.herbs-=2;w.shop.potion++;gave.potions++;}
+  if(w.healers.herbs<4&&x.herbs>0){const g=Math.min(3,x.herbs);x.herbs-=g;w.healers.herbs+=g;gave.herbs=g;}
  }
 }
 // The boy can never be killed or caught. The worst that can happen is that he and the wolf are gone, and nobody knows where.
@@ -181,7 +183,7 @@ function boyDay(w){
  if(w.boy.at!=='forge')return;w.boy.quiet++;
  const fresh=w.field.scrap>0&&w.tick-w.field.since<96;if(!fresh)return;
  if(!chance(w,(w.smith.iron<4?.4:.06)+w.boy.bold*.04+w.boy.quiet*.012))return;
- const met=chance(w,(orcDays(w)<2?.6:.38)+w.boy.bold*.04)?int(w,1,7):0;
+ w.boy.trip=w.tick;const met=chance(w,(orcDays(w)<2?.6:.38)+w.boy.bold*.04)?int(w,1,7):0;
  if(met>WOLF_BEATS){w.boy.at='missing';w.boy.since=w.tick;mood(w,-6);log(w,'bad','The blacksmith’s boy went out with the wolf and did not come home. Nobody knows where they are.');w.events.at(-1).s=`They ran from ${num(met).toLowerCase()} orcs and are hiding in an old watchtower.`;return;}
  const dead=Math.min(met,Math.max(0,w.orcs.n-4));w.orcs.n-=dead;
  const got=Math.min(5,w.field.scrap);w.field.scrap-=got;w.smith.iron+=got;w.boy.bold=Math.min(5,w.boy.bold+1);w.boy.quiet=0;
@@ -252,15 +254,15 @@ export const NEEDS=[
 function wizardDay(w){
  if(w.tick>=w.wizard.until){w.wizard.home=!w.wizard.home;w.wizard.until=w.tick+(w.wizard.home?int(w,100,170):int(w,40,80));w.wizard.need=null;w.exes=null;log(w,'info',w.wizard.home?'The wizard came back to the village.':'The wizard left to sell his spells and potions in other towns.');}
  if(!w.wizard.home)return;
- if(++w.wizard.brew>=4&&w.shop.great<2){w.shop.great++;w.wizard.brew=0;}
+ if(++w.wizard.brew>=4&&w.shop.great<2){w.shop.great++;w.wizard.brew=0;w.wizard.made=w.tick;}
  w.wizard.job??=w.tick;const now=NEEDS.find(n=>n[1]===w.wizard.need);if(w.wizard.need&&!now?.[0](w)&&w.tick-(w.wizard.job??-99)>72)w.wizard.need=null;
  if(!w.wizard.need&&chance(w,.45)){const l=NEEDS.filter(n=>n[0](w));if(l.length)w.wizard.need=l[int(w,0,l.length-1)][1];}
  // His best friend comes first. He brings her something himself when she is close to starving.
- if(w.dragon.full<22&&chance(w,.3)){feed(w,22);log(w,'info','The wizard was seen carrying food up the mountain to the dragon.');}
+ if(w.dragon.full<22&&chance(w,.3)){feed(w,22);w.wizard.visit=w.tick;log(w,'info','The wizard was seen carrying food up the mountain to the dragon.');}
 }
 export function hour(w){
  w.vets??=Math.round(w.warriors*.3);w.war??=50;w.king??=20;w.band??=null;w.help??=null;
- if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;const h=w.tick%24;dragonHour(w);
+ if(w.boy.at==='captive')w.boy.at='missing';w.wolf.hurt=0;w.tick++;for(const p of w.out||[]){p.px=p.x;p.py=p.y;}const h=w.tick%24;dragonHour(w);
  if(h===6)dawn(w);if(h===7){assign(w);wizardDay(w);rescues(w);}if(h===8)sendTeam(w);
  if(h===5)orcMorning(w);if(h===9||h===15)warriorMorning(w,h===15);if(h===23)orcNight(w);deadHour(w);walkAll(w,arrive);
  w.exes=null;witchDay(w);if(h===10)boyDay(w);
@@ -271,6 +273,7 @@ export function hour(w){
  if(w.prisoners&&w.tick-w.prisoners.since>=60){w.orcs.food+=w.prisoners.n*18;mood(w,-8);log(w,'bad','The people who were carried off by orcs never came home.');w.prisoners=null;}
  if(w.digger&&w.tick-w.digger.since>=48){w.orcs.food+=18;w.digger=null;}
  if(w.stolen&&w.tick-w.stolen.since>72)w.stolen=null;
+ livesHour(w);
  return w;
 }
 export function pass(w,hours){for(let i=0;i<hours;i++)hour(w);return w;}
