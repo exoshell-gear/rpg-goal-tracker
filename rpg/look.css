@@ -1,0 +1,55 @@
+/* The look: solid buttons with sharp corners, old letters for places and buttons, and a sky that is real (sky.js).
+   Loaded after style.css. The story text itself is in reading.css and nothing here may touch it. */
+@font-face{font-family:'Grenze Gotisch';font-weight:700;font-display:swap;src:url(fonts/grenze-gotisch-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Grenze;font-weight:400;font-display:swap;src:url(fonts/grenze-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Grenze;font-weight:500;font-display:swap;src:url(fonts/grenze-latin-500-normal.woff2) format('woff2')}
+:root{--do:#24382c;--do-over:#345140;--side:#141c17;--side-text:#a9c4b5;--name:'Grenze Gotisch',Georgia,serif;--label:Grenze,Georgia,serif}
+#sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}#sky>*{position:absolute;inset:0;width:100%;height:100%}#sky>div{transition:opacity 1.2s}
+#sky .fire{animation:fire 2.6s ease-in-out infinite alternate}@keyframes fire{0%{filter:brightness(1)}35%{filter:brightness(1.12)}60%{filter:brightness(.92)}100%{filter:brightness(1.06)}}
+.fallen #sky{display:none}
+
+/* Buttons. Bright green: the main thing. Dark green: your choices. Almost black: everything on the side. */
+body .primary,body .secondary,body .choice,body .pill,body .class-card,body .voice-select,body .voice-card button,body .stepper button{border:0;border-radius:0;box-shadow:none;background:var(--do);color:#eef8f1;font-family:var(--label);font-weight:500;font-size:22px;line-height:1.15;min-height:60px;padding:8px 18px;text-align:left;justify-content:flex-start;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:background .28s,color .28s}
+body .primary{background:var(--green);color:#07120b}
+body .choice.way-out,body .places .choice,body .choice-extra button,body .carry button,body .stepper button,body .fallen .secondary,body .menu-list .secondary.side{background:var(--side);color:var(--side-text)}
+body .places .choice,body .choice-extra button,body .carry button{font-size:20px;padding:8px 14px}
+@media(hover:hover){body .secondary:hover,body .choice:hover,body .pill:hover,body .class-card:hover,body .voice-select:hover,body .stepper button:hover{background:var(--do-over);transition-duration:.05s}body .primary:hover{background:#86ffb4;transition-duration:.05s}body .choice.way-out:hover,body .places .choice:hover,body .choice-extra button:hover,body .carry button:hover,body .stepper button:hover{background:var(--do)}}
+body .secondary:active,body .choice:active,body .choice.way-out:active,body .places .choice:active,body .choice-extra button:active,body .carry button:active,body .pill:active,body .class-card:active,body .voice-select:active,body .stepper button:active,body .actions button.chosen{background:var(--green);color:#07120b;transition-duration:0s}
+body .primary:active,body .actions .primary.chosen{background:#fff;transition-duration:0s}
+body .actions button:active :is(span,.ic),body .actions button.chosen :is(span,.ic),body .class-card:active span{color:inherit}
+.actions.waiting{pointer-events:none}
+body button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+body .class-card[aria-pressed=true],body .pack .choice.took,body .pill.selected{background:#3f7354;color:#fff}body .class-card[aria-pressed=true] span{color:#e0efe6}
+.class-card{align-content:center!important}body .class-card strong{font:500 22px/1.15 var(--label)}body .class-card span{font:400 17px/1.3 var(--label)}
+.actions{gap:4px}.places,.pack,.choice-extra,.class-grid,.carry,.menu-list{gap:4px!important}.choice-extra{margin-top:0}.places+.way-out{margin-top:0}.carry{margin-top:14px}
+.actions .group{margin:18px 0 6px;font:400 19px/1.3 var(--label);color:#c5d9cd}.actions .group:first-child{margin-top:0}.actions .quiet{font:400 19px/1.35 var(--label);color:#c5d9cd}
+body .light-stop,body .shop-item>button,body .setup .large,body .home .large{text-align:center;justify-content:center}
+body .light-stop{min-height:72px;font-size:26px}body .light-stop.done{border:0;background:var(--do);color:#eef8f1}
+body .shop-item>button{min-height:48px;font-size:19px;padding:6px 14px;color:#eef8f1}body .stepper button{min-height:44px;padding:0;display:grid;place-items:center}
+body .mode-switch,dialog,body .victory,body .voice-card,body .volume-row,body input,body select,body textarea,body .error-box,body .more-voices{border-radius:0}dialog{border:0}body .victory{border:0;background:#141c17d9}
+body .roll-button{border:0;border-radius:0;background:var(--do)}@media(hover:hover){body .roll-button:hover{background:var(--do-over)}}
+body .back-page{font:400 19px/1.2 var(--label);color:#c5d9cd}
+
+/* Where you are, in old letters. */
+.playing .game-head{gap:0;margin-bottom:18px}.playing .head-side{margin-bottom:12px}
+.playing .location{display:block;font:400 19px/1.3 var(--label);color:#c5d9cd}.location strong{display:block;font:700 44px/.95 var(--name);color:var(--text);letter-spacing:0;margin-bottom:3px}
+.playing .fighting .location strong{display:inline;font:inherit;color:inherit}.playing .fighting .location strong::after{content:'. '}
+.village-title{font:700 62px/.92 var(--name)!important;margin:4px 0 4px}.village-title.ask{font-size:38px!important;line-height:1!important}
+.undead,.quest-goals,.quest{font:500 19px/1.3 var(--label)!important}.home h1{font:700 clamp(58px,15vw,104px)/.9 var(--name);letter-spacing:0}.setup h2,dialog h2{font:700 44px/1 var(--name)}
+.home p{font:400 22px/1.4 var(--label)}.home .sub{font-size:18px}
+
+/* Health changes color while it goes down. Yours is green, the enemy is red, a boss is purple. */
+.bars{gap:12px}.bar-row strong{font:500 20px/1.2 var(--label)}.bar-top small,.whose-turn{font-family:var(--label);font-size:19px}.whose-turn{font-weight:500;min-height:25px}
+.bar,.bar span{border-radius:0}.bar-row .bar{height:14px;background:#000a}.bar span{background:#2dff77;transition:width .5s ease-out,background .4s}
+.bar span.t2{background:#dbbe82}.bar span.t1{background:#ff9c4a;animation:weak 1.1s ease-in-out infinite alternate}@keyframes weak{to{opacity:.55}}
+.bar span.foe{background:#ff6f6f;animation:none}.bar span.foe.t2{background:#b8403f}.bar span.foe.t1{background:#8d8784}
+.bar span.foe.boss{background:#b18cff}.bar span.foe.boss.t2{background:#7f5fc4}.bar span.foe.boss.t1{background:#8d8a94}
+.actions .way-out{text-align:left}.playing .in-village .story-text{color:#d3e3da}
+.undead:not([data-level=some]):not([data-level=high]):not([data-level=low]){color:#c5d9cd}
+
+/* The bag, the shop, the journal and the start use the same letters, big enough to read. */
+dialog,.setup{font-family:var(--label);font-size:19px}.setup label,.field-label,.setup .voice-selection-note,.menu-list .group,.journal-list .group,.who,.level-bar p,.bag,.bag li small,.shop-item small,.shop-note,dialog p,dialog label,.volume-row,.journal-list summary{font-family:var(--label)!important;font-size:18px!important;font-weight:400}
+.shop-info strong,.bag li,.level-bar p:first-child,.purse{font:500 21px/1.25 var(--label)!important}.setup input{font:400 20px/1.2 var(--label)}
+.light-row .ic small,.stake,.lesson{font-family:var(--label);font-size:18px}
+/* Snow and stars stay faint behind the words, so nothing looks like a stray dot in a sentence. */
+#sky canvas{-webkit-mask:linear-gradient(#0000004d 45%,#000 78%);mask:linear-gradient(#0000004d 45%,#000 78%)}
