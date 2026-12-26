@@ -61,7 +61,7 @@ export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own
  const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:newFoe(kind,0,L,n-share,tough)};
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
-const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max});
+const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max,of:f.n>1?`${Math.min((f.i||0)+1,f.n)} of ${f.n}`:''});
 export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));

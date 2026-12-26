@@ -32,7 +32,7 @@ import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B86',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B87',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -408,7 +408,7 @@ const REST_XP=8;
 function restXp(s,n){const c=s.quest,xp=n*REST_XP;if(gainXp(s.player,xp)&&c)c.up=true;if(c)c.restXp=(c.restXp||0)+xp;s.rested=(s.rested||0)+n;}
 function complete(s,w,text,x){
  if(s.quest.laid){restXp(s,s.quest.laid);s.quest.laid=0;}
- const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0)+(c.extra||0),xp=Math.round(q.xp*(s.turn-(c.t0??-99)<=5?.6:1));s.wins=(s.wins||0)+1;p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
+ const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0)+(c.extra||0),xp=Math.round(q.xp*(s.turn-(c.t0??-99)<=5?.6:1));s.wins=(s.wins||0)+1;s.deeds=[...(s.deeds||[]),{title:c.title||say(q.title,w,s,c),goal:c.goal}].slice(-40);p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
  s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:WAIT[s.quest.id]||8});
  return show(s,w,[...text,say(giverOf(c)?.end||q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp:xp+(c.restXp||0),level:up||c.up?p.level:undefined}});
 }
@@ -447,6 +447,7 @@ function service(s,input,w){
  else{if(!t.heal||p.gold<t.heal.price)throw Error('You cannot do that right now.');p.gold-=t.heal.price;p.hp=p.maxHp;pass(w,3);text='You lie down in the healing house. The healers clean your wounds and make you rest for a few hours. When you get up, you feel like new.';}
  return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,note:text,place:s.talk?TALKS[s.talk.who].place:s.place});
 }
+const PEOPLE=[['mara','Mara, who is in charge of the village'],['smith','The blacksmith'],['boy','The blacksmith’s boy'],['wolf','The wolf'],['witch','The witch'],['wizard','The wizard'],['healer','The two healers'],['shop','The shopkeeper'],['elves','The high elves'],['dragon','The dragon']];
 function show(s,w,narration,x={}){
  if(x.end&&x.end!=='quiet'||x.fresh){s.talk=null;s.yard=false;}if(!x.keep&&!x.again)s.hub=!!x.hub;
  const p=s.player,q=s.quest;let action;s.turn++;
@@ -468,8 +469,8 @@ function show(s,w,narration,x={}){
  if(x.again)s.history[s.history.length-1]={...s.history.at(-1),turn:s.turn,narration};else s.history=[...s.history,{turn:s.turn,narration}].slice(-40);
  const status=x.end||(s.pending?.type==='end'?s.pending.status:null),done=status==='completed';
  const place=x.place||(status==='quiet'?'Briarwatch':s.pos)||'Briarwatch';s.place=place;
- return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),weather:w.weather,undead:(s.known||[]).includes('undead')?nearVillage(w):undefined,objective:q&&status!=='quiet'?q.title:'',objectives:q&&status!=='quiet'?[{label:q.goal,done}]:[],narration,
-  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,levelXp:Math.max(0,p.xp-75*p.level*(p.level-1)),levelNeed:150*p.level,potions:(p.items.minor||0)+(p.items.greater||0),slots:slots(p),xp:p.xp,level:p.level,companions:[],inventory:bag(s),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,note:x.note,build:BUILD}};
+ return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,title:'Briarwatch',location:place,time:partOf(w),weather:w.weather,undead:(s.known||[]).includes('undead')?nearVillage(w):undefined,objective:q&&status!=='quiet'&&s.pending?.type!=='offer'?q.title:'',objectives:q&&status!=='quiet'&&s.pending?.type!=='offer'?[{label:q.goal,done}]:[],narration,
+  character:{...s.identity,hp:num(p.hp),maxHp:p.maxHp,gold:p.gold,levelXp:Math.max(0,p.xp-75*p.level*(p.level-1)),levelNeed:150*p.level,potions:(p.items.minor||0)+(p.items.greater||0),slots:slots(p),xp:p.xp,level:p.level,companions:[],inventory:bag(s),deeds:s.deeds||[],people:PEOPLE.filter(([k])=>(s.known||[]).includes(k)).map(([,n])=>n),trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:town(s,w),lastRoll:x.lastRoll,victory:x.victory,note:x.note,build:BUILD}};
 }
 const calm=(s,w)=>{if(s.yard)return {type:'choice',options:YARD_OPTS.map(([id,label])=>({id,label}))};if(s.talk)return {type:'choice',options:[...(s.talk.offer?[{id:'offer',label:s.talk.offer.label}]:[]),...topics(s,w),...buyable(s,w),{id:'decline',label:'Say goodbye'}]};
  if(s.hub){const q=onBoard(s,w);return {type:'choice',village:true,options:[...q.map(id=>({id:'q:'+id,label:nameOf(w,id)})),{id:'explore',label:'Go exploring'},{id:'visit',label:'Talk to somebody'},{id:'train',label:'Practice fighting'}]};}

@@ -115,3 +115,17 @@
 .bag{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:16px}
 .menu-list .group{margin:14px 0 0;font-size:14px;color:var(--muted)}
 .places+.way-out{margin-top:10px}.shop-item small,.shop-note{font-size:14px}
+
+/* Who are you? */
+.field-label{margin:22px 0 10px;font-weight:600;color:var(--muted)}.class-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.class-card{display:grid;align-content:start;gap:5px;margin:0;padding:14px;min-height:96px;text-align:left}.class-card strong{font-size:17px}.class-card span{font-weight:400;font-size:14px;line-height:1.4;color:var(--muted)}.class-card[aria-pressed=true]{border-color:var(--green);background:#1b3021}.setup .voice-selection-note{font-size:14px;margin-top:16px}
+/* Fights: his bar is always red, and yours is always green. */
+.bar-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.bar-top small{font:400 14px Inter,system-ui,sans-serif;color:var(--muted);letter-spacing:0}.bar span.foe{background:#ff7f7f}
+.light-row.named{padding-top:44px}.light-row .ic{position:relative}.light-row .ic small{position:absolute;left:50%;top:-24px;transform:translateX(-50%);font:500 14px Inter,system-ui,sans-serif;color:var(--muted);white-space:nowrap}
+/* When you fall, everything gets quiet. */
+.fallen{background:#000}.fallen .head-side,.fallen .location,.fallen .undead,.fallen .quest-goals,.fallen .bars{opacity:.25}.fallen .actions .secondary{width:100%;min-height:56px;color:var(--text)}
+body{transition:background 1.2s}
+.back-page{font-size:15px;min-height:44px;padding:8px 14px;color:var(--muted)}
+.shop-item .shop-note{grid-column:1/-1}.who{margin:0 0 4px;color:var(--muted)}.bag li small{display:block;font-size:14px;line-height:1.4;color:var(--muted)}
+.journal-list .group{margin:18px 0 8px;font-size:14px;color:var(--muted)}.journal-list .group:first-child{margin-top:0}.journal-list details{margin-top:22px}.journal-list summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted)}
+/* On a computer the text stays as narrow as a page of a book. */
+.playing .game{max-width:640px;margin-inline:auto}

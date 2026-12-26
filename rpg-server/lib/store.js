@@ -34,6 +34,8 @@ export function playTurn({existing,token,input={},identity,old},{db,random}={}){
  return withWorld(db,async(c,w)=>{
   // Pressing twice, or a lost connection, can never roll twice.
   const old=(await c.query('SELECT scene FROM world.live_turns WHERE session_id=$1 AND turn=$2',[id,number])).rows[0]?.scene;if(old)return old;
+  // The quests from before the journal had a list are not forgotten.
+  if(existing&&existing.deeds===undefined)existing.deeds=(await c.query("SELECT DISTINCT ON (scene->'victory'->>'title') scene->'victory'->>'title' AS title,scene->'victory'->>'goal' AS goal FROM world.live_turns WHERE session_id=$1 AND scene->'victory' IS NOT NULL AND scene->'victory'->>'title' IS NOT NULL LIMIT 40",[id])).rows.map(d=>({title:d.title,goal:d.goal}));
   const r=existing?turn(existing,input,w,random):begin(identity,w,old?.trophies);r.state.liveId=id;const scene=sealed(r);
   await c.query('INSERT INTO world.live_turns(session_id,turn,transition,scene) VALUES($1,$2,$3,$4) ON CONFLICT(session_id,turn) DO UPDATE SET scene=excluded.scene',[id,number,'{}',JSON.stringify(scene)]);
   return scene;
