@@ -3,7 +3,7 @@ process.env.DEEPINFRA_API_KEY='x';const {grownWorld}=await import('../lib/store.
 const pick=l=>l[Math.floor(Math.random()*l.length)];
 test('exploring: every place, every thing and every enemy works, and you can always go home',()=>{
  const foes={},seen=new Set(),deaths={n:0};let trips=0,steps=0;
- for(let g=0;g<90;g++){const w=grownWorld(50+g*9);let r=begin({mode:'custom',className:['Warrior','Mage','Rogue','Ranger','Artificer','Merchant'][g%6],name:'T'},w);if(r.state.pending?.kind==='arrive')r=turn(r.state,{id:'go'},w);
+ for(let g=0;g<90;g++){const w=grownWorld(50+g*9);let r=begin({mode:'custom',className:['Warrior','Mage','Rogue','Ranger','Artificer','Merchant'][g%6],name:'T'},w);delete r.state.player.stage;if(r.state.pending?.kind==='arrive')r=turn(r.state,{id:'go'},w);
   Object.assign(r.state.player,{level:1+g%10,maxHp:12+2*(g%10),hp:12+2*(g%10),gold:80});r.state.player.gear={weapon:g%10>3,armor:g%10>5};
   for(let i=0;i<260;i++){const s=r.state,a=r.scene.action;let q;
    for(const t of [...r.scene.narration,...(r.scene.beats||[]).map(b=>b.text)]){assert(t&&!/undefined|NaN|\[object|null/.test(t),t);assert(/[.!?]”?$/.test(t.trim()),t);}

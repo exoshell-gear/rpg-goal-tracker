@@ -1,4 +1,5 @@
 // Every place in the village is good for one thing. The blacksmith makes you stronger, and Mara listens to what you have seen.
+import {has} from './story.js';
 import {out,send,SIDE,whereIs} from './roads.js';
 import {atHome} from './duty.js';
 import {MAP} from './spots.js';
@@ -21,13 +22,13 @@ export const saw=(s,w,l)=>{const k=s.seen??=[];for(const p of l)if(p?.id&&!k.som
 const THE=p=>p.replace(/^The /,'the ');
 export function toTell(s,w){
  s.seen=(s.seen||[]).filter(x=>w.tick-x.t<14);const at={};
- for(const x of s.seen){const p=out(w).find(p=>p.id===x.id);if(!p||x.told||p.n<1||p.back||!SIDE[p.k]||SIDE[p.k]==='us'||p.k==='band')continue;const key=SIDE[p.k]+'/'+nearest(p);(at[key]??={kind:SIDE[p.k],place:nearest(p),n:0,ids:[]}).n+=p.n;at[key].ids.push(p.id);}
+ for(const x of s.seen){const p=out(w).find(p=>p.id===x.id);if(!p||x.told||SIDE[p.k]==='dead'&&!has(s,3)||p.n<1||p.back||!SIDE[p.k]||SIDE[p.k]==='us'||p.k==='band')continue;const key=SIDE[p.k]+'/'+nearest(p);(at[key]??={kind:SIDE[p.k],place:nearest(p),n:0,ids:[]}).n+=p.n;at[key].ids.push(p.id);}
  return Object.values(at).sort((a,b)=>b.n-a.n).slice(0,3);
 }
 const what=x=>x.kind==='orc'?x.n===1?'the orc':'the '+num(x.n).toLowerCase()+' orcs':x.n===1?'the dead man':'the '+num(x.n).toLowerCase()+' undead';
 // On the way home you look around, and you remember what Mara should know.
 export function onTheWay(s,w,place){
- const q=MAP[place];if(!q)return '';const l=out(w).filter(p=>['orc','dead'].includes(SIDE[p.k])&&p.k!=='band'&&!p.back&&p.n>0&&!(s.seen||[]).some(x=>x.id===p.id)&&Math.hypot(p.x-q.x,p.y-q.y)<1);if(!l.length)return '';
+ const q=MAP[place];if(!q)return '';const l=out(w).filter(p=>['orc','dead'].includes(SIDE[p.k])&&(SIDE[p.k]==='orc'||has(s,3))&&p.k!=='band'&&!p.back&&p.n>0&&!(s.seen||[]).some(x=>x.id===p.id)&&Math.hypot(p.x-q.x,p.y-q.y)<1);if(!l.length)return '';
  saw(s,w,l);const x=toTell(s,w).find(x=>l.some(p=>x.ids.includes(p.id)));return x?`On your way back you saw ${what(x).replace(/^the /,x.n===1?'an ':'').replace('an dead','a dead').replace(/undead$/,'of the undead')} ${whereIs(MAP[x.place])}. Mara should know about that.`:'';
 }
 const PAY=[['hire','Pay for four new warriors',80,w=>!w.help&&w.warriors<34,w=>{w.help={n:4,due:w.tick+30};log(w,'good','A stranger paid for four new warriors. They are on their way.');return 'She writes a letter before you can change your mind. “They will be here in a day or two,” she says. “If the road is good to them.”';}],

@@ -1,7 +1,7 @@
 // Plays like a person and checks what is on the screen. node play.mjs <games> <turns> [print]
 process.env.DEEPINFRA_API_KEY='x';const R='../lib/';const {grownWorld}=await import(R+'store.js'),{begin,turn}=await import(R+'play.js'),{hour}=await import(R+'sim.js');
 const [G,T,P]=[+process.argv[2]||20,+process.argv[3]||200,process.argv[4]];const pick=l=>l[Math.floor(Math.random()*l.length)],bad={},add=(k,x)=>{(bad[k]??=[]).push(x)};const seen={},forged=[];let turns=0,hubs=0,empty=0;
-for(let g=0;g<G;g++){const w=grownWorld(g*31+Date.now()%1000);let r=begin({mode:'custom',className:pick(['Warrior','Mage','Rogue']),name:'T'},w);r.state.player.gold=300;if(g%2)r.state.player.level=9;let prev=[],met=[],done={},last='';
+for(let g=0;g<G;g++){const w=grownWorld(g*31+Date.now()%1000);let r=begin({mode:'custom',className:pick(['Warrior','Mage','Rogue']),name:'T'},w);r.state.player.gold=300;if(g%2){r.state.player.level=9;delete r.state.player.stage;}let prev=[],met=[],done={},last='';
  for(let i=0;i<T;i++){turns++;const s=r.state,sc=r.scene,a=sc.action,o=a.options||[],t=sc.narration.join(' '),night=sc.time==='Night';if(i%7===0)hour(w);
   if(P)console.log(`#${i} ${sc.location} ${sc.time} ${sc.weather} hp${sc.character.hp} ${sc.objective||''} <${last}>${sc.lastRoll?' ROLL'+sc.lastRoll.roll:''}\n   ${sc.narration.join('\n   ')}${sc.note?'\n   NOTE '+sc.note:''}\n   [${a.type}] ${o.map(x=>x.label).join(' | ')}`);
   if(/undefined|NaN|\[object/.test(t))add('broken',t);
@@ -9,7 +9,6 @@ for(let g=0;g<G;g++){const w=grownWorld(g*31+Date.now()%1000);let r=begin({mode:
   if((night||sc.weather!=='clear')&&/see very far|sun is (shining|warm)|blue sky/i.test(t))add('wrong light',sc.time+' '+sc.weather+': '+t.slice(0,130));
   if(!night&&sc.time!=='Evening'&&/snoring|\bthe moon\b|stars are|It is dark outside/i.test(t))add('night words by day',sc.time+': '+t.slice(0,130));
   if(s.pending?.id&&/^[wbze]-/.test(s.pending.id)&&s.pending.type==='step')seen[s.pending.id]=(seen[s.pending.id]||0)+1;if(s.out)seen.steps=(seen.steps||0)+1;if(sc.location==='The village hall')seen.mara=(seen.mara||0)+1;
-  if(a.stake?.warn&&!sc.narration.at(-1).endsWith(a.stake.warn))add('warning is not the last sentence',sc.narration.at(-1));
   if(!sc.narration.length&&!sc.note&&!a.village)add('empty screen',sc.location+' '+(sc.objective||''));
   if(sc.note&&/badly hurt/.test(t))add('hurt after healing',t.slice(0,90));
   if(/He is alone/.test(t)&&a.type==='fight'&&/They did/.test(t))add('one is they',t);

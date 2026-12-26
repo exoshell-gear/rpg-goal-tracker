@@ -5,6 +5,7 @@ import {MAP} from './spots.js';
 import {SIDE,out} from './roads.js';
 import {num,kill,log} from './sim.js';
 import {LINES as ELF} from './elves.js';
+import {has} from './story.js';
 const r=n=>Math.ceil(Math.random()*n),gold=(s,a,b)=>{const n=a+r(b-a+1)-1;s.player.gold+=n;return n;},heal=(s,n)=>{s.player.hp=Math.min(s.player.maxHp,s.player.hp+n);};
 const R=(label,how,tier,win,lose,harm=0,o={})=>({label,how,tier,win,lose,harm,...o}),D=(label,win,o={})=>({label,win,...o});
 // Small things you hear, one per meeting, in this order.
@@ -61,10 +62,11 @@ export function near(w,id,place){
  const L=w.lives?.[id];if(!L?.s?.length)return null;const p=where(L,w.tick),q=MAP[place];if(!p||!q||p.m!=='l'||p.what==='Sleeping'||/^Other towns$/.test(p.to)&&!p.walks||id==='boy'&&w.boy.at!=='forge'||id==='witch'&&(!['home','woods'].includes(w.witch.at)||p.to==='The enchanted forest'&&!p.walks))return null;
  const t=Math.max(.15,Math.min(1,(p.x*q.x+p.y*q.y)/(q.x*q.x+q.y*q.y||1)));return Math.hypot(t*q.x-p.x,t*q.y-p.y)<.6?p:null;
 }
-const WAIT={witch:8,boy:8,wizard:20,elves:60};
+const FIRST={witch:2,boy:2,wizard:2,elves:5};
+const WAIT={witch:8,boy:30,wizard:20,elves:60};
 export function meet(s,w,place){
  const o=s.out;for(const who of ['wizard','witch','boy','elves']){
-  if((o.folk||[]).includes(who)||w.tick-(s.folkSeen?.[who]??-99)<WAIT[who])continue;const p=near(w,who,place);if(!p)continue;
+  if(!has(s,FIRST[who])||(o.folk||[]).includes(who)||w.tick-(s.folkSeen?.[who]??-99)<WAIT[who])continue;const p=near(w,who,place);if(!p)continue;
   // The elves sit where nobody goes. You only find them when you are deep in the woods, and not often.
   if(who==='elves'?o.n<4||Math.random()>.14:Math.random()>.75)continue;
   const l=SCENES.filter(x=>x.who===who&&(!x.places||x.places.includes(place))&&(!x.ok||x.ok(w,s,p))),seen=(s.scenes??=[]);let f=l.filter(x=>!seen.includes(x.id));if(!f.length){s.scenes=seen.filter(id=>!l.some(x=>x.id===id));f=l;}

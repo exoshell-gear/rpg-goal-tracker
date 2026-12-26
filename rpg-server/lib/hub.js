@@ -1,4 +1,5 @@
 // The village shows what is really wrong in the world. You see it, and you choose who to talk to.
+import {quiet} from './story.js';
 export const SIGNS={
  siege:['People are running home, because the orcs are getting ready to attack.','Ask about the attack'],
  carried:['Orcs have carried people away from the village.','Ask about the people the orcs took',/people/],
@@ -9,11 +10,11 @@ export const SIGNS={
  hungry:['The shelves in the shop are almost empty.','Ask about the food',/hunger/],
  mine:['The miners are standing in the street, and nobody is working in the mine.','Talk to the miners',/the mine/],
  digger:['One of the miners has not come home.','Ask about the missing miner',/a miner/],
- cattle:['Orcs have robbed the farms.','Ask about the stolen cows',/robbed the farms/],
+ cattle:['Orcs have robbed the farms.','Ask about the robbed farms',/robbed the farms/],
  stormy:['The storm has broken a fence, and the cows are gone.','Ask about the lost cows',/storm/],
  griffin:['A griffin has taken a cow.','Ask about the griffins',/griffin/i],
- spiders:w=>w.spiders?.at==='The mine'?['Giant spiders are living in the mine, and nobody can work there.','Ask about the spiders in the mine',/spiders/]:['Giant spiders have taken a cow.','Ask about the spiders',/spiders/],
- undead:['The dead are walking home to the village.','Ask about the undead',/dead|undead/],
+ spiders:w=>w.spiders?.at==='The mine'?['Giant spiders are living in the mine, and nobody can work there.','Ask about the spiders in the mine',/spiders/]:['Giant spiders have come to the farms.','Ask about the spiders',/spiders/],
+ undead:['The undead are walking home to the village.','Ask about the undead',/dead|undead/],
  missing:['A few warriors went up the mountain, and they did not come back.','Ask about the missing warriors'],
  wounded:['The healing house is full of wounded warriors.','Ask about the wounded warriors'],
  forge:['The fire of the blacksmith is out.','Talk to the blacksmith',/out of iron/],
@@ -32,7 +33,10 @@ export const SIGNS={
  patrol:['Nobody knows what the orcs in the woods are planning.','Ask about the orcs']
 };
 // What the quests are called in the village. You see what it is about before you say yes.
-const NAMES={siege:'Defend the village',carried:'Save the people the orcs took',witch:w=>w.witch.afraid&&w.witch.at==='home'?'Help the witch':'Find the witch',boy:'Find the blacksmith’s boy',dragon:'Bring food to the dragon',mourn:'Stop the angry crowd',hungry:'Find food for the village',mine:'Help the miners',digger:'Find the missing miner',cattle:'Bring back the stolen cows',stormy:'Bring the lost cows home',griffin:'Stop the griffins',spiders:w=>w.spiders?.at==='The mine'?'Get the spiders out of the mine':'Stop the giant spiders',undead:'Stop the undead',missing:'Find the missing warriors',wounded:'Help the wounded warriors',forge:'Find iron for the blacksmith',band:'Stop the new orcs',escort:'Bring the new warriors here safely',family:'Bring the family here safely',horde:'Make the orc camp smaller',recruits:'Train new warriors',hope:'Give the village some hope',herbs:'Find herbs with the witch',iron:'Help the blacksmith’s boy',father:'Sit down with the blacksmith’s boy',scared:'See who is behind the village hall',uncle:'Talk to the boy on the wall',refuge:'See who is in the cellar',patrol:'Find out what the orcs are planning'};
+const NAMES={cattle:'Orcs robbed the farms',band:'New orcs are on the road',escort:'New warriors need a safe way here',patrol:'The orcs are planning something',wounded:'The healers need help',family:'A family is alone on the road',siege:'The orcs are coming tonight',
+ griffin:'A griffin is taking the cows',dragon:'The dragon is hungry',missing:'They never came back from the mountain',forge:'The blacksmith has no iron',herbs:'The witch is out of herbs',witch:w=>w.witch.afraid&&w.witch.at==='home'?'The witch is afraid to go out':'The witch did not come home',hungry:'There is bread for one more day',refuge:'A light is burning under the shop',scared:'Somebody is hiding behind the village hall',
+ undead:'The undead are walking home',mine:'Nobody dares to go into the mine',digger:'A miner did not come home',spiders:w=>w.spiders?.at==='The mine'?'Giant spiders live in the mine':'Giant spiders came to the farms',boy:'The blacksmith’s boy is gone',mourn:'They want to kill the dragon',recruits:'Almost nobody is left to guard the wall',hope:'Nobody laughs here anymore',
+ carried:'Orcs took people from the village',horde:'The orc camp is bigger than ever'};
 export const nameOf=(w,id)=>typeof NAMES[id]==='function'?NAMES[id](w):NAMES[id];
 export const sign=(w,id)=>typeof SIGNS[id]==='function'?SIGNS[id](w):SIGNS[id];
 // The person you are visiting tells you about their own problem.
@@ -41,6 +45,6 @@ export const THEIRS={smith:['forge','boy'],witch:['herbs'],healer:['wounded'],ma
 export function news(s,w,ids){
  const since=s.newsAt??w.tick;s.newsAt=w.tick;if((s.turn||0)<8)return '';
  const known=ids.map(id=>sign(w,id)[2]).filter(Boolean);
- const l=w.events.filter(e=>e.t>since&&!/stranger/i.test(e.x)&&!known.some(re=>re.test(e.x))&&!(/undead|stood up/.test(e.x)&&e.t<=(s.sawDead??-1))); // you were there yourself, so it is not news
+ const l=w.events.filter(e=>e.t>since&&!quiet(s,e.x)&&!/stranger/i.test(e.x)&&!known.some(re=>re.test(e.x))&&!(/undead|stood up/.test(e.x)&&e.t<=(s.sawDead??-1))); // you were there yourself, so it is not news
  const e=[...l].reverse().find(e=>e.k==='bad')||[...l].reverse().find(e=>e.k==='good');return e?e.x:'';
 }

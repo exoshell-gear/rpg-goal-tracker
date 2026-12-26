@@ -1,4 +1,5 @@
 // The map. Everything has a place, and it takes time to walk there. One step on the map is one hour on foot. North is up.
+import {has} from './story.js';
 import {saw} from './village.js';
 import {pass,num,dragonMood,log} from './sim.js';
 import {out,whereIs,drop,SIDE} from './roads.js';
@@ -56,12 +57,12 @@ export const REAL_MEET=[
  {kind:(w,p,s)=>s.quest?.id!=='band'&&p.k==='hunt'&&!p.loot&&!p.back&&!p.boy&&p.n>=2,
   text:(w,p)=>`${cap(N(p.n,'orc is','orcs are'))} on the road. They are looking for something to eat, and they have not seen you.`,
   opts:[['Lead them away with a noise',(s,w)=>{const p=find(s,w);if(p)home(p);return 'You throw a stone far away. “Rabbit!” shouts one of them, and they all run after the sound. In the end, they go home hungry.';}],
-        FIGHT('Fight them','orc'),
+        FIGHT('Fight the orcs','orc'),
         ['Let them pass',()=>'You hide behind a rock until they are gone. They keep looking for food.']]},
  {kind:(w,p,s)=>p.k==='undead'&&p.n>0&&s.quest?.id!=='undead',
   text:(w,p)=>p.until?`${cap(N(p.n,'of the undead is','of the undead are'))} standing in the grass, not far from the road. ${p.n===1?'He does':'They do'} not move. It looks like ${p.n===1?'he is':'they are'} waiting for somebody.`:`${cap(N(p.n,'of the undead is','of the undead are'))} walking past you, very slowly. ${p.who==='orc'?`${p.n===1?'He was an orc, and he is':'They were orcs, and they are'} on the way home to the camp.`:`${p.n===1?'He is wearing the armor of the village, and he is':'They are wearing the armor of the village, and they are'} on the way home.`}`,
   opts:[['Hang a lamp in a tree and leave',(s,w)=>{const p=find(s,w);if(p){w.undead=Math.max(0,w.undead-p.n);w.out=out(w).filter(q=>q!==p);log(w,'good','A stranger hung a lamp in a tree for the dead, and they stayed there.');}return 'They turn their heads. Then they walk to the light and stand around it, and they wait for somebody to open the door. They will not go any further.';}],
-        FIGHT('Fight','undead'),
+        FIGHT('Fight the undead','undead'),
         ['Walk around them',(s,w)=>{const p=find(s,w);return p?.until?'You walk around them, and they do not turn their heads.':`You walk around them, and they do not turn their heads. They go on to ${p?.who==='orc'?'the orc camp':'Briarwatch'}.`;}]]},
  {kind:(w,p)=>p.k==='team'&&!!w.team.cargo,
   text:(w)=>`${cap(N(w.team.n,'warrior is','warriors are'))} on the road with ${w.team.cargo.what}. It is food for the dragon. Orcs often attack them on the way.`,
@@ -83,7 +84,7 @@ export function real(s,w,from,to){
  // You do not meet the same group again on the same day, and friendly warriors only once while you are out.
  const met=s.metIds??={};for(const k in met)if(w.tick-met[k]>=24)delete met[k];
  const old=p=>met[p.id]!==undefined||s.out&&s.out.friends&&['patrol','chase'].includes(p.k);
- for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&!old(p)&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;met[p.id]=w.tick;if(SIDE[p.k]!=='us')saw(s,w,[p]);if(s.out&&['patrol','chase'].includes(p.k))s.out.friends=true;return {event:'r'+i,text:m.text(w,p)};}}
+ for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&!old(p)&&(SIDE[p.k]!=='dead'||has(s,3))&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;met[p.id]=w.tick;if(SIDE[p.k]!=='us')saw(s,w,[p]);if(s.out&&['patrol','chase'].includes(p.k))s.out.friends=true;return {event:'r'+i,text:m.text(w,p)};}}
  return null;
 }
 export function leave(s,w,to,extra){

@@ -55,6 +55,8 @@ dialog,.setup{font-family:var(--label);font-size:19px}.setup label,.field-label,
 #sky canvas{-webkit-mask:linear-gradient(#0000004d 45%,#000 78%);mask:linear-gradient(#0000004d 45%,#000 78%)}
 
 /* One more? The deeper you are in it, the darker it gets. */
-.warn{transition:color .4s}.w0{color:#7be3a0}.w1{color:#cfe36b}.w2{color:#ffd14f}.w3{color:#ff9a45}.w4{color:#ff5a4d}.smith-line{margin:0 0 14px;font:400 19px/1.35 var(--label);color:#c5d9cd}
+/* One more? The button itself says how close the trouble is, in the same three colors as your health. */
+body .choice.risk{transition:background .4s}body .choice.risk.calm{background:#1f7a48;color:#fff}body .choice.risk.near{background:#e0b13a;color:#1c1503}body .choice.risk.now{background:#b8312a;color:#fff}body .choice.risk:active{background:#fff;color:#07120b;transition-duration:0s}
+.smith-line{margin:0 0 14px;font:400 19px/1.35 var(--label);color:#c5d9cd}
 #sky::after{content:'';position:absolute;inset:0;background:radial-gradient(130% 90% at 50% 40%,#0000 20%,#1a0303 100%);opacity:0;transition:opacity .9s}[data-heat='1'] #sky::after{opacity:.35}[data-heat='2'] #sky::after{opacity:.6}[data-heat='3'] #sky::after{opacity:.85}[data-heat='4'] #sky::after{opacity:1;background:radial-gradient(130% 90% at 50% 40%,#1a030399 0%,#3a0505 100%)}
 .purse span:first-child{color:var(--gold)}

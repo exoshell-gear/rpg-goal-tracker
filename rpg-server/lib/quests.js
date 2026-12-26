@@ -1,6 +1,7 @@
 import {lay} from './dead.js';
 // Quests are real problems in the world. Nothing here invents a problem: "when" asks the world if it is true right now.
 // Every line the player reads is written here by hand. Edit freely: plain words, full sentences, no drama.
+import {ready} from './story.js';
 import {MINE} from './mine.js';
 import {trophy} from './trophies.js';
 import {foodDays,orcDays,freeCaptive,feed,mood,log,num,kill} from './sim.js';
@@ -88,20 +89,20 @@ export const QUESTS={
   end:'Nobody in the village sleeps that night, but everybody is alive in the morning. Someone puts a loaf of warm bread in your hands. Nobody lets you pay for it.',
   over:'The night is over. Whatever the orcs wanted to do, they have done it, and the village is still here.'},
  mine:MINE,
- cattle:{who:'farmer',title:'Stolen in the night',goal:'Get the cows and the food back from the orcs',gold:30,xp:70,
-  when:w=>!!w.stolen&&w.stolen.cows>0&&w.tick-w.stolen.since<60,weight:()=>6,
-  open:w=>[`“Orcs robbed us last night,” he says. “They took ${cow(w.stolen.cows)} and a lot of food. That food was for the village, and for the dragon too. Get it back before they eat it, and we will pay you 30 gold.”`],
+ cattle:{who:'farmer',title:'Orcs robbed the farms',goal:'Get the food back from the orcs',gold:30,xp:70,
+  when:w=>!!w.stolen&&(w.stolen.food>0||w.stolen.cows>0)&&w.tick-w.stolen.since<60,weight:()=>6,
+  open:()=>['“Orcs robbed us last night,” he says. “They took a lot of food, and it was for the whole village. Get it back before they eat it, and we will pay you 30 gold.”'],
   before:'stolen by orcs',after:'back at the farm',
   stages:[[
-   {id:'trail',label:'Follow the cow tracks',how:'wits',tier:0,at:'The woods',go:'Cows are easy to follow. You walk along the deep tracks into the woods.',win:'You find them in a small valley. The cows are eating grass, and three orcs are sitting around a fire and eating.',lose:'The tracks lead you into a swamp. An orc is waiting there, and he hits you before you see him.',next:1},
-   {id:'short',label:'Take a shortcut past the orcs',how:'might',tier:1,at:'The woods',go:'The orcs have to go around the hill with the cows. You climb straight over it, as fast as you can.',win:'You reach the other side first, and you hide. Three orcs arrive with the cows. They make a fire and sit down to eat.',lose:'You slip near the top and slide all the way down over sharp rocks.',next:1}
+   {id:'trail',label:'Follow their tracks',how:'wits',tier:0,at:'The woods',go:'They have pulled heavy bags behind them, and that is easy to follow. You walk along the tracks into the woods.',win:'You find them in a small valley. Three orcs are sitting around a fire, and the bags are lying behind them.',lose:'The tracks lead you into a swamp. An orc is waiting there, and he hits you before you see him.',next:1},
+   {id:'short',label:'Take a shortcut past the orcs',how:'might',tier:1,at:'The woods',go:'The orcs have to carry the bags around the hill. You climb straight over it, as fast as you can.',win:'You reach the other side first, and you hide. Three orcs arrive with the bags. They make a fire and sit down to eat.',lose:'You slip near the top and slide all the way down over sharp rocks.',next:1}
   ],[
-   {id:'stampede',label:'Make the cows run over the orcs',how:'wits',tier:1,at:'The woods',go:'You get behind the cows, take a deep breath, and scream as loud as you can.',win:w=>{kill(w,3);return 'The cows run straight through the fire and over the orcs. Then they keep running, all the way home. You can hardly keep up.';},lose:'The cows look at you and keep eating. The orcs do not. One of them throws a rock that hits you on the head.'},
-   {id:'fight',label:'Attack the three orcs',how:'might',tier:1,at:'The woods',go:'You run at the fire before they can pick up their weapons.',win:w=>{kill(w,3);return 'It is over quickly. You tie the cows together with a rope and lead them home.';},lose:'Two of them grab you while the third one hits you. You break free and run.'},
-   {id:'quiet',label:'Lead the cows away while the orcs eat',how:'wits',tier:0,at:'The woods',go:'The orcs are busy fighting over the food. You take the first cow by the rope and walk.',win:'The other cows follow the first one. When the orcs look up, there is nothing left but grass.',lose:'The last cow has a bell around its neck, and it rings. The orcs hear it, and one of them hits you.'}
+   {id:'stampede',label:'Roll a big stone into their camp',how:'might',tier:1,at:'The woods',go:'Above the fire, there is a stone as big as a barrel. You put your back against it and push.',win:w=>{kill(w,3);return 'The stone rolls through the fire and over the orcs, and it does not stop for anybody. You only have to pick up the bags.';},lose:'The stone does not move, but the orcs hear you. One of them throws a rock that hits you on the head.'},
+   {id:'fight',label:'Attack the three orcs',how:'might',tier:1,at:'The woods',go:'You run at the fire before they can pick up their weapons.',win:w=>{kill(w,3);return 'It is over quickly. You put the bags on your back and carry them home.';},lose:'Two of them grab you while the third one hits you. You break free and run.'},
+   {id:'quiet',label:'Take the food while the orcs eat',how:'wits',tier:0,at:'The woods',go:'The orcs are busy fighting over a ham. You take the first bag and walk.',win:'You come back for the second bag, and then for the third one. When the orcs look up, there is nothing left but grass.',lose:'The last bag has a hole. Apples roll through the camp. The orcs look at the apples, and then one of them hits you.'}
   ]],
-  done:w=>{const c=w.stolen?.cows||2;w.cattle+=c;w.food+=Math.round((w.stolen?.food||20)*.6);w.orcs.food=Math.max(0,w.orcs.food-c*20);w.stolen=null;log(w,'good','A stranger brought the stolen cattle back to the farms.');},
-  end:'You bring the cows back to the farm. The farmer counts the cows twice, because he cannot believe it. His daughter has already given one of them your name.',
+  done:w=>{w.cattle+=w.stolen?.cows||0;w.food+=Math.round((w.stolen?.food||20)*.8);w.orcs.food=Math.max(0,w.orcs.food-(w.stolen?.cows||0)*20-20);w.stolen=null;log(w,'good','A stranger brought back what the orcs had stolen from the farms.');},
+  end:'You bring the food back to the farm. The farmer counts the bags twice, because he cannot believe it. His daughter gives you an apple. She has already bitten into it.',
   over:'It is too late. The orcs have already eaten what they stole.'},
  herbs:{who:'witch',title:'No herbs, no potions',goal:'Help the witch bring home enough herbs',gold:25,xp:70,
   when:w=>w.witch.at==='home'&&!w.witch.afraid&&(w.witch.near<5||w.witch.herbs<3)&&w.tick%24<20,weight:w=>w.shop.potion<3?6:4,
@@ -163,7 +164,7 @@ export const QUESTS={
   end:w=>'You bring everything to the wizard. He looks into your bag and nods. '+({'glowing mushrooms':'The next morning, two of the wounded warriors are back on their feet.','ash from a battlefield':'He throws the ash into the fire, and he looks at the smoke for a long time. That night, fewer of the undead get up.','orc teeth':'In the evening, a terrible smell goes over the woods. No orc will come near the village for two days.','crystals from the mine':'“Now the shop will have good potions again,” he says.'}[w.wizard.last]||''),
   over:'The wizard does not need it anymore.'},
  patrol:{who:'mara',title:'Eyes on the woods',goal:'Find out what the orcs are doing',gold:20,xp:50,
-  when:w=>w.orcs.n>=26&&w.orcs.n<38,weight:()=>1,
+  when:(w,s)=>w.orcs.n>=(s?.player?.stage===1?10:26)&&w.orcs.n<38,weight:()=>1,
   open:w=>[`“It is quiet today, and that worries me,” she says. “There are orcs in the woods. They have no food of their own, so sooner or later they come for ours. Find out what they are doing, and I will pay you 20 gold.”`],
   before:'nobody knew their plans',after:'the village is ready',
   stages:[[
@@ -182,5 +183,6 @@ for(const [k,v] of Object.entries(ASK))QUESTS[k].ask=v;
 function truth(w,s){return w.mystery?.cause==='dragon'?'Near the top of the mountain you find three burned shields and no bodies. The dragon ate them. She must be starving, because she has never done that when she was fed.':'Halfway up, the ground is covered with broken arrows. Orcs attacked them here and stole the food that was meant for the dragon.';}
 
 // Only quests that come from something that really happened in the world are offered. These two did not.
-export const GONE=new Set(['wizard','exes']);
-export const offered=id=>!GONE.has(id);
+export const GONE=new Set(['wizard','exes','stormy','iron','father','uncle']);
+// A new hero does not see every kind of trouble on the first day.
+export const offered=(id,s)=>!GONE.has(id)&&(!s||ready(s,id));
