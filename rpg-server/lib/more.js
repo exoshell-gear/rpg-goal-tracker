@@ -136,7 +136,7 @@ export const MORE={
    A('guardn','Walk with the family and keep watch','wits',1,'The south road','It is still a long way, and the sun is going down. You walk ahead with a light.',['You see the two orcs early enough to lead the wagon around them. You tell the children that it is a shortcut, so that they are not afraid. Before dark, you reach the village.'],'Two orcs hear the goat. You chase them away, but one of them cuts your arm.')
   ]],
   done:w=>{w.newcomers=null;w.folk+=2;mood(w,4);log(w,'good','A stranger helped a family that wanted to live in Briarwatch.');},
-  end:T(['They only have 15 gold, and they want you to take it. A week later there is a new curtain in a window that was dark for a long time.','The little boy gives you his wooden sword. “You need it more than me,” he says. The next day you see the goat on the roof of the village hall.'],'e'),
+  end:T(['They only have 15 gold, and they want you to take it. The next day there is a new curtain in a window that was dark for a long time.','The little boy gives you his wooden sword. “You need it more than me,” he says. The next day you see the goat on the roof of the village hall.'],'e'),
   over:'The road is empty. There are fresh wheel tracks, and they lead to the village. They made it without you.'},
  stormy:{who:'farmer',title:'After the storm',goal:'Find the cows that ran away in the storm',gold:25,xp:65,shuffle:true,
   when:w=>!!w.strays,weight:()=>5.6,ask:['Find the cattle that ran from the storm','“The thunder broke the fence, and the cows are gone!” says a farmer.'],

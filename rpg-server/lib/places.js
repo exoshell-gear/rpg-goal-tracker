@@ -35,7 +35,7 @@ export const MEET=[];
 // Real groups that are walking around right now. If one of them is near your road, you meet it.
 const N=(n,one,many)=>n===1?'one '+one:num(n).toLowerCase()+' '+many,cap=t=>t[0].toUpperCase()+t.slice(1);
 const find=(s,w)=>out(w).find(p=>p.id===s.metParty);
-const spotted=(w,me)=>out(w).filter(p=>p!==me&&SIDE[p.k]==='orc').map(p=>`${cap(N(p.n,'orc','orcs'))} ${p.n===1?'is':'are'} ${whereIs(p)}`);
+const spotted=w=>{const at={};for(const p of out(w))if(SIDE[p.k]==='orc'&&p.n>0)at[whereIs(p)]=(at[whereIs(p)]||0)+p.n;return Object.entries(at).map(([x,n])=>`${cap(N(n,'orc','orcs'))} ${n===1?'is':'are'} ${x}`);};
 // Every group on the road is really there. You hear who they are, where they are going, and what your choice changed.
 const goal=p=>MAP[spot(p.path?.at(-1)||'')]?p.path.at(-1).replace(/^The /,'the '):'';
 const home=p=>{p.back=true;p.path=['The orc camp'];p.wait=0;p.stay=0;};
@@ -79,7 +79,10 @@ export const eventOf=e=>typeof e==='string'?REAL_MEET[Number(e.slice(1))]:MEET[e
 export function real(s,w,from,to){
  const a=MAP[spot(from)],b=MAP[spot(to)],L=(b.x-a.x)**2+(b.y-a.y)**2||1;
  const near=p=>{const t=Math.max(.15,Math.min(1,((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/L));return Math.hypot(a.x+t*(b.x-a.x)-p.x,a.y+t*(b.y-a.y)-p.y)<.45;};
- for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;return {event:'r'+i,text:m.text(w,p)};}}
+ // You do not meet the same group again on the same day, and friendly warriors only once while you are out.
+ const met=s.metIds??={};for(const k in met)if(w.tick-met[k]>=24)delete met[k];
+ const old=p=>met[p.id]!==undefined||s.out&&s.out.friends&&['patrol','chase'].includes(p.k);
+ for(const [i,m] of REAL_MEET.entries()){const p=out(w).find(p=>p.id!==s.metParty&&!old(p)&&near(p)&&m.kind(w,p,s));if(p){s.metParty=p.id;met[p.id]=w.tick;if(s.out&&['patrol','chase'].includes(p.k))s.out.friends=true;return {event:'r'+i,text:m.text(w,p)};}}
  return null;
 }
 export function leave(s,w,to,extra){

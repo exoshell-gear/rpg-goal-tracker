@@ -2,6 +2,8 @@
 import {partOf} from './places.js';
 const NIGHT=w=>partOf(w)==='Night',DAY=w=>['Morning','Afternoon'].includes(partOf(w));
 const RULES=[
+ [w=>w.weather!=='clear'&&!DAY(w),/They are looking at the stars\./,'They are looking up, but there are no stars tonight.'],
+ [w=>w.tick%24>=20||w.tick%24<5||w.weather!=='clear',/ out on the south road, and you can see very far\./,' out on the south road.'],
  [DAY,/There is a line of torches on the hills\. A scout counts them twice\./,'There is a cloud of dust on the south road. A scout has counted the orcs twice.'],
  [DAY,/From the wall you can see torches in the woods, a long line of them\./,'From the wall you can see orcs between the trees, a long line of them.'],
  [DAY,/There is a boy on the wall tonight/,'There is a boy on the wall today'],

@@ -27,12 +27,14 @@ import {asks,giver,giverOf} from './givers.js';
 import {pages} from './pages.js';
 import {real,inVillage,spot,far,partOf,leave,arriveAt,walk,meeting,eventOf,MAP,clock} from './places.js';
 import {plain} from './price.js';
+// The new orcs are a big group, so only a few of them come after you.
+const chaseOf=n=>n===1?'One of the orcs comes after you. The others stay on the road and laugh.':`${word(n)} of the orcs come after you. The others stay on the road and laugh.`;
 import {trophy} from './trophies.js';
 import {BATTLES,after} from './battles.js';
 import {makeFight,makeBoss,view,round,runAway,settle} from './fight.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B94',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B95',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
@@ -57,7 +59,8 @@ export function upgrade(s){{const p=s.player,min=75*(p.level||1)*((p.level||1)-1
 const problems=(s,w)=>{const seen=new Set();return Object.keys(SIGNS).filter(id=>open_(s,w,id)&&!(id==='patrol'&&open_(s,w,'siege'))).map(id=>[id,QUESTS[id].weight(w)-((s.played||[]).includes(id)?3:0)+(id==='spiders'&&!s.nestSeen?5:0)]).sort((a,b)=>b[1]-a[1]).map(([id])=>id).filter(id=>!seen.has(sign(w,id)[1])&&seen.add(sign(w,id)[1]));};
 const onBoard=(s,w)=>{let l=problems(s,w);if(rookie(s)){const easy=l.filter(id=>!deadly(w,id));l=easy.length?easy:l;}l=l.slice(0,(s.hubs??99)<4?2:3);if(l.length)return l;
  // A problem that is still there is a problem, even if you have just tried to help with it. Only the last one has to wait.
- const last=s.recent.at(-1)?.id;return Object.keys(SIGNS).filter(id=>id!==last&&offered(id,s)&&QUESTS[id].when(w,s)).sort((a,b)=>QUESTS[b].weight(w)-QUESTS[a].weight(w)).slice(0,2);};
+ // But when you have solved it, it stays solved for a while.
+ const last=s.recent.at(-1)?.id,solved=id=>s.recent.some(r=>r.id===id&&r.done&&w.tick-r.t<r.wait);return Object.keys(SIGNS).filter(id=>id!==last&&!solved(id)&&offered(id,s)&&QUESTS[id].when(w,s)).sort((a,b)=>QUESTS[b].weight(w)-QUESTS[a].weight(w)).slice(0,2);};
 // The village. It always looks the same: what you can do, who needs help, and at most a line or two about what is going on.
 // If there is a longer story to tell first, it gets its own page.
 function hub(s,w,before=[]){
@@ -88,7 +91,7 @@ function arrive(s,w,before,only,talked){
  return show(s,w,[...before,text],{fresh:true,offer:!acc});
 }
 // How long until the same job may come back, in game hours. Small jobs stay away much longer.
-const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:1,griffin:72,spiders:72};WAIT.herbs=480;
+const WAIT={patrol:1440,wizard:336,herbs:72,witch:3,band:240,escort:168,exes:240,father:96,uncle:360,scared:200,refuge:200,hope:96,stormy:140,horde:72,recruits:72,family:96,undead:1,griffin:72,spiders:72};WAIT.herbs=480;WAIT.wounded=96;
 const waits=(id,least=12)=>Math.max(least,['patrol','wizard','herbs','family','exes','father'].includes(id)?WAIT[id]:0);
 const REAL=(s,w)=>Object.entries(QUESTS).some(([id,q])=>!['patrol','wizard'].includes(id)&&offered(id,s)&&q.when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait));
 const open_=(s,w,id)=>offered(id,s)&&QUESTS[id].when(w,s)&&!s.recent.some(r=>r.id===id&&w.tick-r.t<r.wait);
@@ -215,7 +218,7 @@ function greedTurn(s,w,random,id){
 const NESTOPTS=[['one','Cut one more of them free'],['stop','Crawl back into the dark']];
 function doIt(s,w,random,pick,lead){
  if(pick.lair)return enter(s,w,pick.lair,lead);
- const c=s.quest,go=say(pick.go,w,s,c);
+ const c=s.quest,wait=!c.trouble&&!QUESTS[c.id].scenes&&/at night/.test(String(say(pick.label,w,s,c)))?clock(w,'at night'):null,go=say(pick.go,w,s,c);if(wait)lead=[...lead,wait];
  if(c.id==='spiders'&&pick.id==='free'&&manyPrey(w)){c.went=true;c.greed={act:'free',nest:true,heat:heat(c.heat||0,random(20))};return show(s,w,[...lead,go,...cutOne(w,c,c.greed.heat)],{step:{kind:'greed',act:'free',opts:NESTOPTS,stake:stakes('You are still hidden','If they hear you, all of them come down.',c.greed.heat)},place:s.pos});}
  const G=greedy(c,pick);if(G){pick.cost?.(s,w);c.went=true;c.greed={act:pick.id,n:0,heat:0};return show(s,w,[...lead,c.id==='wizard'||c.id==='witch'||c.id==='herbs'||c.id==='iron'?go:'',G.first],{step:{kind:'greed',act:pick.id,opts:greedOpts(G),stake:greedStakes(c.id+'/'+pick.id,0,0,G)},place:s.pos});}
  // Some choices lead to a real fight, and so does standing up to whoever is chasing you.
@@ -270,7 +273,7 @@ function act(s,w,random,sure,lead=[]){
  if(a.fail!==undefined){c.stage=a.fail;a.fx?.(w,s,c);if(q.scenes?.[a.fail])text.push(say(q.scenes[a.fail],w,s,c));return show(s,w,text,{lastRoll,place});} // some mistakes only cost you something, and the story goes on
  if(options(s,w).length){
   if(!q.noChase&&chased(text.find(t=>chased(t,harm))||'',harm)){
-   c.trouble=true;c.orcs=howManyOrcs(text.at(-1));return show(s,w,[...text,danger(c.orcs,c.seed+(c.rolls||0))],{lastRoll,place});}
+   c.trouble=true;c.orcs=howManyOrcs(text.at(-1));return show(s,w,[...text,c.id==='band'?chaseOf(c.orcs):danger(c.orcs,c.seed+(c.rolls||0))],{lastRoll,place});}
   return show(s,w,/one more time\.$/.test(text.at(-1))?text:[...text,bridge(c)],{lastRoll,place});
  }
  if(q.fail)return failed(s,w,[...text,c.id==='siege'?giveUp(w,s,c):'You have tried everything you can think of.'],{lastRoll});
@@ -367,7 +370,7 @@ function wild(s,w,random,d,id){
  if(d.at==='soup')return soupTurn(s,w,random,d,id);
  if(d.at==='real'){const e=eventOf(d.event)?.opts[Number(id.slice(1))];if(!e)return onward(s,w,['They are gone.']);if(e.fight){const p=(w.out||[]).find(p=>p.id===s.metParty);if(!p||p.n<1)return onward(s,w,['They are gone.']);const x=wildStart(s,w,e.fight,[],Math.min(p.n,4));x.state.fight.party=p.id;return x;}const t=typeof e[1]==='function'?e[1](s,w):e[1];e[2]?.(s,w);gainXp(s.player,6);return onward(s,w,[t]);}
  if(d.at==='dead'){const b=bodiesNear(w,place);if(id==='bury'&&b){bury(w,b);s.sawDead=w.tick;gainXp(s.player,15);return onward(s,w,['You take a shovel from a broken cart and start to dig. It takes a long time. At the end you say something, because somebody should.']);}return onward(s,w,[PASS_BY(b?b.us+b.orc:1)]);}
- if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(p.play==='fish')return fishNext(s,w,{n:0,bad:0},[X.FISH.start[s.fish?1:0]]);if(p.play==='soup'){s.player.hp=Math.min(s.player.maxHp,s.player.hp+4);return show(s,w,[X.SOUP.first],{step:{kind:'wild',at:'soup',n:1,heat:0,opts:SOUPOPTS,stake:SOUPSTAKE(1,0)},place});}if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You take a deep breath.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
+ if(d.at==='thing'){const t=X.THINGS.find(t=>t.id===d.id),p=t.opts[Number(id.slice(1))];if(p.play==='fish')return fishNext(s,w,{n:0,bad:0},[X.FISH.start[s.fish?1:0]]);if(p.play==='soup'){s.player.hp=Math.min(s.player.maxHp,s.player.hp+4);return show(s,w,[X.SOUP.first],{step:{kind:'wild',at:'soup',n:1,heat:0,opts:SOUPOPTS,stake:SOUPSTAKE(1,0)},place});}if(!p.how){return onward(s,w,[p.win(s,w)]);}return show(s,w,[p.how==='might'?'You use all of your strength.':p.how==='wits'?'You take your time.':'You try to look friendly.'],{wildroll:{id:t.id,opt:Number(id.slice(1)),label:p.label},place});}
  if(d.at==='hoard'){const h=X.HOARDS.find(h=>h.id===d.id),have=d.gold??d.n*7;
   if(id==='stop'){s.player.gold+=have;gainXp(s.player,5*d.n);return onward(s,w,[h.out,`You keep all of it. That is ${have} gold.`]);}
   if(random(20)<=RISK[d.heat]){const n=Math.floor(have/2);s.player.gold+=n;const foe=h.foe==='griffin'&&s.player.level<4?'imp':h.foe;return wildStart(s,w,foe,[foe===h.foe?h.bad:'The branch breaks, and you fall out of the tree. Half of the gold stays up there. Three imps are already going through your bag.',`You still have ${n} gold of it.`],foe===h.foe?h.count:3);}
@@ -402,7 +405,7 @@ function wildNext(s,w,first){
 const count=(s,k)=>{(s.foes??={})[k]=(s.foes[k]||0)+1;if(Object.values(s.foes).reduce((a,b)=>a+b,0)>60)for(const x in s.foes)s.foes[x]=Math.round(s.foes[x]/2);};
 function wildStart(s,w,k,lead,n=1,x={}){s.fight=k==='captain'?makeBoss(s,'captain'):makeFight(s,w,{kind:k,n,tough:k==='orc'?4:0});s.fight.wild=true;if(s.strong){s.strong=false;s.fight.power=true;lead=[...lead,'You still feel strong from the soup.'];}return show(s,w,[...lead,s.fight.intro],{...x,fight:true,place:X.WHERE[s.out.to]});}
 function wildRoll(s,w,random){
- if(s.pending.foe){const {foe,n}=s.pending,die=random(20),won=die===20||die!==1&&die>=(foe==='captain'?13:9)-Math.floor((s.player.skills?.wits||0)/2),t=X.fresh(s,(won?'sy':'sn')+foe,X.sneaked[foe][won?0:1]);if(won)gainXp(s.player,8);const lastRoll={roll:die};return won?onward(s,w,[t],{lastRoll}):wildStart(s,w,foe,[t],n,{lastRoll});}
+ if(s.pending.foe){const {foe,n}=s.pending,die=random(20),won=die===20||die!==1&&die>=(foe==='captain'?13:9)-Math.floor((s.player.skills?.wits||0)/2),big=foe==='spider'&&n===1,t=X.fresh(s,(won?'sy':'sn')+foe+(big?'1':''),(big?X.BIG:X.sneaked[foe])[won?0:1]);if(won)gainXp(s.player,8);const lastRoll={roll:die};return won?onward(s,w,[t],{lastRoll}):wildStart(s,w,foe,[t],n,{lastRoll});}
  const d=s.pending,p=X.THINGS.find(t=>t.id===d.id).opts[d.opt],die=random(20),need_=Math.max(2,[10,13,16][p.tier]-(s.player.skills?.[p.how]||0)-Math.min(3,Math.floor((s.player.level-1)/3))),won=die===20||die!==1&&die>=need_,x={lastRoll:{roll:die}};
  if(won){gainXp(s.player,8+4*p.tier);return onward(s,w,[p.win(s,w)],x);}
  if(p.harm){s.player.hp=Math.max(0,s.player.hp-softer(s,Math.round(s.player.maxHp*.09*p.harm)+1));if(s.player.hp<=0){s.out=null;return show(s,w,[p.lose,'You try to get up, but your legs do not listen anymore. Then everything goes dark.'],{...x,end:'failed',place:s.pos});}}
@@ -430,8 +433,8 @@ function restXp(s,n){const c=s.quest,xp=n*REST_XP;if(gainXp(s.player,xp)&&c)c.up
 function complete(s,w,text,x){
  if(s.quest.laid){restXp(s,s.quest.laid);s.quest.laid=0;}
  const q=QUESTS[s.quest.id],p=s.player;const c=s.quest;q.done(w,s,c);remember(s,c,'helped',w);const gold=Math.round((c.gold??q.gold)*(cls(s)==='Merchant'?1.25:1))+(x.best&&(c.gold??q.gold)>=20?10:0)+(c.extra||0),xp=Math.round(q.xp*(s.turn-(c.t0??-99)<=5?.6:1));s.wins=(s.wins||0)+1;s.deeds=[...(s.deeds||[]),{title:c.title||say(q.title,w,s,c),goal:c.goal}].slice(-40);p.gold+=gold;const up=gainXp(p,xp);if(q.heal)p.hp=Math.min(p.maxHp,p.hp+q.heal);
- s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:WAIT[s.quest.id]||8});
- return show(s,w,[...text,say(giverOf(c)?.end||q.end,w,s,c)],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp:xp+(c.restXp||0),level:up||c.up?p.level:undefined}});
+ const end=ending(w,text,say(giverOf(c)?.end||q.end,w,s,c));s.recent=s.recent.filter(r=>w.tick-r.t<r.wait);s.recent.push({id:s.quest.id,t:w.tick,wait:Math.max(24,WAIT[s.quest.id]||0),done:true});
+ return show(s,w,[...text,end],{...x,end:'completed',victory:{title:c.title||q.title,goal:c.goal,before:say(q.before,w,s,c),after:say(q.after,w,s,c),gold,xp:xp+(c.restXp||0),level:up||c.up?p.level:undefined}});
 }
 // You lost, but what you did still counts.
 function done_(c,w){const n=c.killed||0;if(!n)return '';const N=word(n);if(c.foe==='spider'){const left=w.spiders?.n||0;return `But ${N.toLowerCase()} of them ${n===1?'is':'are'} dead because of you${left?`, and only ${word(left).toLowerCase()} ${left===1?'is':'are'} left`:''}.`;}return c.foe==='orc'?`But ${N.toLowerCase()} ${n===1?'orc':'orcs'} will never hurt anybody again, because of you.`:c.foe==='undead'?`But ${N.toLowerCase()} of the undead can rest now, because of you.`:'';}
@@ -448,6 +451,8 @@ const healPrice=s=>Math.max(2,Math.ceil((s.player.maxHp-s.player.hp)*.8));
 const WITCH_PRICE=6;
 function withWitch(s,w){const c=s.quest,a=s.pending;if(!['choice','end'].includes(a?.type))return false;if(s.talk)return s.talk.who==='witch';if(!c||a.type!=='choice')return false;
  return c.id==='herbs'||c.id==='exes'&&(c.from==='witch'?!c.went:c.went)||c.id==='witch'&&c.stage==='talk'||w.witch.at==='home'&&s.pos==='The enchanted forest';}
+// The end of a story often says “that night” or “the next day”, and then it really is.
+function ending(w,text,end){const t=[...text,end].join(' '),h=w.tick%24;if(/next (day|morning)|in the morning/i.test(t)&&!/that night/i.test(end)&&h>=6&&h<=11)pass(w,24-h+8);else clock(w,t);return end;}
 function later(w,text){if(/By (the )?evening|By noon/.test(text)){while(partOf(w)!=='Evening')pass(w,1);return true;}if(/That night|[Tt]he next (day|morning)/.test(text)){clock(w,text);return true;}if(/Then it is morning/.test(text))clock(w,text);return false;}
 export function town(s,w){
  const a=s.pending,p=s.player;if(a?.type==='roll'||a?.type==='fight'||a?.status==='failed')return null;const home=inVillage(s.pos||'Briarwatch')&&!(a?.type==='step'&&a.kind!=='between'),hurt=p.hp<p.maxHp;
@@ -458,15 +463,17 @@ export function town(s,w){
 const unit=(w,id,k,price,left=w.shop[k])=>left<=1&&['minor','ration'].includes(id)?Math.ceil(price*1.5):price;
 // What one, two, three... of them cost together, as many as the shop has and you can carry.
 function totals(w,p,id,k,price){const max=Math.min(9,w.shop[k],['minor','greater'].includes(id)?Math.max(0,room(p,id)):9),l=[];let sum=0;for(let i=0;i<max;i++){sum+=unit(w,id,k,price,w.shop[k]-i);l.push(sum);}return l;}
+// What you have already read does not come back when you drink or buy something. It only stays when you still have to answer it.
+function reread(s){const t=s.pending?.type,stay=['step','offer'].includes(t)&&s.pending?.kind!=='arrive'&&s.pending?.at!=='next'||s.quest?.trouble||s.talk?.next;return stay?(s.history.at(-1)?.narration||[]).slice(s.quest?.trouble?-2:0).map(x=>x.replace(/ ?You are badly hurt[^“]*?(would help you now|can help you)\./,'')).filter(Boolean).slice(s.quest?.trouble?-1:0):[];}
 function service(s,input,w){
  if((input.shop&&input.shop!=='witch'||input.heal)&&s.talk)s.talk=null; // you have left the house you were in
  const t=town(s,w),p=s.player;if(!t)throw Error('Finish what you are doing first.');let text;
- if(input.shop==='witch'){if(!t.witch||t.witch.full||p.gold<WITCH_PRICE)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.talk?TALKS[s.talk.who].place:s.place,note:t.witch?.full?'You cannot carry any more potions. You have to drink one first.':p.gold<WITCH_PRICE?'You do not have enough gold for that.':'The witch has no potion for you right now.'});p.gold-=WITCH_PRICE;p.items.minor++;w.witch.herbs=Math.max(0,w.witch.herbs-1);text='The witch gives you a healing potion.';}
- else if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(g?.full)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.place,note:'You cannot carry any more potions. You have to drink one first.'});if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.place,note:'The shopkeeper shakes his head. Someone else was faster, or it costs more now.'});const many=g.kind==='gear'?1:Math.max(1,Math.min(9,Math.floor(Number(input.qty)||1))),cost=g.kind==='gear'?g.price:g.prices[many-1];if(cost===undefined||p.gold<cost)return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,place:s.place,note:'The shopkeeper shakes his head. He does not have that many, or it costs more now.'});
+ if(input.shop==='witch'){if(!t.witch||t.witch.full||p.gold<WITCH_PRICE)return show(s,w,reread(s),{keep:true,again:true,place:s.talk?TALKS[s.talk.who].place:s.place,note:t.witch?.full?'You cannot carry any more potions. You have to drink one first.':p.gold<WITCH_PRICE?'You do not have enough gold for that.':'The witch has no potion for you right now.'});p.gold-=WITCH_PRICE;p.items.minor++;w.witch.herbs=Math.max(0,w.witch.herbs-1);text='The witch gives you a healing potion.';}
+ else if(input.shop){const g=t.shop?.find(x=>x.id===input.shop),[,k]=GOODS.find(x=>x[0]===input.shop)||[];if(g?.full)return show(s,w,reread(s),{keep:true,again:true,place:s.place,note:'You cannot carry any more potions. You have to drink one first.'});if(!g||!g.stock||p.gold<g.price||g.kind==='gear'&&g.owned)return show(s,w,reread(s),{keep:true,again:true,place:s.place,note:'The shopkeeper shakes his head. Someone else was faster, or it costs more now.'});const many=g.kind==='gear'?1:Math.max(1,Math.min(9,Math.floor(Number(input.qty)||1))),cost=g.kind==='gear'?g.price:g.prices[many-1];if(cost===undefined||p.gold<cost)return show(s,w,reread(s),{keep:true,again:true,place:s.place,note:'The shopkeeper shakes his head. He does not have that many, or it costs more now.'});
   p.gold-=cost;w.shop[k]-=many;if(g.kind==='gear')p.gear[g.id]=true;else p.items[g.id]+=many;text=`The shopkeeper takes ${cost} gold and puts it on the counter for you: ${many>1?word(many).toLowerCase()+' '+(g.id==='ration'?'pieces of food':g.id==='greater'?'potions from the wizard':'healing potions'):g.name.toLowerCase()}.${w.shop[k]<=0?` ${many>1?'They were':'It was'} the last ${many>1?'ones':'one'} he had.`:''}`;}
  else if(input.useItem){const g=t.consumables.find(x=>x.id===input.useItem);if(!g)throw Error('You cannot use that right now.');p.items[g.id]--;p.hp=g.id==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+(g.id==='minor'?6:2));text=g.id==='greater'?'You drink the wizard’s potion. A second later, it is as if you were never hurt.':g.id==='minor'?'You drink the witch’s potion. It tastes like grass, but you feel better.':'You sit down and eat something. It helps a little.';}
  else{if(!t.heal||p.gold<t.heal.price)throw Error('You cannot do that right now.');p.gold-=t.heal.price;p.hp=p.maxHp;pass(w,3);text='You lie down in the healing house. The healers clean your wounds and make you rest for a few hours. When you get up, you feel like new.';}
- return show(s,w,s.history.at(-1)?.narration||[],{keep:true,again:true,note:text,place:s.talk?TALKS[s.talk.who].place:s.place});
+ return show(s,w,reread(s),{keep:true,again:true,note:text,place:s.talk?TALKS[s.talk.who].place:s.place});
 }
 const PEOPLE=[['mara','Mara, who is in charge of the village'],['smith','The blacksmith'],['boy','The blacksmith’s boy'],['wolf','The wolf'],['witch','The witch'],['wizard','The wizard'],['healer','The two healers'],['shop','The shopkeeper'],['elves','The high elves'],['dragon','The dragon']];
 function show(s,w,narration,x={}){
@@ -474,7 +481,7 @@ function show(s,w,narration,x={}){
  const p=s.player,q=s.quest;let action;s.turn++;
  if(q?.swap){narration=narration.map(t=>t===q.swap?'It goes wrong again, just like the last time.'+(HURT.test(t)?' And it hurts again.':''):t);q.swap=null;}
  if((q||s.out)&&!x.again&&!x.keep&&!x.end&&!x.fight&&!x.roll&&!x.wildroll&&!x.pack&&!x.offer){const h=hurtLine(s,false);if(h)narration=[...narration,h];}
- if(!x.again)narration=narration.filter(Boolean).map(t=>vary(s,fit(w,introduce(s,t))));
+ if(!x.again)narration=narration.filter(Boolean).map(t=>fit(w,vary(s,fit(w,introduce(s,t)))));
  if(x.end&&x.end!=='failed'&&x.end!=='quiet'||x.end==='quiet'&&!x.place)s.pos=x.end==='completed'||x.end==='quiet'?'Briarwatch':s.pos;
  if(x.step||x.keep&&s.pending?.type==='step'){if(x.step)s.pending={type:'step',...x.step};action={type:'choice',step:true,options:s.pending.opts.map(([id,label])=>({id,label})),...(s.pending.stake?{stake:s.pending.stake}:{})};}
  else if(x.wildroll){s.pending={type:'wildroll',...x.wildroll};action={type:'roll',label:x.wildroll.label};}

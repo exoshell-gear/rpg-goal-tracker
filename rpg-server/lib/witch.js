@@ -133,7 +133,7 @@ export const WITCH={
  end:(w,s,c)=>{const m=mem(s),many=m.helped>1;return {
   who:'The next morning, a small bottle stands in front of the wizard’s door. It says “Thank you”.',
   gold:many?'“You always come when I need help,” she says, and she waves until you are around the corner.':'She thanks you, and she waves until you are around the corner.',
-  guard:'A week later, you see her with a big, shy warrior who carries her basket. She has already taught him the names of all the flowers.',
+  guard:'The next day, you see her with a big, shy warrior who carries her basket. She is teaching him the names of all the flowers.',
   truth:'The next day she smiles at everyone again, as always. But when she sees you, she stops for a second, and the smile is a different one.',
   potions:'“They taste terrible,” she says honestly. For her, that is a big step.',
   promise:'She writes something on the list next to her door. It says: herbs, salt, new boots, and then your name.'}[c.ending];},
