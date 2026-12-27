@@ -10,7 +10,7 @@ export function check(r){
  if(a.type!=='fight'&&CARDS[r.state.t?.at]?.q!=='m-elves')assert(x.split(/\s+/).length<=46,x);JSON.parse(JSON.stringify(r.state));}
 export function move(r,g=0,skill=.35){
  const a=r.scene.action,o=a.options||[],h=Math.random(),hit=h<skill?'perfect':h<.8?'good':'fail',t=r.state.t,f=t.forks?.[t.fork],c=CARDS[t.at];
- if(a.type==='roll')return {auto:true,...(a.skill?{hit}:{})};if(a.type==='fight')return a.potion&&r.scene.character.hp<6?{id:'m:potion'}:{id:'m:'+a.moves[Math.floor(Math.random()*2)].id,hit};
+ if(['roll','balance','fish'].includes(a.type))return {auto:true,...(a.skill||a.type!=='roll'?{hit}:{})};if(a.type==='fight')return a.potion&&r.scene.character.hp<6?{id:'m:potion'}:{id:'m:'+a.moves[Math.floor(Math.random()*2)].id,hit};
  if(a.type==='end')return {id:'return'};if(o.some(x=>x.id==='on')&&Math.random()<.7)return {id:'home'};
  if(f&&c?.type==='path'&&c.mode!=='run'&&!t.dead&&Math.random()<.75)return {id:c.mode==='back'?BACK[f.right]:f.right};
  if(g%3&&o.find(x=>x.id==='one'))return {id:'one'};

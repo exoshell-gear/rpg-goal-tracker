@@ -26,7 +26,7 @@ export const RULES={
    if(at==='beard'&&n===1)return x.replace('They are sitting in their beds.','He is sitting in his bed.');return x;},
   // Only the ones who are alive can talk to you: first the one with the red beard, then the boy, then the big one.
   next:(s,t,at,to)=>to==='ears'&&alive(t)<2||to==='big'&&alive(t)<3?'end':to},
- q3:{goal:'Buy potions from the witch',time:'Morning',luck:[3,5,8],enter:(s,t,at)=>{if(at==='quiet')t.time='Afternoon';}},
+ q3:{goal:'Buy potions from the witch',time:'Morning',luck:[3,5,8],enter:(s,t,at)=>{if(at==='quiet'||at==='huge')t.time='Afternoon';}},
  q4:{goal:'Bring food to the dragon',time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
  q5:{goal:'Find Bram in the woods',time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
  q6:{goal:'Save the village',time:'Night',

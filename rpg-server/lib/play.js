@@ -14,7 +14,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B110',ENGINE=7;
+export const BUILD='B111',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -132,6 +132,7 @@ function go(s,to,x={},deep=0){
   case 'light':{const r=c.rounds||[];return screen(s,t.round?say(flow(r[t.round-1])):text,{type:'roll',label:c.label,skill:light(c,t.round||0)},{...where,...ROLL});}
   case 'fight':case 'boss':return opts([['fight',c.label||'Fight']]);
   case 'path':return path(s,c,where,x,front);
+  case 'follow':return follow(s,c,where,x);
   case 'wrong':wrong(t);return opts(WHERE.map(p=>['p-'+p[0],p[2]]),{text:[...t.puzzle.lines,text].join('\n')});
   case 'game':return game(s,c,text,where,x);
   case 'more':{
@@ -184,11 +185,20 @@ function step(s,c,id,r){
  if(there)t.fork++;else t.fork--;
  return (there?t.fork<t.forks.length:t.fork>=0)?go(s,t.at):go(s,c.b[0]?.to);
 }
+// ---- Follow your senses. There is no wrong way. The first one is where you want to go, and the others are only there because they are beautiful.
+function follow(s,c,w,x){
+ const t=s.t,n=c.b.length;
+ if(!t.near){const left=Array.from({length:n-1},(_,i)=>i+1).filter(i=>!(t.saw||[]).includes(i)&&c.b[i].to);t.near=mix([0,...mix(left).slice(0,2)]);}
+ const sense=t.near.map(i=>c.senses?.[i]).filter(Boolean).join(' '),text=(x.say?x.say+'\n':'')+(t.been?'':flow(c.text||'')+'\n')+sense;
+ return screen(s,text.replaceAll('[name]',s.identity.name),choice(t.near.map(i=>['f'+i,c.b[i].t])),w);
+}
 // ---- Small games
 const TITLE=n=>cap(num(n));
 function game(s,c,text,w,x){
  const t=s.t,p=s.player,say=(l,y)=>screen(s,y||text,choice(l),w);
- if(c.game==='Fishing')return t.round?screen(s,'Something pulls on the line!',{type:'roll',label:'Pull',skill:{...light({label:'Pull'},0),go:'Pull!'}},{...w,...ROLL}):say([['cast','Wait for a fish']]);
+ // These two are played on the page itself. It only tells us if it went well.
+ if(c.game==='Fishing')return screen(s,text,{type:'fish',label:'Wait for a fish'},{...w,...ROLL});
+ if(c.game==='Balancing')return screen(s,text,{type:'balance',label:c.label||'Walk'},{...w,...ROLL});
  if(/^Buy/.test(c.game)){
   const k=/wizard/.test(c.game)?'greater':'minor',free=room(p,k),n=Math.min(free,Math.floor(p.gold/PRICE[k])),l=[];for(let i=1;i<=n;i++)l.push(['buy'+i,`${TITLE(i)} · ${i*PRICE[k]} gold`]);
   return say([...l,['buy0',n?'I do not need any':'Leave']],n?text:text+(free?`\nOne costs ${PRICE[k]} gold, and you do not have that.`:'\nBut your bag is already full.'));}
@@ -201,7 +211,6 @@ function game(s,c,text,w,x){
 }
 function played(s,c,id,r){
  const t=s.t,p=s.player;
- if(id==='cast'){t.round=1;return go(s,t.at);}
  if(id.startsWith('buy')){const k=/wizard/.test(c.game)?'greater':'minor',n=+id.slice(3);gold(s,-n*PRICE[k]);p.items[k]=(p.items[k]||0)+n;return go(s,c.b[0]?.to);}
  if(GAMES.includes(c.game)){
   if(id==='stop'&&!t.g)return go(s,t.from&&card(s,t.from)&&t.from!==t.at?t.from:c.b[1]?.to,{fresh:true});
@@ -263,6 +272,7 @@ export function turn(s,input={},random=rollDie){
  if(!c)return over(s);
  if(id==='fight')return fight(s,c);
  if(c.type==='path')return step(s,c,id,random);
+ if(c.type==='follow'){const i=+id.slice(1);if(i)(t.saw??=[]).push(i);t.near=null;t.been=true;return go(s,c.b[i]?.to);}
  if(c.type==='wrong')return go(s,c.b[id==='p-'+t.puzzle.right?0:1]?.to);
  if(c.type==='game')return played(s,c,id,random);
  if(c.type==='more'){

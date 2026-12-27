@@ -234,6 +234,36 @@ function renderLight(skill,area,after){
   run=false;done=true;calc(n);draw();const e=near(),hit=late===true?'fail':e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');say.textContent=hit;if(after){b.textContent=late===true?'Too slow!':WORD[hit];b.classList.add('done');await sleep(550);after(hit);return}b.style.visibility='hidden';await sleep(850);advance({auto:true,hit})};
  b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after?!skill.lesson||game.story:game.story)press();
 }
+// One line of the story, without a new page.
+const tell=t=>$('storyText').replaceChildren(el('p',t));
+// Balancing: the wind pushes you, the whole page starts to tip over, and you lean to the other side before you fall.
+function renderBalance(a,area){
+ const go=el('button',a.label,'primary');area.append(go);
+ go.onclick=async()=>{
+  const box=$('storyText'),row=el('div',null,'places lean'),here=()=>row.isConnected,GUST=['The wind pushes you to the $.','Your foot slips to the $.','A bird flies past you, and you tip to the $.','The railing shakes. You tip to the $.','A big gust pushes you to the $.'];
+  let side='',answer=null;for(const d of ['left','right']){const b=el('button','Lean '+d,'choice');b.addEventListener('pointerdown',e=>{e.preventDefault();answer?.(d)});b.addEventListener('click',e=>{if(!e.detail)answer?.(d)});row.append(b)}
+  area.replaceChildren(row);box.classList.add('tilt');const tip=(deg,ms)=>{box.style.transitionDuration=ms+'ms';box.style.transform='rotate('+deg+'deg)'};
+  tell('You take the first step.');await sleep(1100);
+  for(let i=0;i<5;i++){
+   if(!here())return;side=i&&Math.random()<.35?side:Math.random()<.5?'left':'right';const ms=[2600,2200,1850,1550,1300][i],k=side==='left'?-1:1;
+   tell((i<4?GUST[Math.floor(Math.random()*4)]:GUST[4]).replace('$',side));tip(9*k,ms);
+   const d=await Promise.race([new Promise(r=>answer=r),sleep(ms)]);answer=null;if(!here())return;
+   if(!d||d===side){tip(26*k,350);tell(d?'That was the wrong side!':'You wait too long!');await sleep(1000);box.classList.remove('tilt');box.style.transform='';advance({auto:true,hit:'fail'});return}
+   tip(0,220);tell(['You take a step.','You stand still, and you breathe.','You are in the middle now.','Only a few more steps.','You jump down on the other side.'][i]);await sleep(i<4?850:1000);
+  }
+  box.classList.remove('tilt');box.style.transform='';if(here())advance({auto:true,hit:'good'})}
+}
+// Fishing: nothing happens for a while, and that is the point. If you pull too early, the fish is gone.
+function renderFish(a,area){
+ const go=el('button',a.label,'primary');area.append(go);
+ go.onclick=async()=>{
+  const b=el('button','Pull','choice light-stop'),CALM=['Nothing happens.','The water is very quiet.','A dragonfly sits down on your fishing rod.','Nothing happens.','A leaf floats by.','You hear the wind in the trees.'],here=()=>b.isConnected;
+  let pull=null,done=false;b.addEventListener('pointerdown',e=>{e.preventDefault();pull?.(true)});b.addEventListener('click',e=>{if(!e.detail)pull?.(true)});area.replaceChildren(b);
+  const wait=ms=>Promise.race([new Promise(r=>pull=r),sleep(ms)]),end=async(t,hit)=>{pull=null;b.style.visibility='hidden';tell(t);await sleep(1300);if(b.isConnected||hit)advance({auto:true,hit})};
+  const n=3+Math.floor(Math.random()*3),fake=1+Math.floor(Math.random()*(n-1)),calm=[...CALM].sort(()=>Math.random()-.5);
+  for(let i=0;i<n;i++){tell(i===fake?'Something touches the line.':calm[i]);if(await wait(1700+Math.random()*1500)){end('You pull too early, and the fish swims away.','fail');return}if(!here())return}
+  tell('It pulls!');if(await wait(1050))end('You pull as hard as you can!','good');else end('You are too slow. It swims away.','fail')}
+}
 let tumble=0,prepared=null;
 // While the player reads what they are about to do, the server throws the die and the story of it gets written.
 function readyRoll(scene){
@@ -261,6 +291,8 @@ function renderAction(){
   if(a.village)renderVillage(a,area);
   else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one'&&a.stake.heat>=0)b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
  }else if(a.type==='fight')renderFight(a,area);
+ else if(a.type==='balance')renderBalance(a,area);
+ else if(a.type==='fish')renderFish(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else if(a.status!=='failed')area.append(el('p',a.outcome,'end-title'));

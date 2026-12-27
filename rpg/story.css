@@ -15,3 +15,6 @@ body.story.playing #game.long-page:not(.in-village) #storyText p{margin-bottom:1
 
 /* What you have to do right now. */
 body.story .quest-goals{margin-top:10px;font-size:22px!important}
+/* On the railing, the text tips over with you. */
+#storyText.tilt{transition:transform 1s ease-in;transform-origin:50% 100%}
+body.story .lean button{min-height:84px;justify-content:center;text-align:center;font-size:24px;background:var(--do);color:#eef8f1}
