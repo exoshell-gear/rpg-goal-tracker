@@ -38,7 +38,7 @@ import {onTheWay,smith,forge,hall,tell,saw,level as gearOf} from './village.js';
 import * as FOLK from './people.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B101',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B102',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));

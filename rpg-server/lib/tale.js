@@ -8,18 +8,20 @@ import {stakes} from './greed.js';
 const ID='briarwatch-living',V='Briarwatch',F='The dark forest';
 const mix=l=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 // Every wrong way has its own dead end. You see each of them only once in a playthrough.
-const DEAD=["A troll is sleeping against a rock. It's a dead end.","There are ten dead orcs on fire. Definitely not this way.","Two trolls are fighting over a cow. Definitely not this way.","A giant spider is eating an orc. Definitely not this way.","An elf points an arrow at you. Definitely not this way.","A dead warrior is leaning against a tree. It's a dead end.","Wolves are eating a dead horse. Definitely not this way."];
+const DEAD=["A troll is sleeping against a rock. It’s a dead end.","There are ten dead orcs on fire. Definitely not this way.","Two trolls are fighting over a cow. Definitely not this way.","A giant spider is eating an orc. Definitely not this way.","An elf points an arrow at you. Definitely not this way.","A dead warrior is leaning against a tree. It’s a dead end.","Wolves are eating a dead horse. Definitely not this way."];
 const WAY={left:'Go left',straight:'Go straight',right:'Go right'},ORDER=['left','straight','right'],HOME={left:'right',right:'left',straight:'straight'};
-const WANT={hat:["“I will pay you for my hat,” he whispers.",'Get the hat'],necklace:["“My necklace,” whispers the mother.",'Get the necklace'],bear:["“My bear,” whispers the girl.",'Get the bear'],wine:["“My wine,” whispers the father.",'Get the wine'],book:["“My book,” whispers the father.",'Get the book'],glasses:["“My glasses,” whispers the father.",'Get the glasses']};
+const WANT={hat:['“Can you get my hat? I will pay you,” whispers the father.','Get the hat'],necklace:['“Can you get my necklace?” whispers the mother.','Get the necklace'],bear:['“Can you get my bear?” whispers the girl.','Get the bear'],wine:['“Can you get my wine?” whispers the father.','Get the wine'],book:['“Can you get my book?” whispers the father.','Get the book'],glasses:['“Can you get my glasses?” whispers the father.','Get the glasses']};
 // Always the same three lines: green, yellow, red.
 const NEAR=['The orcs have not noticed you.','The orcs have heard something.','The orcs are coming closer.'];
 // How many of twenty chances it goes wrong with the next thing. The letter is always safe.
 const LUCK=[2,4,8,11,14,16],color=n=>n<2?0:n<4?1:2,HEAT=[0,2,3];
 const pick=l=>l[Math.floor(Math.random()*l.length)];
-export function beginTale(s,w){s.tale={v:3,at:'start'};s.pos=V;return go(s,w,'start');}
+export function beginTale(s,w){s.tale={v:4,at:'start'};s.pos=V;return go(s,w,'start');}
+// Every thought gets its own line. A text that already has lines stays as it is.
+const lines=t=>t.includes('\n')?t:t.replace(/([.!?]”?) (?=[“A-Z])/g,'$1\n');
 function screen(s,w,text,action,x={}){
- const p=s.player,t=s.tale;s.turn++;const narration=[[text].flat().filter(Boolean).join('\n')];s.history=[...(s.history||[]),{turn:s.turn,narration}].slice(-40);s.place=x.place||t.place||V;t.place=s.place;s.pending=x.pending||{type:'tale',opts:(action.options||[]).map(o=>o.id)};
- return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,story:true,title:V,location:s.place,time:'Evening',weather:'clear',line:'',objective:'',objectives:[],narration,
+ const p=s.player,t=s.tale;s.turn++;const narration=[lines([text].flat().filter(Boolean).join('\n'))];s.history=[...(s.history||[]),{turn:s.turn,narration}].slice(-40);s.place=x.place||t.place||V;t.place=s.place;s.pending=x.pending||{type:'tale',opts:(action.options||[]).map(o=>o.id)};
+ return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,story:true,title:V,location:s.place,time:'Night',weather:'clear',line:'',objective:'',objectives:[],narration,
   character:{...s.identity,hp:Math.max(0,Math.round(p.hp)),maxHp:p.maxHp,gold:p.gold,potions:p.items.minor||0,great:p.items.greater||0,slots:slots(p),xp:p.xp,...progress(p),companions:[],inventory:[],deeds:s.deeds||[],people:[],trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:null,lastRoll:x.lastRoll,victory:x.victory}};
 }
 const choice=(opts,x={})=>({type:'choice',step:true,options:opts.map(([id,label])=>({id,label})),...x});
@@ -29,27 +31,32 @@ const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
 const roll=label=>({type:'roll',label}),ROLL={pending:{type:'tale',roll:true}};
 // The simple screens: the text, the buttons, and the place.
 const STEP={
- start:['You arrive at Briarwatch, looking for adventure. A woman named Mara is waiting at the gates, but not for you.',[['late','“Who are you waiting for?”']],V],
- late:['“The king has sent us guests. They should have been here this morning, and now it is almost dark. There are orcs in these woods, and I am getting worried.”',[['clues','“I can look for them.”'],['later','Not now']]],
- later:['“Come back if you change your mind,” says Mara.',[['clues','“I can look for them.”']]],
+ king:['“The king has sent us some important guests. They should have been here this morning.”',[['night','Next']],V],
+ night:['“Now it is night, and there is still no sign of them.”',[['orcs','Next']]],
+ orcs:['“The orcs attack us more and more often, and I am getting really worried.”',[['favor','Next']]],
+ favor:['“You said that you are looking for adventure. Find our guests, and we will never forget it.”',[['clues','I will find them'],['later','Not now']]],
+ later:['“Come back if you change your mind,” says Mara.',[['clues','I will find them']]],
  tracks:['You find carriage tracks. They go into the woods.',[['there','Follow them']],'The road'],
  carriage:['You find the carriage. It is lying on its side.',[['hide','Go closer']],F],
  hide:['You hear orcs, and you hide behind a tree.',[['sneak','Look']]],
  past:['He falls. The others have not heard anything.',[['family','Go to the carriage']]],
  crawl:['You fall. He thinks that you are dead, and he goes back to the fire.',[['family','Crawl to the carriage']]],
  family:['A family is hiding behind the carriage. “Mara sent me,” you whisper.',[['letter','Get them out']],F],
- letter:['“I need the king’s letter,” whispers the father.\n'+NEAR[0],[['more','Get the letter']]],
+ letter:['“Can you get the king’s letter?” whispers the father.\n'+NEAR[0],[['more','Get the letter']]],
  caught:['A branch breaks under your foot. One of the orcs stands up.',[['fight','Fight']],F],
  blocked:['An orc blocks your path.',[['fight','Fight']],F],
  gates:['You can see the gates. Two orcs catch up with you.',[['fight','Fight']],'The road'],
  sneeze:['The girl sneezes, and the orcs see you.',[['back','Run']]],
  seen:['An orc sees you and throws a stone at your head.',[['back','Run']]],
- home:['The gates open, and the family runs inside. You can hardly stand.',[['end','Next']],V],
+ road:['You run out of the forest, and you are back on the road.',[['gates','Keep running']],'The road'],
+ home:['The orcs are dead. You walk the last steps to the gates, and the family is waiting for you.',[['end','Next']],V],
  fell:['You fall. The last thing you see is the family running through the gates.',[['wake','Wake up']],V],
  wake:['You wake up in the healing house. “They are safe,” says the healer. “Because of you.”',[['end','Next']],'The healing house']};
 const SAME='You are back where the path splits.',ON=['','The path splits again.','You walk on, and the path splits again.'],RUN=['You run on, and the path splits again.','The path splits again.','The path splits.'];
 function go(s,w,at,x={}){
  const t=s.tale,p=s.player;t.at=at;
+ // The player has just said who he is. That screen is on the page itself (game.js).
+ if(at==='start')return screen(s,w,`“I am Mara, and I am in charge of this village. What brings you here, ${s.identity.name}?”`,choice([['king','“I am looking for adventure.”']]),{place:V});
  if(at==='clues')return screen(s,w,'You follow the road and look for clues.',roll('Roll the dice'),{place:'The road',...ROLL});
  if(at==='sneak')return screen(s,w,'They are sitting around a fire. They have not seen you.',roll('Sneak past them'),{place:F,...ROLL});
  if(at==='there'){
@@ -70,7 +77,7 @@ function go(s,w,at,x={}){
 }
 export function taleTurn(s,input,w,random){
  const t=s.tale,p=s.player,id=String(input.id||'');
- if(t.v!==3){s.fight=null;p.hp=p.maxHp;return beginTale(s,w);}
+ if(t.v!==4){s.fight=null;p.hp=p.maxHp;return beginTale(s,w);}
  if(s.pending?.type==='fight')return fightOn(s,input,w,random);
  if(s.pending?.roll){const die=random(20),r={lastRoll:{roll:die}};
   if(t.at==='clues')return go(s,w,'tracks',r);
@@ -90,7 +97,7 @@ export function taleTurn(s,input,w,random){
  if(t.at==='back'){
   if(id!==HOME[t.forks[t.fork].right])return go(s,w,'dead');
   if(t.fork>0){t.fork--;return go(s,w,'back');}
-  return go(s,w,'gates');}
+  return go(s,w,'road');}
  return go(s,w,id);
 }
 // In the story, you can lose a fight, and the story still goes on.

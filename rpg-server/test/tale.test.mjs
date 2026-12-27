@@ -9,6 +9,6 @@ test('quest 1 of the story: every way through it ends, and the shared world does
    JSON.parse(JSON.stringify(r.state));
    const o=a.options||[];let i;if(a.type==='roll')i={auto:true};else if(a.type==='fight'){const h=Math.random();i={id:'m:'+a.moves[Math.floor(Math.random()*2)].id,hit:h<.3?'perfect':h<.75?'good':'fail'};}else i={id:(smart&&o.find(x=>x.id===know())||o[Math.floor(Math.random()*o.length)]).id};
    r=turn(r.state,i,w);}
-  n.turns+=t;r=turn(r.state,{id:'return'},w);assert.match(r.scene.narration[0],/looking for adventure/);}
+  n.turns+=t;r=turn(r.state,{id:'return'},w);assert.match(r.scene.narration[0],/^“I am Mara/);}
  assert.equal(JSON.stringify(w),before);console.log(n,'screens',Object.keys(seen).length,'taps',Math.round(n.turns/N));assert(n.win&&n.lose);
 });

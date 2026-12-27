@@ -1,0 +1,12 @@
+/* Only for the test link (/rpg/?story). Bigger story text, more space between the thoughts, and the buttons always at the bottom. */
+body.story.playing #game:not(.hidden){display:flex;flex-direction:column;min-height:100dvh;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+body.story.playing #game .actions{margin-top:auto;padding-top:20px}
+body.story.playing #game:not(.in-village):not(.fighting) #storyText{font-size:clamp(36px,9.7vw,48px);line-height:1.26}
+body.story.playing #game:not(.in-village) #storyText p{margin-bottom:20px}
+body.story.gate .head-side{visibility:hidden}
+body.story #storyText input{display:inline-block;width:5.4em;max-width:100%;height:1.25em;min-height:0;padding:0 4px;border:0;border-bottom:2px solid var(--green);background:none;color:var(--green);font:inherit;letter-spacing:inherit;border-radius:0}
+body.story #storyText input::placeholder{color:#2dff7780}
+body.story #storyText input:focus{outline:0;background:#2dff771a}
+body.story .my-class{color:var(--green)}
+body.story .places .my-pick{background:var(--do);color:#eef8f1}body.story .places .my-pick[aria-pressed=true]{background:#3f7354;color:#fff}
+body.story .actions .error{margin:8px 0;min-height:24px;font:400 19px/1.3 var(--label)}
