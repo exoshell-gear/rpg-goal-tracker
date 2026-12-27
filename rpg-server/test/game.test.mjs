@@ -18,7 +18,7 @@ export function move(r,g=0,skill=.35){
 const HIDDEN=['q2-count'];
 const story=Object.keys(QUESTS).filter(q=>QUESTS[q].group==='story');
 for(const q of story)test(`${q}: every card can be reached, and every way ends in the village`,()=>{
- const seen=new Set(),N=q==='q2'?1500:700,alive={};let taps=0;
+ const seen=new Set(),N=q==='q2'?1500:q==='q3'?3000:700,alive={};let taps=0;
  for(let g=0;g<N;g++){let r=hero(g,q==='q1'?undefined:q),i=0;if(g%4===1&&q!=='q1')r.state.wounded=1;
   for(;i<600&&r.state.mode==='quest';i++){seen.add(r.state.t.at);check(r);if(P===q&&g<2&&r.scene.action.type!=='fight')say(r);r=turn(r.state,move(r,g));}
   assert(i<600);taps+=i;assert.equal(r.state.mode,'village');assert.equal(r.state.done,+q[1]);assert(r.scene.action.village);if(q==='q2')alive[r.state.wounded]=(alive[r.state.wounded]||0)+1;}

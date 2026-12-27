@@ -30,9 +30,10 @@ export const RULES={
    if(at==='quiet'||at==='huge')t.time='Afternoon';if(at==='out')t.time='Evening';
    // Everybody gets hurt on the way home, so that everybody learns how a potion works.
    if(at==='won'||at==='lost')p.hp=Math.max(1,Math.ceil(p.maxHp*.25));
-   if(at==='free'||at==='pocket')i.minor=(i.minor||0)+1;
+   if(at==='gift'||at==='pocket')i.minor=(i.minor||0)+1;
    if(at==='drink'){i.minor=Math.max(0,(i.minor||0)-1);p.hp=Math.min(p.maxHp,p.hp+8);}},
-  next:(s,t,at,to)=>to==='free'&&room(s.player,'minor')<1?'bye':to==='drink'&&at!=='pocket'&&!(s.player.items.minor>0)?'pocket':to},
+  split:(s,t,at)=>at==='has'?s.player.items.minor>0?0:1:null,
+  next:(s,t,at,to)=>to==='gift'&&room(s.player,'minor')<1?'bye':to},
  q4:{goal:'Bring food to the dragon',time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
  q5:{goal:'Find Bram in the woods',time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
  q6:{goal:'Save the village',time:'Night',
