@@ -5,6 +5,7 @@ import {gainXp} from './player.js';
 import {progress} from './story.js';
 import {slots} from './skill.js';
 import {stakes} from './greed.js';
+import {beginBoard,boardTurn} from './board.js';
 const ID='briarwatch-living',V='Briarwatch',F='The dark forest';
 const mix=l=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 // Every wrong way has its own dead end. You see each of them only once in a playthrough.
@@ -16,19 +17,20 @@ const NEAR=['The orcs have not noticed you.','The orcs have heard something.','T
 // How many of twenty chances it goes wrong with the next thing. The letter is always safe.
 const LUCK=[2,4,8,11,14,16],color=n=>n<2?0:n<4?1:2,HEAT=[0,2,3];
 const pick=l=>l[Math.floor(Math.random()*l.length)];
-export function beginTale(s,w){s.tale={v:5,at:'start'};s.pos=V;return go(s,w,'start');}
+export function beginTale(s,w,quest=1){if(quest>1)return beginBoard(s,w,quest);s.tale={v:5,at:'start'};s.pos=V;return go(s,w,'start');}
 // Every thought gets its own line. A text that already has lines stays as it is.
 const lines=t=>t.includes('\n')?t:t.replace(/([.!?]”?) (?=[“A-Z])/g,'$1\n');
-function screen(s,w,text,action,x={}){
+export function screen(s,w,text,action,x={}){
  const p=s.player,t=s.tale;s.turn++;const narration=[lines([text].flat().filter(Boolean).join('\n'))];s.history=[...(s.history||[]),{turn:s.turn,narration}].slice(-40);s.place=x.place||t.place||V;t.place=s.place;s.pending=x.pending||{type:'tale',opts:(action.options||[]).map(o=>o.id)};
- return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,story:true,title:V,location:s.place,time:'Night',weather:'clear',line:'',objective:'',objectives:[],narration,
+ return {state:s,lastRoll:x.lastRoll,scene:{adventureId:ID,story:true,title:V,location:s.place,time:t.time||'Night',weather:'clear',line:'',objective:'',objectives:[],narration,
   character:{...s.identity,hp:Math.max(0,Math.round(p.hp)),maxHp:p.maxHp,gold:p.gold,potions:p.items.minor||0,great:p.items.greater||0,slots:slots(p),xp:p.xp,...progress(p),companions:[],inventory:[],deeds:s.deeds||[],people:[],trophies:s.trophies||[]},action,beats:x.beats,turn:s.turn,town:null,lastRoll:x.lastRoll,victory:x.victory}};
 }
-const choice=(opts,x={})=>({type:'choice',step:true,options:opts.map(([id,label])=>({id,label})),...x});
-const fight=(s,w,n,next,text,place)=>{s.fight=makeFight(s,w,{kind:'orc',n,sub:null});s.tale.next=next;return screen(s,w,[text],{...view(s),flee:null},{place,pending:{type:'fight'}});};
-const atLeast=(s,part)=>{const p=s.player;p.hp=Math.max(p.hp,Math.ceil(p.maxHp*part));};
+export const choice=(opts,x={})=>({type:'choice',step:true,options:opts.map(([id,label])=>({id,label})),...x});
+export const fight=(s,w,n,next,text,place)=>{s.fight=makeFight(s,w,{kind:'orc',n,sub:null});s.tale.next=next;return screen(s,w,[text],{...view(s),flee:null},{place,pending:{type:'fight'}});};
+export const atLeast=(s,part)=>{const p=s.player;p.hp=Math.max(p.hp,Math.ceil(p.maxHp*part));};
 const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
-const roll=label=>({type:'roll',label}),ROLL={pending:{type:'tale',roll:true}};
+const roll=label=>({type:'roll',label});
+export const ROLL={pending:{type:'tale',roll:true}};
 // The simple screens: the text, the buttons, and the place.
 const STEP={
  king:['“The king has sent us some important guests. They should have been here this morning.”',[['night','Next']],V],
@@ -39,11 +41,11 @@ const STEP={
  tracks:['You find carriage tracks. They go into the woods.',[['there','Follow them']],'The road'],
  carriage:['You find the carriage. It is lying on its side.',[['hide','Go closer']],F],
  hide:['You hear orcs, and you hide behind a tree.',[['sneak','Look']]],
- past:['He falls. The others have not heard anything.',[['family','Go to the carriage']]],
- crawl:['You fall. He thinks that you are dead, and he goes back to the fire.',[['family','Crawl to the carriage']]],
+ past:['The orc falls. The others have not heard anything.',[['family','Go to the carriage']]],
+ crawl:['You fall. The orc thinks that you are dead, and he goes back to the fire.',[['family','Crawl to the carriage']]],
  family:['A family is hiding behind the carriage. “Mara sent me,” you whisper.',[['letter','“Let’s get out of here.”']],F],
  letter:['“Wait! I REALLY need that letter!” whispers the father.\nIt is lying right next to the orcs.',[['more','Get the letter']]],
- caught:['A branch breaks under your foot. One of the orcs stands up.',[['fight','Fight']],F],
+ caught:['A branch breaks under your foot. You are spotted.',[['fight','Fight']],F],
  blocked:['An orc blocks your path.',[['fight','Fight']],F],
  gates:['Two orcs catch up with you.',[['fight','Fight']],'The road'],
  sneeze:['The girl sneezes, and the orcs see you.',[['back','Run']]],
@@ -60,7 +62,7 @@ function go(s,w,at,x={}){
  // The player has just said who he is. That screen is on the page itself (game.js).
  if(at==='start')return screen(s,w,`“I am Mara, and I am in charge of this village. What brings you here, ${s.identity.name}?”`,choice([['king','“I am looking for adventure.”']]),{place:V});
  if(at==='clues')return screen(s,w,'You follow the road and look for clues.',roll('Roll the dice'),{place:'The road',...ROLL});
- if(at==='sneak')return screen(s,w,'They are sitting around a fire. They have not seen you.',roll('Sneak past them'),{place:F,...ROLL});
+ if(at==='sneak')return screen(s,w,'The orcs are sitting around a fire. They have not seen you.',roll('Sneak past them'),{place:F,...ROLL});
  if(at==='there'){
   if(!t.forks){const d=mix(DEAD);t.fork=0;t.forks=[['left','straight'],['left','right'],['left','right']].map((l,i)=>({l,right:pick(l),dead:d[i]}));x={...x,first:true};}
   const f=t.forks[t.fork],a=sorted(f.l);if(t.fork)a.options.push({id:'turn',label:'Turn back'});
@@ -78,6 +80,8 @@ function go(s,w,at,x={}){
  const [text,opts,place]=STEP[at];return screen(s,w,text,choice(opts),{place,...x});
 }
 export function taleTurn(s,input,w,random){
+ if(input.hit)s.lit=true;
+ if(s.tale.board)return boardTurn(s,input,w,random);
  const t=s.tale,p=s.player,id=String(input.id||'');
  if(t.v!==5){s.fight=null;p.hp=p.maxHp;return beginTale(s,w);}
  if(s.pending?.type==='fight')return fightOn(s,input,w,random);
@@ -85,7 +89,7 @@ export function taleTurn(s,input,w,random){
   if(t.at==='clues')return go(s,w,'tracks',r);
   if(die>=9){atLeast(s,.5);return go(s,w,'family',r);}
   return go(s,w,'caught',r);}
- if(t.at==='end'){if(id!=='return')throw Error('Choose an available action.');p.hp=p.maxHp;return beginTale(s,w);}
+ if(t.at==='end'){if(id!=='return')throw Error('Choose an available action.');p.hp=p.maxHp;return beginBoard(s,w,2);}
  if(!s.pending?.opts?.includes(id))throw Error('Choose an available action.');
  if(t.at==='there'){
   if(id==='turn'){t.fork--;return go(s,w,'there',{turned:true});} if(id!==t.forks[t.fork].right)return go(s,w,'dead');t.fork++;
@@ -112,7 +116,8 @@ function fightOn(s,input,w,random){
  if(t.next==='blocked'){atLeast(s,.4);return go(s,w,'back',{same:true,beats,lead:won?'':'The mother hits the orc with a stone, and he runs away. '});}
  return go(s,w,won?'home':'fell',{beats});
 }
-function end(s,w){
- const p=s.player,gold=20+5*(s.tale.n||0),xp=100,title='The king’s guests',goal='Bring the king’s guests to Briarwatch';p.gold+=gold;const old=p.stage;gainXp(p,xp);p.hp=p.maxHp;s.deeds=[...(s.deeds||[]),{title,goal}].slice(-40);
- return screen(s,w,'“You were looking for adventure,” says Mara. “I think you have found it.”',{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:'Play it again'},{victory:{title,goal,gold,xp,level:p.stage>old?p.stage:undefined},pending:{type:'tale',opts:['return']}});
+const end=(s,w)=>winQuest(s,w,'“You were looking for adventure,” says Mara. “I think you have found it.”',{title:'The king’s guests',goal:'Bring the king’s guests to Briarwatch',gold:20+5*(s.tale.n||0),xp:100,label:'Go to bed',next:true});
+export function winQuest(s,w,text,{title,goal,gold,xp,label,next}){
+ const p=s.player;p.gold+=gold;const old=p.stage;gainXp(p,xp);p.hp=p.maxHp;s.deeds=[...(s.deeds||[]),{title,goal}].slice(-40);
+ return screen(s,w,text,{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:label,next},{victory:{title,goal,gold,xp,level:p.stage>old?p.stage:undefined},pending:{type:'tale',opts:['return']}});
 }

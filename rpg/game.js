@@ -4,7 +4,7 @@ import {setSky} from './sky.js?v=2';
 const API='https://veronium-rpg-api.vercel.app/api';
 const $=id=>document.getElementById(id);
 const views=['home','setup','game'];if(/[?&]story\b/.test(location.search))document.body.classList.add('story');
-const VOICE_STORE='veronium-rpg-voice-v2',LIVING_ID='briarwatch-living',STORY=/[?&]story\b/.test(location.search),LIVING_STORE=STORY?'veronium-rpg-story-v2':'veronium-rpg-briarwatch-v1';
+const VOICE_STORE='veronium-rpg-voice-v2',LIVING_ID='briarwatch-living',STORY=/[?&]story\b/.test(location.search),QUEST=/[?&]story=2\b/.test(location.search)?2:1,LIVING_STORE=STORY?'veronium-rpg-story-v2'+(QUEST>1?'-q'+QUEST:''):'veronium-rpg-briarwatch-v1';
 function cleanScene(scene){return scene}
 function readSave(){try{const value=JSON.parse(localStorage.getItem(LIVING_STORE)||'null');if(value?.game?.action&&value.game.adventureId===LIVING_ID){cleanScene(value.game);return value}return null}catch{return null}}
 let livingSaved=readSave();
@@ -228,9 +228,9 @@ function renderLight(skill,area,after){
  const calc=n=>{const x=(Math.max(0,n-t0)/1000*pace)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
  const frame=n=>{if(!run||!row.isConnected)return;if(after&&!(skill.lesson&&game.story)&&(n-t0)/1000*pace>=6){press(true);return}calc(n);draw();requestAnimationFrame(frame)};
  const press=async late=>{const n=performance.now();if(done||n-last<150)return;last=n;
-  if(!run){run=true;t0=n;$('replay').classList.add('hidden');b.textContent='Now!';requestAnimationFrame(frame);return}
+  if(!run){run=true;t0=n;$('replay').classList.add('hidden');b.textContent=skill.go||'Now!';requestAnimationFrame(frame);return}
   run=false;done=true;calc(n);draw();const e=near(),hit=late===true?'fail':e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');say.textContent=hit;if(after){b.textContent=late===true?'Too slow!':WORD[hit];b.classList.add('done');await sleep(550);after(hit);return}b.style.visibility='hidden';await sleep(850);advance({auto:true,hit})};
- b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after&&(!skill.lesson||game.story))press();
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after?!skill.lesson||game.story:game.story)press();
 }
 let tumble=0,prepared=null;
 // While the player reads what they are about to do, the server throws the die and the story of it gets written.
@@ -270,7 +270,7 @@ function renderAction(){
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else if(a.status!=='failed')area.append(el('p',a.outcome,'end-title'));
-  if(a.canReturn){const r=el('button',game.story?a.returnLabel:big(a.status),a.status==='failed'?'secondary':'primary');if(game.story)r.classList.add('centered');r.onclick=()=>game.story?gate(0):advance({id:'return'});area.append(r)}}
+  if(a.canReturn){const r=el('button',game.story?a.returnLabel:big(a.status),a.status==='failed'?'secondary':'primary');if(game.story)r.classList.add('centered');r.onclick=()=>game.story&&!a.next&&QUEST===1?gate(0):advance({id:'return'});area.append(r)}}
  if(a.type!=='pack')renderServices(area)}
 // The village: quests, places and people, always in the same spot.
 function renderVillage(a,area){
@@ -346,9 +346,9 @@ function renderGate(a,area){
  name.value=myName;name.maxLength=16;name.placeholder='name';name.autocomplete='off';name.setAttribute('aria-label','Your name');err.setAttribute('role','alert');cls.setAttribute('aria-live','polite');name.oninput=()=>{myName=name.value;err.textContent=''};
  line.append('“I am ',name,' the ',cls,'.”');$('storyText').append(line);
  for(const c of Object.keys(CLASS_INFO)){const b=el('button',c,'choice my-pick');b.setAttribute('aria-pressed',String(c===className));b.onclick=()=>{className=c;cls.textContent=c;for(const x of grid.children)x.setAttribute('aria-pressed',String(x===b))};grid.append(b)}
- const go=()=>{if(busy)return;if(!myName.trim()){err.textContent='What is your name?';name.focus();return}const replaceToken=livingSaved?.game?.token;journal=[];dispatch({adventureId:LIVING_ID,...(replaceToken?{replaceToken}:{}),character:{mode:'custom',name:myName.trim(),className,story:true}},true)};
+ const go=()=>{if(busy)return;if(!myName.trim()){err.textContent='What is your name?';name.focus();return}const replaceToken=livingSaved?.game?.token;journal=[];dispatch({adventureId:LIVING_ID,...(replaceToken?{replaceToken}:{}),character:{mode:'custom',name:myName.trim(),className,story:QUEST>1?QUEST:true}},true)};
  next.className='primary';next.onclick=go;name.onkeydown=e=>{if(e.key==='Enter')name.blur()};area.append(grid,err,next)}
-function setupAdventure(){if(busy)return;if(STORY){if(!livingSaved?.game||livingSaved.game.action?.type==='end'||confirm('Start again from the beginning?'))gate(0);return}$('setupError').textContent=livingSaved?.game?'Starting a new character will replace your saved Briarwatch journey.':'';show('setup')}
+function setupAdventure(){if(busy)return;if(STORY){if(!livingSaved?.game||livingSaved.game.action?.type==='end'||confirm('Start again from the beginning?'))gate(QUEST>1?1:0);return}$('setupError').textContent=livingSaved?.game?'Starting a new character will replace your saved Briarwatch journey.':'';show('setup')}
 $('startBtn').textContent='Start a new adventure';$('resumeLivingBtn').textContent='Continue your adventure';$('beginBtn').textContent='Start playing';only($('backHome'),'arrow-left','Back');only($('menuBtn'),'backpack','Your bag and the menu');
 $('startBtn').onclick=setupAdventure;$('backHome').onclick=()=>{if(busy)return;stopAudio();show('home')};
 const CLASS_INFO={Warrior:'The best fighter. Gets hurt less than everybody else. Not much of a thinker.',Ranger:'Clever and strong, but not a big talker. Orcs always lose you in the woods.',Artificer:'A clever builder. When a plan fails, you can fix it and try again, once in every quest.',Mage:'The smartest of all, but weak in a fight. Once in every quest, you can cast a spell that always works.',Rogue:'Clever and charming. When something goes wrong, nobody can catch you.',Merchant:'The best talker, but no fighter. You earn more gold, and once in every quest you can pay somebody to help you.'};

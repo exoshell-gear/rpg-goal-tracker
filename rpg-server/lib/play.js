@@ -38,11 +38,11 @@ import {onTheWay,smith,forge,hall,tell,saw,level as gearOf} from './village.js';
 import * as FOLK from './people.js';
 import {VISITS,visit,visitOptions} from './visit.js';
 import {TALKS,topics,say as speak} from './talk.js';
-export const BUILD='B103',ENGINE=6,ID='briarwatch-living';
+export const BUILD='B104',ENGINE=6,ID='briarwatch-living';
 export const rollDie=n=>randomInt(1,n+1);
 const say=(v,...a)=>typeof v==='function'?v(...a):v;
 const num=v=>Math.max(0,Math.round(v));
-export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);if(identity?.story===true)return beginTale(s,w);const hello=['You travel from village to village. You help people, and they pay you for it. Some days they pay you in soup.','This is Briarwatch. Orcs steal its food, and people here do not like to talk about the mountain. You will not be bored here.'];learn(s,hello.join(' '));s.first=true;s.hubs=0;s.pos='Briarwatch';return show(s,w,hello,{step:{kind:'arrive',opts:[['go','Go into the village']]},place:'Briarwatch'});}
+export function begin(identity,w,trophies=[]){const s={trophies:trophies.map(t=>({...t})),kind:'living-preview',adventureId:ID,engine:ENGINE,turn:0,history:[],met:[],recent:[],...newHero(identity)};s.player.gold=10;outfit(s);if(identity?.story)return beginTale(s,w,identity.story===2?2:1);const hello=['You travel from village to village. You help people, and they pay you for it. Some days they pay you in soup.','This is Briarwatch. Orcs steal its food, and people here do not like to talk about the mountain. You will not be bored here.'];learn(s,hello.join(' '));s.first=true;s.hubs=0;s.pos='Briarwatch';return show(s,w,hello,{step:{kind:'arrive',opts:[['go','Go into the village']]},place:'Briarwatch'});}
 // A new hero gets the easier jobs first. The deadly ones have to wait until you have done something here.
 const rookie=s=>(s.wins||0)<2&&s.player.level<3;
 const deadly=(w,id)=>['spiders','siege','horde','griffin','dragon','carried','mourn','band','missing'].includes(id)||id==='undead'&&(w.undead||0)>5;
