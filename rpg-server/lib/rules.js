@@ -1,6 +1,6 @@
 // What only one quest knows. Everything else is on the cards. If a card is gone from the board, its rule simply never happens.
 import {num,cap,mix} from './text.js';
-import {atLeast,gold} from './bag.js';
+import {atLeast,gold,room} from './bag.js';
 import {puzzle,WHERE} from './games.js';
 import {slots} from './bag.js';
 // How many of the six live. Every herb saves one of them, and everything that takes too long costs one. One of them always lives.
@@ -26,7 +26,13 @@ export const RULES={
    if(at==='beard'&&n===1)return x.replace('They are sitting in their beds.','He is sitting in his bed.');return x;},
   // Only the ones who are alive can talk to you: first the one with the red beard, then the boy, then the big one.
   next:(s,t,at,to)=>to==='ears'&&alive(t)<2||to==='big'&&alive(t)<3?'end':to},
- q3:{goal:'Buy potions from the witch',time:'Morning',luck:[3,5,8],enter:(s,t,at)=>{if(at==='quiet'||at==='huge')t.time='Afternoon';}},
+ q3:{goal:'Buy potions from the witch',time:'Morning',luck:[3,5,8],enter:(s,t,at)=>{const p=s.player,i=p.items;
+   if(at==='quiet'||at==='huge')t.time='Afternoon';if(at==='out')t.time='Evening';
+   // Everybody gets hurt on the way home, so that everybody learns how a potion works.
+   if(at==='won'||at==='lost')p.hp=Math.max(1,Math.ceil(p.maxHp*.25));
+   if(at==='free'||at==='pocket')i.minor=(i.minor||0)+1;
+   if(at==='drink'){i.minor=Math.max(0,(i.minor||0)-1);p.hp=Math.min(p.maxHp,p.hp+8);}},
+  next:(s,t,at,to)=>to==='free'&&room(s.player,'minor')<1?'bye':to==='drink'&&at!=='pocket'&&!(s.player.items.minor>0)?'pocket':to},
  q4:{goal:'Bring food to the dragon',time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
  q5:{goal:'Find Bram in the woods',time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
  q6:{goal:'Save the village',time:'Night',

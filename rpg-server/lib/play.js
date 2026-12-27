@@ -14,7 +14,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B111',ENGINE=7;
+export const BUILD='B112',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -211,7 +211,7 @@ function game(s,c,text,w,x){
 }
 function played(s,c,id,r){
  const t=s.t,p=s.player;
- if(id.startsWith('buy')){const k=/wizard/.test(c.game)?'greater':'minor',n=+id.slice(3);gold(s,-n*PRICE[k]);p.items[k]=(p.items[k]||0)+n;return go(s,c.b[0]?.to);}
+ if(id.startsWith('buy')){const k=/wizard/.test(c.game)?'greater':'minor',n=+id.slice(3);gold(s,-n*PRICE[k]);p.items[k]=(p.items[k]||0)+n;return go(s,(n?c.b[0]:c.b[1]||c.b[0])?.to);}
  if(GAMES.includes(c.game)){
   if(id==='stop'&&!t.g)return go(s,t.from&&card(s,t.from)&&t.from!==t.at?t.from:c.b[1]?.to,{fresh:true});
   if(id.startsWith('bet')){const bet=+id.slice(3),at=t.at,left=PURSE-(s.purse[at]||0),{g,text,opts}=deal(c.game,{bet,left,who:/-big/.test(at)?'big':''},r);t.g={...g,text,opts};return go(s,at);}

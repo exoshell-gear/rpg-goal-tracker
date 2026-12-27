@@ -66,7 +66,7 @@ const newFoe=(kind,i,L,n,t=0)=>{const sub=kind==='orc'&&n>2?null:kind==='spider'
 const shape=(kind,i,L,n,t,sub)=>{const K=KIND[sub],hp=kind==='imp'?Math.round(5+L*1.25):kind==='spider'&&sub==='big'?Math.round((9+L*1.9)*2.6):kind==='spider'?Math.round(6+L*1.05):Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);const h=Math.round(hp*(K?.hp||1)*(TOUGH[kind]||1));return {name:K?K.name:n===1&&kind==='spider'?'the giant spider':n===1&&kind==='imp'?'the imp':FOES[kind].names[i%FOES[kind].names.length],hp:h,max:h,sub:K?sub:undefined};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own,name,sub}){
  const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:sub===null?shape(kind,0,L,n-share,tough,null):newFoe(kind,0,L,n-share,tough)};
- if(name)f.foe.name=name;
+ if(name){f.foe.name=name;if(name==='the wolf')f.wolf=true;}
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
 const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max,boss:!!f.boss||undefined,of:f.n>1?`${Math.min((f.i||0)+1,f.n)} of ${f.n}`:''});
@@ -80,7 +80,7 @@ export function view(s){
 // One round. Every beat is one short line, with the health of both sides after it.
 export function round(s,w,c,id,r,hit){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,beats=[];let who='Your turn';const say=(text,x={})=>beats.push({text,turn:who,hp:p.hp,foe:bar(f),...x}),bonus=Math.floor(f.L/3)+gl(p,'weapon');
- const K=f.boss?'boss':f.kind,it=beast(K)||BOSSES[f.boss]?.it?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
+ const K=f.boss?'boss':f.kind,it=beast(K)||f.wolf||BOSSES[f.boss]?.it?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
  const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});};
  const bite=()=>{const big=f.foe.sub==='big';if(r(100)<=(big?78:80)){p.hp=Math.max(0,p.hp-share(big?.18+.04*r(3):.07+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
  if(id==='potion'){const k=p.items.minor>0?'minor':'greater';if(!(p.items[k]>0))throw Error('You do not have that.');p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);say('You drink a potion!');say('You feel better.');return {beats,over:null};} // it costs you a potion, not your move
@@ -133,7 +133,7 @@ export function round(s,w,c,id,r,hit){
    else say(`${cap(f.foe.name)} jumps at you, and he misses. He pretends that he wanted to do that.`);}
  }
  else if(f.foe.hp>0){
-  const Z=KIND[f.foe.sub]||{},[d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
+  const Z=KIND[f.foe.sub]||{},[d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(f.wolf?[[8,'Bite'],[6,'Claws'],[6,'Jump']]:FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*(Z.force||FORCE.undead)*.7)));}
   else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?(it==='it'?'It':'He')+' does not hit you!':'You block it!')+' Your next hit will be stronger.');}
   else if(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))say(it==='it'?'It misses!':'He misses!');
