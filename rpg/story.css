@@ -1,6 +1,5 @@
-/* Only for the test link (/rpg/?story). Bigger story text, more space between the thoughts, and the buttons always at the bottom. */
-body.story.playing #game:not(.hidden){display:flex;flex-direction:column;min-height:100dvh;padding-bottom:max(18px,env(safe-area-inset-bottom))}
-body.story.playing #game .actions{margin-top:auto;padding-top:20px}
+/* Only for the test link (/rpg/?story). Bigger story text, more space between the thoughts and a bright button when there is only one. */
+body.story .actions>.primary{text-align:center;justify-content:center}
 body.story.playing #game:not(.in-village):not(.fighting) #storyText{font-size:clamp(36px,9.7vw,48px);line-height:1.26}
 body.story.playing #game:not(.in-village) #storyText p{margin-bottom:20px}
 body.story.gate .head-side{visibility:hidden}

@@ -226,11 +226,11 @@ function renderLight(skill,area,after){
  const near=()=>{const x=pos*wide()+6;return words.map(e=>[e,Math.max(0,Math.abs(e.offsetLeft+e.offsetWidth/2-x)-e.offsetWidth/2)]).sort((p,q)=>p[1]-q[1])[0][0]};
  const pace=after?skill.speed*(.9+Math.random()*.2):skill.speed,WORD={fail:'Missed',good:'Good',perfect:'Perfect!'};
  const calc=n=>{const x=(Math.max(0,n-t0)/1000*pace)%2;pos=x<1?x:2-x},draw=()=>{dot.style.transform='translateX('+pos*wide()+'px)';const n=near();words.forEach(e=>e.classList.toggle('lit',e===n))};
- const frame=n=>{if(!run||!row.isConnected)return;if(after&&(n-t0)/1000*pace>=6){press(true);return}calc(n);draw();requestAnimationFrame(frame)};
+ const frame=n=>{if(!run||!row.isConnected)return;if(after&&!(skill.lesson&&game.story)&&(n-t0)/1000*pace>=6){press(true);return}calc(n);draw();requestAnimationFrame(frame)};
  const press=async late=>{const n=performance.now();if(done||n-last<150)return;last=n;
   if(!run){run=true;t0=n;$('replay').classList.add('hidden');b.textContent='Now!';requestAnimationFrame(frame);return}
   run=false;done=true;calc(n);draw();const e=near(),hit=late===true?'fail':e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');say.textContent=hit;if(after){b.textContent=late===true?'Too slow!':WORD[hit];b.classList.add('done');await sleep(550);after(hit);return}b.style.visibility='hidden';await sleep(850);advance({auto:true,hit})};
- b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after&&!skill.lesson)press();
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after&&(!skill.lesson||game.story))press();
 }
 let tumble=0,prepared=null;
 // While the player reads what they are about to do, the server throws the die and the story of it gets written.
@@ -264,7 +264,7 @@ function renderAction(){
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
   else if(isPeople(game)){const grid=el('div',null,'places');area.append(grid);for(const o of a.options){const back=o.id==='decline',b=el('button',o.label,'choice'+(back?' way-out':''));b.onclick=()=>advance({id:o.id});(back?area:grid).append(b)}}
-  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one')b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
+  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one')b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
  }else if(a.type==='pack')renderPack(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
@@ -340,7 +340,7 @@ function advance(input,rolling=false){if(busy||playing)return;dispatch({token:ga
 let myName='';
 function gate(step,error=''){game={story:true,title:'Briarwatch',location:'Briarwatch',time:'Night',weather:'clear',line:'',narration:[step?'“Who are you?” she asks.':'You arrive at the gates of Briarwatch.\nA woman is waiting there, but not for you.'],character:{hp:1,maxHp:1,gold:0},action:{type:'gate',step,error}};renderGame(game,false);document.body.classList.add('gate')}
 function renderGate(a,area){
- const next=el('button','Next','choice');
+ const next=el('button','Next','primary');
  if(!a.step){next.onclick=()=>gate(1);area.append(next);return}
  const line=el('p'),name=el('input'),cls=el('span',className,'my-class'),grid=el('div',null,'places'),err=el('p',a.error,'error');
  name.value=myName;name.maxLength=16;name.placeholder='name';name.autocomplete='off';name.setAttribute('aria-label','Your name');err.setAttribute('role','alert');cls.setAttribute('aria-live','polite');name.oninput=()=>{myName=name.value;err.textContent=''};
