@@ -13,7 +13,7 @@ import {dragonFight} from './dragon.js';
 import {begin as leave,next as walkOn} from './trip.js';
 import QUOTES from './quotes.js';
 import {num,cap,R,pick,mix,an,list} from './text.js';
-export const BUILD='B106',ENGINE=7;
+export const BUILD='B107',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -158,8 +158,8 @@ function path(s,c,w,x,front){
  if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+c.text,sorted(['left','right']),w);}return screen(s,front+pick(['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']),sorted(['left','right']),w);}
  if(c.mode!=='back'){
   if(!t.forks||t.way!==t.at){const d=mix(c.dead?.length?c.dead:['It’s a dead end.']);t.way=t.at;t.fork=0;t.run=false;t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[i%d.length]};});x={...x,first:true};}
-  const f=t.forks[t.fork],a=sorted(f.l),r=c.rooms?.[t.fork-1];if(t.fork)a.options.push({id:'turn',label:'Turn back'});
-  return screen(s,front+(x.first?c.text:x.same?SAME:x.turned?'You go back to where the path split before.':r?r+'\nThe path splits again.':t.fork%2?'The path splits again.':'You walk on, and the path splits again.'),a,w);}
+  const f=t.forks[t.fork],a=sorted(f.l),r=c.rooms?.[t.fork-1];if(t.fork)a.options.push({id:'turn',label:'Turn back'});else if(c.rooms?.length)a.options.push({id:'door',label:'Go back to the door'});
+  return screen(s,front+(x.first?c.text:x.same?SAME:x.turned?c.rooms?.length?(r?'You go back.\n'+r:'You are back at the door.\nThe path splits here.'):'You go back to where the path split before.':r?r+'\nThe path splits again.':t.fork%2?'The path splits again.':'You walk on, and the path splits again.'),a,w);}
  if(!t.forks){const d=['It’s a dead end.'];t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[0]};});}
  if(!t.run){t.run=true;t.fork=t.forks.length-1;x={...x,first:true};}
  const l=BACK[t.forks[t.fork].right]==='straight'?['straight','right']:['left','right'],q='Which way did you come?';
@@ -173,6 +173,8 @@ function step(s,c,id,r){
   if(++t.run_>Math.max(1,+c.n||4))return go(s,c.b[0]?.to);return go(s,t.at);}
  // The first dead end on the way back: whoever is following you is standing there. After that, he is gone.
  if(t.dead){t.dead=false;if(there||t.orc||!c.b[1]?.to)return go(s,t.at,{same:true});t.orc=true;return go(s,c.b[1].to);}
+ // You can always leave a dungeon the way you came in.
+ if(id==='door')return go(s,card(s,c.q+'-sky')?c.q+'-sky':'');
  if(id==='turn'){t.fork--;return go(s,t.at,{turned:true});}
  if(id!==(there?f.right:BACK[f.right])){t.dead=true;return screen(s,f.dead,choice([['back','Turn back']]));}
  if(there)t.fork++;else t.fork--;
