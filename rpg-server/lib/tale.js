@@ -10,13 +10,13 @@ const mix=l=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 // Every wrong way has its own dead end. You see each of them only once in a playthrough.
 const DEAD=["A troll is sleeping against a rock. It’s a dead end.","There are ten dead orcs on fire. Definitely not this way.","Two trolls are fighting over a cow. Definitely not this way.","A giant spider is eating an orc. Definitely not this way.","An elf points an arrow at you. Definitely not this way.","A dead warrior is leaning against a tree. It’s a dead end.","Wolves are eating a dead horse. Definitely not this way."];
 const WAY={left:'Go left',straight:'Go straight',right:'Go right'},ORDER=['left','straight','right'],HOME={left:'right',right:'left',straight:'straight'};
-const WANT={hat:['“Can you get my hat? I will pay you,” whispers the father.','Get the hat'],necklace:['“Can you get my necklace?” whispers the mother.','Get the necklace'],bear:['“Can you get my bear?” whispers the girl.','Get the bear'],wine:['“Can you get my wine?” whispers the father.','Get the wine'],book:['“Can you get my book?” whispers the father.','Get the book'],glasses:['“Can you get my glasses?” whispers the father.','Get the glasses']};
+const WANT={hat:['“Can you get my hat too? I will pay you,” whispers the father.','Get the hat'],necklace:['“Can you get my necklace?” whispers the mother.','Get the necklace'],bear:['“Can you get my bear?” whispers the girl.','Get the bear'],wine:['“Can you get my wine?” whispers the father.','Get the wine'],book:['“Can you get my book?” whispers the father.','Get the book'],glasses:['“Can you get my glasses?” whispers the father.','Get the glasses']};
 // Always the same three lines: green, yellow, red.
 const NEAR=['The orcs have not noticed you.','The orcs have heard something.','The orcs are coming closer.'];
 // How many of twenty chances it goes wrong with the next thing. The letter is always safe.
 const LUCK=[2,4,8,11,14,16],color=n=>n<2?0:n<4?1:2,HEAT=[0,2,3];
 const pick=l=>l[Math.floor(Math.random()*l.length)];
-export function beginTale(s,w){s.tale={v:4,at:'start'};s.pos=V;return go(s,w,'start');}
+export function beginTale(s,w){s.tale={v:5,at:'start'};s.pos=V;return go(s,w,'start');}
 // Every thought gets its own line. A text that already has lines stays as it is.
 const lines=t=>t.includes('\n')?t:t.replace(/([.!?]”?) (?=[“A-Z])/g,'$1\n');
 function screen(s,w,text,action,x={}){
@@ -41,17 +41,19 @@ const STEP={
  hide:['You hear orcs, and you hide behind a tree.',[['sneak','Look']]],
  past:['He falls. The others have not heard anything.',[['family','Go to the carriage']]],
  crawl:['You fall. He thinks that you are dead, and he goes back to the fire.',[['family','Crawl to the carriage']]],
- family:['A family is hiding behind the carriage. “Mara sent me,” you whisper.',[['letter','Get them out']],F],
- letter:['“Can you get the king’s letter?” whispers the father.\n'+NEAR[0],[['more','Get the letter']]],
+ family:['A family is hiding behind the carriage. “Mara sent me,” you whisper.',[['letter','“Let’s get out of here.”']],F],
+ letter:['“Wait! I REALLY need that letter!” whispers the father.\nIt is lying right next to the orcs.',[['more','Get the letter']]],
  caught:['A branch breaks under your foot. One of the orcs stands up.',[['fight','Fight']],F],
  blocked:['An orc blocks your path.',[['fight','Fight']],F],
- gates:['You can see the gates. Two orcs catch up with you.',[['fight','Fight']],'The road'],
+ gates:['Two orcs catch up with you.',[['fight','Fight']],'The road'],
  sneeze:['The girl sneezes, and the orcs see you.',[['back','Run']]],
  seen:['An orc sees you and throws a stone at your head.',[['back','Run']]],
  road:['You run out of the forest, and you are back on the road.',[['gates','Keep running']],'The road'],
- home:['The orcs are dead. You walk the last steps to the gates, and the family is waiting for you.',[['end','Next']],V],
- fell:['You fall. The last thing you see is the family running through the gates.',[['wake','Wake up']],V],
- wake:['You wake up in the healing house. “They are safe,” says the healer. “Because of you.”',[['end','Next']],'The healing house']};
+ home:['The orcs are dead. The guests are safe.',[['walk','Get back to Mara']],'The road'],
+ walk:['You walk through the night together. The girl falls asleep on her father’s back.',[['arrive','Next']],'The road'],
+ arrive:['The gates of Briarwatch open. “You found them!” says Mara.',[['end','Next']],V],
+ fell:['You fall. The last thing you see is the orcs going after the family.',[['wake','Wake up']],'The road'],
+ wake:['You wake up in the healing house. “The family is safe,” says the healer. “Our guards heard them scream.”',[['end','Next']],'The healing house']};
 const SAME='You are back where the path splits.',ON=['','The path splits again.','You walk on, and the path splits again.'],RUN=['You run on, and the path splits again.','The path splits again.','The path splits.'];
 function go(s,w,at,x={}){
  const t=s.tale,p=s.player;t.at=at;
@@ -77,7 +79,7 @@ function go(s,w,at,x={}){
 }
 export function taleTurn(s,input,w,random){
  const t=s.tale,p=s.player,id=String(input.id||'');
- if(t.v!==4){s.fight=null;p.hp=p.maxHp;return beginTale(s,w);}
+ if(t.v!==5){s.fight=null;p.hp=p.maxHp;return beginTale(s,w);}
  if(s.pending?.type==='fight')return fightOn(s,input,w,random);
  if(s.pending?.roll){const die=random(20),r={lastRoll:{roll:die}};
   if(t.at==='clues')return go(s,w,'tracks',r);
