@@ -1,4 +1,4 @@
-// Quest 2 of the story, card by card, exactly as it is on the quest board. The engine that plays it is in board.js.
+// Quest 2 of the story, card by card, from the quest board. The engine that plays it is in board.js.
 export default {
  alive:{"b": [{"t": "Run to the healer", "to": "inside"}], "text": "The river throws you out right in front of the village.\nYou are alive!", "type": "text"},
  all:{"b": [{"t": "Go inside", "to": "beard"}], "text": "It is morning. The healer opens the door.\n“All six of them are alive,” she says.", "type": "text"},

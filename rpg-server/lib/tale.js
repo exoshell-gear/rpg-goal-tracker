@@ -10,7 +10,8 @@ const ID='briarwatch-living',V='Briarwatch',F='The dark forest';
 const mix=l=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 // Every wrong way has its own dead end. You see each of them only once in a playthrough.
 const DEAD=["A troll is sleeping against a rock. It’s a dead end.","There are ten dead orcs on fire. Definitely not this way.","Two trolls are fighting over a cow. Definitely not this way.","A giant spider is eating an orc. Definitely not this way.","An elf points an arrow at you. Definitely not this way.","A dead warrior is leaning against a tree. It’s a dead end.","Wolves are eating a dead horse. Definitely not this way."];
-const WAY={left:'Go left',straight:'Go straight',right:'Go right'},ORDER=['left','straight','right'],HOME={left:'right',right:'left',straight:'straight'};
+const WAY={left:'Go left',straight:'Go straight',right:'Go right'},ORDER=['left','straight','right'];
+export const HOME={left:'right',right:'left',straight:'straight'};
 const WANT={hat:['“Can you get my hat too? I will pay you,” whispers the father.','Get the hat'],necklace:['“Can you get my necklace?” whispers the mother.','Get the necklace'],bear:['“Can you get my bear?” whispers the girl.','Get the bear'],wine:['“Can you get my wine?” whispers the father.','Get the wine'],book:['“Can you get my book?” whispers the father.','Get the book'],glasses:['“Can you get my glasses?” whispers the father.','Get the glasses']};
 // Always the same three lines: green, yellow, red.
 const NEAR=['The orcs have not noticed you.','The orcs have heard something.','The orcs are coming closer.'];
@@ -28,7 +29,7 @@ export function screen(s,w,text,action,x={}){
 export const choice=(opts,x={})=>({type:'choice',step:true,options:opts.map(([id,label])=>({id,label})),...x});
 export const fight=(s,w,n,next,text,place)=>{s.fight=makeFight(s,w,{kind:'orc',n,sub:null});s.tale.next=next;return screen(s,w,[text],{...view(s),flee:null},{place,pending:{type:'fight'}});};
 export const atLeast=(s,part)=>{const p=s.player;p.hp=Math.max(p.hp,Math.ceil(p.maxHp*part));};
-const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
+export const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
 const roll=label=>({type:'roll',label});
 export const ROLL={pending:{type:'tale',roll:true}};
 // The simple screens: the text, the buttons, and the place.
@@ -56,7 +57,7 @@ const STEP={
  arrive:['The gates of Briarwatch open. “You found them!” says Mara.',[['end','Next']],V],
  fell:['You fall. The last thing you see is the orcs going after the family.',[['wake','Wake up']],'The road'],
  wake:['You wake up in the healing house. “The family is safe,” says the healer. “Our guards heard them scream.”',[['end','Next']],'The healing house']};
-const SAME='You are back where the path splits.',ON=['','The path splits again.','You walk on, and the path splits again.'],RUN=['You run on, and the path splits again.','The path splits again.','The path splits.'];
+export const SAME='You are back where the path splits.',ON=['','The path splits again.','You walk on, and the path splits again.'],RUN=['You run on, and the path splits again.','The path splits again.','The path splits.'];
 function go(s,w,at,x={}){
  const t=s.tale,p=s.player;t.at=at;
  // The player has just said who he is. That screen is on the page itself (game.js).
