@@ -14,7 +14,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B112',ENGINE=7;
+export const BUILD='B113',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -36,10 +36,10 @@ export function begin(identity,old){
 function tryOut(s,x){
  const ok={};let size=0;for(const [id,c] of Object.entries(x.cards).slice(0,400)){if(!c||typeof c!=='object'||typeof c.type!=='string'||!Array.isArray(c.b))continue;size+=JSON.stringify(c).length;if(size>150000)throw Error('This is too much to try out.');ok[id]={...c,text:String(c.text||'')};}
  if(!ok[x.at])throw Error('This card is empty.');
- const q=ok[x.at].q,n=STORY.indexOf(q);kit(s,n>0?n+1:4);s.player.gold=100;s.player.items.minor=n===2?0:2;s.over=ok;s.try=x.at;
+ const q=ok[x.at].q,n=STORY.indexOf(q);kit(s,n>0?n+1:4);s.player.gold=100;s.player.items.minor=n===2||q==='x-witch'?0:2;s.over=ok;s.try=x.at;
  return restart(s);
 }
-function restart(s){const q=card(s,s.try).q;s.trip=null;s.t={};s.fight=null;s.player.hp=s.player.maxHp;s.player.gold=Math.max(100,s.player.gold);if(STORY.includes(q)){s.mode='quest';s.q=q;s.t.time=RULES[q]?.time;}else if(/^x-(village|tavern)/.test(q))s.mode='visit';else{s.mode='trip';s.trip={areas:[],gold:20,things:{},seen:[]};s.time='Afternoon';}return go(s,s.try);}
+function restart(s){const q=card(s,s.try).q;s.trip=null;s.t={};s.fight=null;s.player.hp=s.player.maxHp;s.player.gold=Math.max(100,s.player.gold);if(STORY.includes(q)){s.mode='quest';s.q=q;s.t.time=RULES[q]?.time;}else if(/^x-(village|tavern)/.test(q))s.mode='visit';else{s.mode='trip';s.trip={areas:[],gold:20,things:{},seen:[]};s.time='Afternoon';}if(q==='x-witch'){s.player.hp=Math.ceil(s.player.maxHp*.4);s.player.items.minor=0;}return go(s,s.try);}
 function quest(s,n){
  const id=STORY[n-1],Q=QUESTS[id];s.mode='quest';s.q=id;s.t={time:RULES[id]?.time};s.fight=null;s.place='Briarwatch';s.purse={};let at=Q.start;
  for(let i=0;n===1&&i<6&&at;i++){const c=card(s,at);if(!c)break;if(c.type==='name'){at=c.b[0]?.to;break;}const to=c.b[0]?.to;if(!to)break;at=to;} // you have already said who you are
@@ -66,11 +66,11 @@ function visit(s,k){
 function trip(s){s.mode='trip';s.t={};s.purse={};leave(s);return go(s,'x-village-leave',{pause:[['walk','Go through the gates']]});}
 function walk(s){
  s.t={};const to=walkOn(s);
- if(to){const a=s.trip.areas[s.trip.i],here=a&&QUESTS[a]?.name;if(here)s.place=here;const q=card(s,to)?.q;return go(s,to,here&&q!==a&&(q==='x-all'||/^x-/.test(q))?{here}:{});}
+ if(to){const a=s.trip.areas[s.trip.i],here=a&&QUESTS[a]?.name;if(here)s.place=here;const q=card(s,to)?.q;return go(s,to,here&&q!==a&&q!=='x-witch'&&(q==='x-all'||/^x-/.test(q))?{here}:{});}
  return go(s,'x-village-round',{pause:[['on','Keep exploring'],['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
 }
 function comeHome(s){
- const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:an(k[0].toLowerCase()+k.slice(1)))];s.t={};s.mode='visit';
+ const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>5)l.splice(4,l.length,`${num(l.length-4).toLowerCase()} other things`);s.t={};s.mode='visit';
  if(lost)return village(s);
  return go(s,l.length?'x-village-back':'x-village-empty',{add:l.length?`You have brought home ${list(l)}.`:'',pause:[['home','Go to the village']]});
 }
@@ -90,19 +90,22 @@ const over=(s,x)=>s.try?restart(s):s.mode==='trip'&&!s.trip.lost?walk(s):s.mode=
 function finishQuest(s){s.done=Math.max(s.done,STORY.indexOf(s.q)+1);s.player.hp=s.player.maxHp;s.purse={};return village(s);}
 function light(c,n){return {speed:.95+.12*n,words:['fail','good','perfect','good','fail'],go:(c.label||'Now').split(' ').length>1?'Now!':(c.label||'Now')+'!'};}
 // Some buttons are only there when they make sense.
-const SHOW={'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-big':s=>s.done>1&&(s.wounded??3)>2};
+const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-big':s=>s.done>1&&(s.wounded??3)>2};
 const buttons=(s,c)=>c.b.map((b,i)=>['b'+i,b]).filter(([,b])=>b.t&&(s.try||!SHOW[b.to]||SHOW[b.to](s))).map(([id,b])=>[id,
  b.to==='x-village-better'?`${b.t} · ${SMITH[s.player.gear.weapon||0]} gold`:b.to==='x-village-healed'&&s.player.gold>=HEAL?`${b.t} · ${HEAL} gold`:b.to==='x-mountains-advice'?`${b.t} · ${-card(s,b.to).gold} gold`:b.t]);
 function reach(s,id){ // somebody who has never been here
  const k=s.order[id]||0;s.order[id]=k+1;return k;}
 function branch(s,c,id,at){
  const Q=RULES[c.q],n=s.mode==='quest'?Q?.split?.(s,s.t,at):null;if(n!=null)return n;const l=c.b.length;
+ if(at==='seen'&&c.q==='x-witch')return card(s,'q3-woods')&&unseen(s,card(s,'q3-woods')).length?0:1;
  if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);return reach(s,id)%l;
 }
 function go(s,to,x={},deep=0){
+ // It is the same forest as in the third quest, but now she already knows you.
+ if(to==='q3-house'&&s.mode==='trip'&&card(s,'x-witch-line'))to='x-witch-line';
  const t=s.t;let c=card(s,to);if(!c||deep>30)return over(s,x);
  // The potions come from the witch. As long as you have not found her, there are none.
- if(to==='x-village-potion'&&s.done<3&&!s.try&&card(s,'x-village-none'))return go(s,'x-village-none',x);
+ if(['x-village-potion','x-village-price'].includes(to)&&s.done<3&&!s.try&&card(s,'x-village-none'))return go(s,'x-village-none',x);
  const Q=s.mode==='quest'?RULES[c.q]:null,was=t.at&&card(s,t.at);
  if(Q?.next){const n=Q.next(s,t,was?local(was,t.at):'',local(c,to)),id=c.q+'-'+n;if(n!==local(c,to)&&card(s,id)){to=id;c=card(s,to);}}
  const at=local(c,to),again=t.at===to&&!x.fresh;t.at=to;
@@ -151,6 +154,7 @@ function go(s,to,x={},deep=0){
 const win=(s,c,text,where)=>screen(s,text,choice([['finish',c.b[0]?.t||'Next']]),where);
 function completed(s,c){
  const p=s.player,Q=RULES[c.q],n=STORY.indexOf(c.q)+1,first=!s.try&&s.done<n,g=(+c.gold||0)+(Q?.bonus?.(s.t)||0),old=p.stage,title=name(c.q);gold(s,g);gainXp(p,+c.xp||0);p.hp=p.maxHp;
+ if(!s.try&&s.t.saw)s.wonders=[...new Set([...(s.wonders||[]),...s.t.saw])];
  if(first)s.deeds=[...(s.deeds||[]),{title,goal:Q?.goal||''}].slice(-40);
  return screen(s,'',{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:s.try?'Play it again':'Go to the village',next:true},{time:s.t.time||s.time,victory:{title,goal:Q?.goal||'',gold:g,xp:+c.xp||0,level:p.stage>old?p.stage:undefined},pending:{type:'card',opts:['return']}});
 }
@@ -186,9 +190,11 @@ function step(s,c,id,r){
  return (there?t.fork<t.forks.length:t.fork>=0)?go(s,t.at):go(s,c.b[0]?.to);
 }
 // ---- Follow your senses. There is no wrong way. The first one is where you want to go, and the others are only there because they are beautiful.
+const seenThere=s=>s.mode==='trip'?s.wonders||=[]:s.t.saw||=[];
+function unseen(s,c){const night=s.mode==='trip'&&['Evening','Night'].includes(s.time);return c.b.map((_,i)=>i).slice(1).filter(i=>c.b[i].to&&!seenThere(s).includes(c.b[i].to)&&!(night&&/middle of the day/.test(card(s,c.b[i].to)?.text||'')));}
 function follow(s,c,w,x){
- const t=s.t,n=c.b.length;
- if(!t.near){const left=Array.from({length:n-1},(_,i)=>i+1).filter(i=>!(t.saw||[]).includes(i)&&c.b[i].to);t.near=mix([0,...mix(left).slice(0,2)]);}
+ const t=s.t;
+ if(!t.near)t.near=mix([0,...mix(unseen(s,c)).slice(0,2)]);
  const sense=t.near.map(i=>c.senses?.[i]).filter(Boolean).join(' '),text=(x.say?x.say+'\n':'')+(t.been?'':flow(c.text||'')+'\n')+sense;
  return screen(s,text.replaceAll('[name]',s.identity.name),choice(t.near.map(i=>['f'+i,c.b[i].t])),w);
 }
@@ -200,8 +206,8 @@ function game(s,c,text,w,x){
  if(c.game==='Fishing')return screen(s,text,{type:'fish',label:'Wait for a fish'},{...w,...ROLL});
  if(c.game==='Balancing')return screen(s,text,{type:'balance',label:c.label||'Walk'},{...w,...ROLL});
  if(/^Buy/.test(c.game)){
-  const k=/wizard/.test(c.game)?'greater':'minor',free=room(p,k),n=Math.min(free,Math.floor(p.gold/PRICE[k])),l=[];for(let i=1;i<=n;i++)l.push(['buy'+i,`${TITLE(i)} · ${i*PRICE[k]} gold`]);
-  return say([...l,['buy0',n?'I do not need any':'Leave']],n?text:text+(free?`\nOne costs ${PRICE[k]} gold, and you do not have that.`:'\nBut your bag is already full.'));}
+  const k=/wizard/.test(c.game)?'greater':'minor',one=+c.price||PRICE[k],free=room(p,k),n=Math.min(free,Math.floor(p.gold/one)),l=[];for(let i=1;i<=n;i++)l.push(['buy'+i,`${TITLE(i)} · ${i*one} gold`]);
+  return say([...l,['buy0',n?'I do not need any':'Leave']],n?text:text+(free?`\nOne costs ${one} gold, and you do not have that.`:'\nBut your bag is already full.'));}
  if(GAMES.includes(c.game)){
   if(t.g)return say(t.g.opts,t.g.text);
   const left=PURSE-(s.purse[t.at]||0),b=bets(s,left);if(left<5)return say([['stop','Stand up']],'“I have no gold left,” you hear.\n“Come back another day.”'.replace('you hear',c.q.includes('tavern')&&/woman/.test(t.at)?'she says':'he says'));
@@ -211,7 +217,7 @@ function game(s,c,text,w,x){
 }
 function played(s,c,id,r){
  const t=s.t,p=s.player;
- if(id.startsWith('buy')){const k=/wizard/.test(c.game)?'greater':'minor',n=+id.slice(3);gold(s,-n*PRICE[k]);p.items[k]=(p.items[k]||0)+n;return go(s,(n?c.b[0]:c.b[1]||c.b[0])?.to);}
+ if(id.startsWith('buy')){const k=/wizard/.test(c.game)?'greater':'minor',n=+id.slice(3);gold(s,-n*(+c.price||PRICE[k]));p.items[k]=(p.items[k]||0)+n;return go(s,(n?c.b[0]:c.b[1]||c.b[0])?.to);}
  if(GAMES.includes(c.game)){
   if(id==='stop'&&!t.g)return go(s,t.from&&card(s,t.from)&&t.from!==t.at?t.from:c.b[1]?.to,{fresh:true});
   if(id.startsWith('bet')){const bet=+id.slice(3),at=t.at,left=PURSE-(s.purse[at]||0),{g,text,opts}=deal(c.game,{bet,left,who:/-big/.test(at)?'big':''},r);t.g={...g,text,opts};return go(s,at);}
@@ -272,7 +278,7 @@ export function turn(s,input={},random=rollDie){
  if(!c)return over(s);
  if(id==='fight')return fight(s,c);
  if(c.type==='path')return step(s,c,id,random);
- if(c.type==='follow'){const i=+id.slice(1);if(i)(t.saw??=[]).push(i);t.near=null;t.been=true;return go(s,c.b[i]?.to);}
+ if(c.type==='follow'){const i=+id.slice(1);if(i)seenThere(s).push(c.b[i].to);t.near=null;t.been=true;return go(s,c.b[i]?.to);}
  if(c.type==='wrong')return go(s,c.b[id==='p-'+t.puzzle.right?0:1]?.to);
  if(c.type==='game')return played(s,c,id,random);
  if(c.type==='more'){

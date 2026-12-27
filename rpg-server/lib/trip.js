@@ -5,7 +5,7 @@ import {R} from './text.js';
 export const AREAS=['x-forest','x-mountains','x-battlefield','x-farms'];
 const TIMES=['Morning','Afternoon','Afternoon','Evening','Night','Night'];
 const NEAR={'The woods':'x-forest','The hills':'x-mountains','The old battlefield':'x-battlefield','The river':'x-farms'}; // where the strange things are
-const RATE={often:6,sometimes:4,rare:1.6},SKIP=['x-rules','x-village','x-tavern'];
+const RATE={often:6,sometimes:4,rare:1.6},SKIP=['x-rules','x-witch','x-village','x-tavern'];
 const DEAD='x-battlefield-undead'; // you can meet them everywhere, but most of them are where the battle was
 // Everything that can happen, and what is in it.
 const inside=id=>{const seen=new Set(),todo=[id];while(todo.length){const k=todo.pop(),c=CARDS[k];if(!c||seen.has(k))continue;seen.add(k);for(const b of c.b)if(b.to)todo.push(b.to);}return [...seen].map(k=>CARDS[k]);};
@@ -17,12 +17,14 @@ export const ALL=[...roots,...own].filter(([,c])=>!['never','first','always'].in
 // Until the elves have their own moment, you only hear one of their conversations.
 if(!own.length&&elves.length)ALL.push({id:'elves',area:'x-forest',w:RATE.rare*1.4});
 const first=(a,r)=>roots.find(([,c])=>c.q===a&&c.rate===r)?.[0];
-export function begin(s){const k=R(4);s.trip={areas:AREAS.map((_,i)=>AREAS[(k+i)%4]),i:-1,todo:[],gold:0,things:{},seen:[],fought:false,n:0};s.time=TIMES[0];}
+export function begin(s){const k=R(4);s.trip={areas:AREAS.map((_,i)=>AREAS[(k+i)%4]),i:-1,todo:[],gold:0,things:{},seen:[],fought:false,n:0,witch:R(3)};s.time=TIMES[0];}
 // You are back at the gates, but you do not go home yet. Everything in your bag is still at risk, and now it is getting dark.
-export function again(s){const t=s.trip,k=R(4);Object.assign(t,{areas:AREAS.map((_,i)=>AREAS[(k+i)%4]),i:-1,todo:[],seen:[],calm:false,soon:null});}
+export function again(s){const t=s.trip,k=R(4);Object.assign(t,{areas:AREAS.map((_,i)=>AREAS[(k+i)%4]),i:-1,todo:[],seen:[],calm:false,soon:null,witch:R(3)});}
 export function next(s){
  const t=s.trip;if(!t)return null;
  for(let k=0;k<12;k++){
+  // The enchanted forest is between two areas, and you pass it once.
+  if(!t.todo.length&&t.i>=0&&t.i===t.witch&&CARDS['x-witch-pass']){t.witch=-1;t.fought=false;return 'x-witch-pass';}
   if(!t.todo.length){t.i++;if(t.i>=t.areas.length)return null;s.time=TIMES[(t.n||0)%6];t.n=(t.n||0)+1;const l=Array.from({length:2+R(2)},()=>'meet');l.splice(R(l.length+1),0,'land');t.todo=['in',...l];}
   const what=t.todo.shift(),a=t.areas[t.i];
   if(what==='in'||what==='land'){const id=first(a,what==='in'?'first':'always');if(id){if(what==='land')t.fought=false;return id;}continue;}
