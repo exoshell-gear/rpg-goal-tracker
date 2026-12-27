@@ -8,7 +8,7 @@ export const choice=(opts,x={})=>({type:'choice',step:true,options:opts.map(([id
 export const ROLL={pending:{type:'card',roll:true}},FIGHT={pending:{type:'fight'}};
 const names=o=>Object.entries(o||{}).filter(([,n])=>n>0).map(([k,n])=>n>1?`${k} × ${n}`:k);
 export function screen(s,text,action,x={}){
- const p=s.player;s.turn++;const narration=[lines([text].flat().filter(Boolean).join('\n'))];s.history=[...(s.history||[]),{turn:s.turn,narration}].slice(-12);
+ const p=s.player;s.turn++;const all=[text].flat().filter(Boolean).join('\n'),narration=[x.raw?all:lines(all)];s.history=[...(s.history||[]),{turn:s.turn,narration}].slice(-12);
  s.place=x.place||s.place||HOME;s.time=x.time||s.time||'Night';s.pending=x.pending||{type:'card',opts:(action.options||[]).map(o=>o.id)};
  // Between two things, there is time to drink a potion.
  const calm=action.calm&&p.hp<p.maxHp,drink=calm?[['minor','A potion'],['greater','The wizard’s potion']].filter(([k])=>p.items[k]>0).map(([id,name])=>({id,name,owned:p.items[id]})):[];

@@ -13,7 +13,7 @@ import {dragonFight} from './dragon.js';
 import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {num,cap,R,pick,mix,an,list} from './text.js';
-export const BUILD='B108',ENGINE=7;
+export const BUILD='B109',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -76,8 +76,7 @@ function comeHome(s){
 const risk=(s,c)=>{const t=s.t,l=RULES[s.mode==='quest'?c.q:'']?.luck||(c.items.length<5?[4,8,12]:LUCK);return l[Math.min(l.length-1,t.n-1+(t.skip?1:0))];};
 const color=n=>n<2?0:n<4?1:2;
 // What you have to pay when you press this button, or what you can lose in the next roll.
-const cost=(s,id)=>{const pay=k=>k==='x-mountains-advice'?price(s):Math.max(0,-(+card(s,k)?.gold||0)),c=card(s,id);return Math.max(pay(id),...(['dice','light'].includes(c?.type)?c.b.map(b=>b.to?pay(b.to):0):[0]));};
-const price=s=>5*((s.advice||0)+1);
+const cost=(s,id)=>{const pay=k=>Math.max(0,-(+card(s,k)?.gold||0)),c=card(s,id);return Math.max(pay(id),...(['dice','light'].includes(c?.type)?c.b.map(b=>b.to?pay(b.to):0):[0]));};
 // The end of something. What comes next depends on where you are.
 function after(s,x={}){
  if(s.try)return [['again','Play it again']];
@@ -91,7 +90,7 @@ function light(c,n){return {speed:.95+.12*n,words:['fail','good','perfect','good
 // Some buttons are only there when they make sense.
 const SHOW={'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-big':s=>s.done>1&&(s.wounded??3)>2};
 const buttons=(s,c)=>c.b.map((b,i)=>['b'+i,b]).filter(([,b])=>b.t&&(s.try||!SHOW[b.to]||SHOW[b.to](s))).map(([id,b])=>[id,
- b.to==='x-village-better'?`${b.t} · ${SMITH[s.player.gear.weapon||0]} gold`:b.to==='x-village-healed'&&s.player.gold>=HEAL?`${b.t} · ${HEAL} gold`:b.t]);
+ b.to==='x-village-better'?`${b.t} · ${SMITH[s.player.gear.weapon||0]} gold`:b.to==='x-village-healed'&&s.player.gold>=HEAL?`${b.t} · ${HEAL} gold`:b.to==='x-mountains-advice'?`${b.t} · ${-card(s,b.to).gold} gold`:b.t]);
 function reach(s,id){ // somebody who has never been here
  const k=s.order[id]||0;s.order[id]=k+1;return k;}
 function branch(s,c,id,at){
@@ -106,7 +105,7 @@ function go(s,to,x={},deep=0){
  let text=c.text||'';
  if(!again){
   t.round=0;t.g=null;
-  if(to==='x-mountains-advice')gold(s,-price(s));else if(+c.gold&&c.type!=='end')gold(s,+c.gold);
+  if(+c.gold&&c.type!=='end')gold(s,+c.gold);
   if(c.item)thing(s,c.item);if(+c.hp)health(s,+c.hp);
   if(to==='x-village-better'){gold(s,-SMITH[s.player.gear.weapon||0]);s.player.gear.weapon=(s.player.gear.weapon||0)+1;}
   if(to==='x-village-healed')gold(s,-HEAL);
@@ -116,11 +115,10 @@ function go(s,to,x={},deep=0){
   if(to==='x-all-hill'&&s.trip)s.trip.soon='x-all-ambush';
   Q?.enter?.(s,t,at);
  }
- if(to==='x-mountains-price')text=text.replace(/\b(five|\d+) gold/,num(price(s))+' gold');
- if(to==='x-mountains-advice'){if(!again){let left=QUOTES.map((_,i)=>i).filter(i=>!(s.heard||[]).includes(i));if(!left.length){s.heard=[];left=QUOTES.map((_,i)=>i);}t.quote=pick(left);(s.heard??=[]).push(t.quote);s.advice=(s.advice||0)+1;}
-  const q=QUOTES[t.quote];text=text.replace(/“[^”]*”(?=[^“]*$)/,()=>`“${/[.]$/.test(q)?q.slice(0,-1)+',':q}”`);}
+ // One of Reesh's quotes, and nothing else on the page.
+ if(to==='x-mountains-advice'){if(!again){let left=QUOTES.map((_,i)=>i).filter(i=>!(s.heard||[]).includes(i));if(!left.length){s.heard=[];left=QUOTES.map((_,i)=>i).filter(i=>i!==t.quote);}t.quote=pick(left);(s.heard??=[]).push(t.quote);}text=`“${QUOTES[t.quote]}”`;x={...x,raw:true};}
  text=(Q?.text?.(s,t,at,text)??text);
- const say=v=>v.replaceAll('[name]',s.identity.name),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll};
+ const say=v=>v.replaceAll('[name]',s.identity.name),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll,raw:x.raw};
  const front=x.say?x.say+'\n':'';text=say(front+text);if(x.add)text+='\n'+x.add;
  const opts=(l,y={})=>screen(s,y.text||text,choice(l,y.x),where);
  switch(c.type){
