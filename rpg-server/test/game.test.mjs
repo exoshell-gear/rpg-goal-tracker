@@ -29,7 +29,7 @@ test('exploring: a full circle, never two fights in a row, and only what you bri
  for(let g=0;g<N;g++){let r=hero(g,'explore');const home=r.scene.character.gold;if(g%7===2)r.state.player.hp=2;if(g%3===1){r.state.things['Crown of the giant']=1;r.state.order={'x-farms-secret':g%4};}let i=0,lost=0,last='',areas=new Set();const pr=P==='trip'&&g<2;
   for(;i<900&&r.state.mode!=='village';i++){const at=r.state.t.at;seen.add(at);check(r);if(pr&&r.scene.action.type!=='fight')say(r);
    const o=r.scene.action.options||[],walk=o.find(x=>x.id==='walk'),tr=r.state.trip;
-   if(at!==last&&tr){if(ALL.some(e=>e.id===at)||at.startsWith('m-elves')){st.met++;n[at.startsWith('m-elves')?'elves':at]=(n[at.startsWith('m-elves')?'elves':at]||0)+1;}last=at;}
+   if(at!==last&&tr){if(ALL.some(e=>e.id===at)||at.startsWith('m-elves')){if(ALL.some(e=>e.id===at)||!ALL.some(e=>e.id==='m-elves-meet')){st.met++;const k=at.startsWith('m-elves-l')?'elves':at;n[k]=(n[k]||0)+1;}}last=at;}
    const was=r.state.fight;r=turn(r.state,walk&&g%5?{id:'walk'}:move(r,g,.45));if(!was&&r.state.fight)st.fights++;
    if(r.state.trip?.lost&&!lost){lost=1;st.lost++;assert.equal(r.state.trip.gold,0);}
   }
