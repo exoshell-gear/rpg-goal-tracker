@@ -14,7 +14,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B113',ENGINE=7;
+export const BUILD='B114',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -243,9 +243,10 @@ function fightOn(s,c,input,r){
  if(c.nowin&&!end&&f.boss!=='dragon'&&id!=='potion'&&(f.rounds=(f.rounds||0)+1)>=5&&p.hp>0){p.hp=0;const foe=beats.at(-1).foe;beats.push({text:'He picks you up with one hand, and he throws you against the wall.',turn:'His turn',hp:0,foe,shake:true},{text:'You are down!',turn:'',hp:0,foe});done='lost';}
  if(!done)return fightScreen(s,beats.at(-1).text,{beats});
  const won=done==='won'&&!c.nowin,n=f.dead||1;s.fight=null;
- if(s.mode==='quest')atLeast(s,.4);else if(won)gainXp(p,12*n);else{lose(s);p.hp=p.maxHp;}
+ if(s.mode==='quest')atLeast(s,.4);else if(won)gainXp(p,12*n);else if(c.keep)p.hp=Math.max(1,Math.ceil(p.maxHp*.3)); // somebody has saved you, and your bag too
+ else{lose(s);p.hp=p.maxHp;}
  const to=c.b[won?0:1]?.to;if(!to)return s.mode==='trip'&&!won?screen(s,'You wake up at the healing house.\nYour bag is empty.',choice(after(s)),{place:'The healing house',beats}):over(s,{beats});
- return go(s,to,{beats,...(!won&&s.trip?{place:'The healing house'}:{}),...(card(s,to)?.type==='path'?{same:true}:{})});
+ return go(s,to,{beats,...(!won&&s.trip&&!c.keep?{place:'The healing house'}:{}),...(card(s,to)?.type==='path'?{same:true}:{})});
 }
 // ---- One turn
 export function turn(s,input={},random=rollDie){
