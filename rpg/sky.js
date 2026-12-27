@@ -6,7 +6,7 @@ const OUTSIDE={forest:'radial-gradient(90% 45% at 50% 100%,#1f7a5acc,#0000),line
 const UNDER={mine:'linear-gradient(#070605 0%,#07060500 78%),radial-gradient(130% 46% at 50% 112%,#d58a35 0%,#7d4718 30%,#2c190b 62%,#070605 100%)',dungeon:'linear-gradient(#050708 0%,#05070800 80%),radial-gradient(70% 44% at -6% 104%,#c0652a 0%,#5a2a14 40%,#0000 100%),radial-gradient(70% 44% at 106% 104%,#c0652a 0%,#5a2a14 40%,#0000 100%),linear-gradient(#050708,#10181b)'};
 // Everything has to stay easy to read, also at noon and in the snow.
 const DARK='linear-gradient(#0b0f0cf2 0%,#0b0f0cd9 42%,#0b0f0ca6 74%,#0b0f0c40 100%)';
-export function spot(place=''){return /dungeon/i.test(place)?'dungeon':/\bmine\b/i.test(place)?'mine':/enchanted forest/i.test(place)?'forest':/orc camp/i.test(place)?'camp':/^the mountain$/i.test(place)?'mountain':/smithy|shop|healing house|wizard|hall/i.test(place)?'house':'open'}
+export function spot(place=''){return /dungeon/i.test(place)?'dungeon':/\bmine\b/i.test(place)?'mine':/forest|woods/i.test(place)?'forest':/orc camp/i.test(place)?'camp':/^the mountains?$/i.test(place)?'mountain':/smithy|blacksmith|shop|tavern|healing house|wizard|hall/i.test(place)?'house':'open'}
 const calm=matchMedia('(prefers-reduced-motion: reduce)'),box=document.createElement('div');box.id='sky';box.setAttribute('aria-hidden','true');box.innerHTML='<div></div><div></div><canvas></canvas>';document.body.prepend(box);
 const [under,over,cv]=box.children,cx=cv.getContext('2d');let now='',dots=[],run=0,storm=false,flash=0,next=200,S=1;
 export function setSky(scene){

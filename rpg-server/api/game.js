@@ -1,10 +1,10 @@
 import {playTurn} from '../lib/store.js';
-import {BUILD} from '../lib/play.js';
+import {BUILD,opening} from '../lib/play.js';
 import {acceptedOrigin,cors,rate,tokenKey,open,seal} from '../lib/engine.js';
 const ID='briarwatch-living';
 export default async function handler(req,res){
   cors(req,res);if(!acceptedOrigin(req))return res.status(403).json({error:'Origin not allowed.'});if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),build:BUILD,adventures:[ID]});
+  if(req.method==='GET')return res.status(200).json({ready:!!tokenKey(),build:BUILD,adventures:[ID],opening:opening()});
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});if(!tokenKey())return res.status(503).json({error:'The storyteller is not configured yet.'});
   let streaming=false;
   try{
@@ -13,9 +13,7 @@ export default async function handler(req,res){
     const existing=b.token?open(b.token):null;
     if(!(existing?existing.kind==='living-preview'&&existing.adventureId===ID:b.adventureId===ID))return res.status(410).json({error:'This adventure has been retired. Start a new journey instead.'});
     if(b.input?.roll!==undefined||b.input?.damageRoll!==undefined)throw Error('Dice are rolled by the game.');
-    const args={existing,token:b.token,input:b.input||{},identity:b.character};
-    // A new character keeps the trophies of the old one.
-    if(!existing&&b.replaceToken)try{args.old=open(b.replaceToken)}catch{}
+    const args={existing,token:b.token,input:b.input||{},identity:b.character||{}};
     if(b.stream!==true)return res.status(200).json(await playTurn(args));
     streaming=true;res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
     const send=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};

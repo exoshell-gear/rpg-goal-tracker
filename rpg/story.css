@@ -1,4 +1,4 @@
-/* Only for the test link (/rpg/?story). Bigger story text, more space between the thoughts and a bright button when there is only one. */
+/* The story text: big, with space between the thoughts, and a bright button when there is only one. */
 body.story .actions>.primary{text-align:center;justify-content:center}
 body.story.playing #game:not(.in-village):not(.fighting) #storyText{font-size:clamp(36px,9.7vw,48px);line-height:1.26}
 body.story.playing #game:not(.in-village) #storyText p{margin-bottom:20px}

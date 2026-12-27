@@ -1,8 +1,7 @@
 // Combat, like a Pokemon battle. First it is your turn, and then it is his. Your attacks are a matter of timing: a light moves, and you stop it.
 // What he does to you is decided by dice. A heavy attack is hard to land and hurts a lot. A quick one is easy to land and hurts less.
 // Every line follows the same pattern: who uses what, and what it does. Low rolls miss, high rolls hurt more.
-import {kill,battle,num} from './sim.js';
-import {lay} from './dead.js';
+import {num} from './text.js';
 import {dragonRound} from './dragon.js';
 const cap=t=>t[0].toUpperCase()+t.slice(1),pick=(l,r)=>l[r(l.length)-1];
 const missAt=d=>({4:0,6:1,8:1,10:2,12:4})[d]||0;
@@ -27,7 +26,7 @@ function light(s,f,m){
  return {speed:Math.round((v+(f.up?.25:0))*Math.min(1,.68+.055*(f.L-1))*100)/100,words:heavy(m)||!f.boss&&['spider','imp'].includes(f.kind)?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail'],...(s.lit?{}:{lesson:'Stop the light on the target. The skull means that you miss.'})};
 }
 // Now that your attacks are up to you, they land more often. So everybody can take more.
-const TOUGH={orc:1.6,undead:1.4,spider:.62,griffin:1.45,imp:.6,spar:1.35};
+const TOUGH={orc:1.6,undead:1.4,spider:.62,griffin:1.1,imp:.6,spar:1.35};
 const LAND={perfect:1,good:1,fail:1};
 const FOES={
  orc:{names:['the big orc','the one-eared orc','the small orc','the red-nosed orc','the old orc'],attacks:[[8,'Club'],[6,'Rock throw'],[4,'Bite'],[6,'Headbutt']]},
@@ -53,11 +52,12 @@ const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his to
 // A boss. Same screen, same buttons. But his bar goes down slowly, there is no way out, and halfway through he gets serious.
 const BOSSES={
  smith:{name:'the old blacksmith',kind:'spar',practice:true,intro:()=>'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'},
+ monster:{name:'the monster',kind:'orc',it:true,intro:()=>'',attacks:['Claws','Bite','Headbutt','Tail'],half:'It screams so loud that the trees shake.'},
  captain:{name:'the captain of the orcs',kind:'orc',intro:s=>s.captain?.lost?'The captain of the orcs walks out alone. He looks at you for a while. “You,” he says.':'The captain of the orcs walks out alone. The other orcs take a few steps back.',attacks:['Big axe','Headbutt','Kick','Iron fist'],half:'He throws away his shield and picks up a second axe.'}
 };
 // How good your weapon and your armor are, from 0 to 5.
 const gl=(p,k)=>Math.min(5,Number(p.gear?.[k])||0);
-export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+gl(p,'weapon'),max=Math.round(hit*(key==='smith'?SMITH_HITS:BOSS_HITS));
+export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+gl(p,'weapon'),max=Math.round(hit*(key==='smith'?SMITH_HITS:key==='monster'?BOSS_HITS*.8:BOSS_HITS));
  return {v:3,n:1,kind:B.kind,boss:key,practice:!!B.practice,next,L,side:0,friends:[],dead:0,i:0,left:0,tough:0,foe:{name:B.name,hp:max,max},intro:B.intro(s)};}
 export const BOSS_HITS=11,SMITH_HITS=14,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
@@ -80,7 +80,7 @@ export function view(s){
 // One round. Every beat is one short line, with the health of both sides after it.
 export function round(s,w,c,id,r,hit){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,beats=[];let who='Your turn';const say=(text,x={})=>beats.push({text,turn:who,hp:p.hp,foe:bar(f),...x}),bonus=Math.floor(f.L/3)+gl(p,'weapon');
- const K=f.boss?'boss':f.kind,it=beast(K)?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
+ const K=f.boss?'boss':f.kind,it=beast(K)||BOSSES[f.boss]?.it?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
  const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});};
  const bite=()=>{const big=f.foe.sub==='big';if(r(100)<=(big?78:80)){p.hp=Math.max(0,p.hp-share(big?.18+.04*r(3):.07+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
  if(id==='potion'){const k=p.items.minor>0?'minor':'greater';if(!(p.items[k]>0))throw Error('You do not have that.');p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);say('You drink a potion!');say('You feel better.');return {beats,over:null};} // it costs you a potion, not your move
@@ -135,23 +135,17 @@ export function round(s,w,c,id,r,hit){
  else if(f.foe.hp>0){
   const Z=KIND[f.foe.sub]||{},[d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*(Z.force||FORCE.undead)*.7)));}
-  else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?'He does not hit you!':'You block it!')+' Your next hit will be stronger.');}
-  else if(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))say('He misses!');
+  else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?(it==='it'?'It':'He')+' does not hit you!':'You block it!')+' Your next hit will be stronger.');}
+  else if(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))say(it==='it'?'It misses!':'He misses!');
   else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1))-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
   const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough);if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
   if(f.left>0){f.left--;nextFoe();if(K==='spider'){who='Its turn';bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
-  else if(f.side>0){ // your friends fought in the background, and now you hear how it went
-   const n=f.side,names=f.friends.map(a=>a.name).join(' and '),b=battle(w,{n:f.friends.reduce((k,a)=>k+a.n,0),p:.2},{n,p:.13});f.side=0;
-   if(b.downA&&f.friends.some(a=>a.k==='miners')&&c)c.hurt='fight';
-   if(b.won){f.dead+=n;f.news=`${cap(names)} ${f.friends.length>1||f.friends[0].many?'have':'has'} won too.`;over='won';}
-   else{f.dead+=n-1;nextFoe();say(`${cap(names)} could not stop the last one. ${cap(f.foe.name)} wants to fight you!`);}
-  }else over='won';
+  else over='won';
   if(over==='won')who='';if(over==='won')say(f.kind==='imp'&&!f.dead?'They are gone, and so are your things.':'You have won the fight!');}
  if(over==='lost'){who='';say('You are down!');}
  return {beats,over};
 }
 export function runAway(s,r){const f=s.fight,p=s.player,beats=[],say=(text,x={})=>beats.push({text,hp:p.hp,foe:bar(f),...x});say('You run away!');const v=r(6);if(v>1){const n=Math.max(1,v-gl(p,'armor'));p.hp=Math.max(1,p.hp-n);say(`${cap(f.foe.name)} hits you from behind.`,{shake:true});}return beats;}
-export function settle(w,f){if(f.practice||f.boss||f.kind==='imp'||f.wild&&f.kind!=='orc')return;const n=f.dead-(f.paid||0);if(f.kind==='orc')kill(w,n);else if(f.kind==='spider'){if(w.spiders)w.spiders.n=Math.max(0,w.spiders.n-n);}else if(f.kind==='undead')lay(w,n);}

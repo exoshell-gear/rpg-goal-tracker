@@ -1,14 +1,12 @@
-# Veronium RPG API
+# Veronium RPG
 
-Frontend: GitHub Pages /rpg/ on veronium.com. Backend: standalone Vercel project veronium-rpg-api.
-Briarwatch is the only playable adventure. Start game opens character setup; Continue adventure resumes the existing Briarwatch save.
+The page is `/rpg/` on veronium.com (GitHub Pages). The game itself runs on Vercel (project veronium-rpg-api).
 
-Set DEEPINFRA_API_KEY (sensitive, production) and WORLD_DATABASE_URL in Vercel. Optional DEEPINFRA_MODEL and DEEPINFRA_FALLBACK_MODEL override the primary and fallback narrator. Never commit credentials. GET /api/game reports availability and the supported adventure ID.
+- `lib/cards.js`: every text, button and line of the game. It comes from the quest board. Do not edit it by hand: `node tools/sync.mjs board.json`.
+- `lib/play.js` plays the cards: quests, the village, visits and trips. `lib/trip.js` is the exploring, `lib/games.js` the tavern games, `lib/rules.js` what only one quest knows, `lib/bag.js` gold and things, `lib/fight.js` the fights.
+- `lib/store.js` keeps one row for every turn, so that nothing can be rolled twice.
+- `archive/`: the old game with its living world, its quests, its map and its clock. Nothing in it is used anymore.
 
-Briarwatch uses the shared Neon world simulation. The procedural quest engine validates AI-proposed goals against the actual world and legal actions. The engine owns dice, resource changes, character progression, reward reservations and quest endings. The AI narrates the locked results. Live turn commits are idempotent; speculative turns are disabled. A server-only RPG_TEST_MODE flag can isolate fresh sessions for testing, while existing live sessions stay live. Legacy Briarwatch saves can migrate without losing character progression.
+Test links: `/rpg/?story=4` (a quest), `/rpg/?start=explore` (also tavern, village, wizard, dungeon), and `/rpg/?try#…` (cards that are only on the board).
 
-The browser stores the encrypted Briarwatch save and journal in veronium-rpg-briarwatch-v1. Narrator preference is separate. Cloud speech accepts authorized Briarwatch history, short-lived narration tickets and fixed voice previews. Device narration is explicitly selected only.
-
-Before broad public launch: add durable account/session authorization, global budget and rate controls, and multiplayer party coordination. Guest saves currently belong to the device.
-
-Tests: node --test rpg-server/test/*.mjs world-server/test/*.mjs
+Needs DEEPINFRA_API_KEY and WORLD_DATABASE_URL. Never commit them. Tests: `node --test test/*.mjs`.
