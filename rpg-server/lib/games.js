@@ -31,8 +31,8 @@ export function play(g,id,r){
   return {text:`It is ${an(NAME(n))}. You are right!\nYou can take ${g.pot} gold now.`,opts:[['up','Higher'],['down','Lower'],['take','Take the gold']]};}
  const ok=(id==='lie')===g.lie;return {won:ok,text:g.lie?`It is only ${an(num(g.real))}.`:`It is really ${an(num(g.real))}.`};
 }
-// Rock, paper, scissors: the dragon burns the orc, the orc steals the cow, and the cow beats the dragon.
-export const RPS=[['dragon','Dragon','the dragon'],['orc','Orc','the orc'],['cow','Cow','the cow']],BEATS={dragon:'orc',orc:'cow',cow:'dragon'};
+// Rock, paper, scissors, as they play it here. Everybody knows how it works.
+export const RPS=[['stone','Stone','the stone'],['cloak','Cloak','the cloak'],['dagger','Dagger','the dagger']],BEATS={stone:'dagger',dagger:'cloak',cloak:'stone'};
 // Where the wizard is. Three people say something, and exactly one of them is right. That can only be true for one place.
 export const WHERE=[['castle','in his castle','Castle','The castle','There is light behind the window.'],['mine','in the mine','Mine','The mine','There is a door in the mine.\nThere is light behind it.'],['tower','in the watchtower','Watchtower','The old watchtower','There is light behind the window.']];
 export function puzzle(){const [x,y]=mix(WHERE),who=mix(['the healer','a guard','the shopkeeper']);return {right:y[0],lines:mix([`He is ${x[1]}`,`He is not ${x[1]}`,`He is not ${y[1]}`]).map((l,i)=>`“${l},” says ${who[i]}.`)};}

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-process.env.DEEPINFRA_API_KEY='x';const {begin,turn}=await import('../lib/play.js'),{CARDS,QUESTS}=await import('../lib/cards.js'),{ALL}=await import('../lib/trip.js');
+process.env.DEEPINFRA_API_KEY='x';const {begin,turn}=await import('../lib/play.js'),{CARDS,QUESTS}=await import('../lib/cards.js'),{ALL}=await import('../lib/trip.js'),G=await import('../lib/goals.js');
 const CLS=['Warrior','Mage','Rogue','Ranger','Artificer','Merchant'],BACK={left:'right',right:'left',straight:'straight'},P=process.env.PRINT;
 export const hero=(i,start)=>begin({mode:'custom',className:CLS[i%6],name:'T',...(start?{start}:{})});
 const say=(r,x='')=>console.log(`${r.state.t?.at||r.state.mode} [${r.scene.location}, ${r.scene.time}, hp${r.scene.character.hp} g${r.scene.character.gold}] ${r.scene.narration[0].replace(/\n/g,' / ')}  > ${r.scene.action.options?.map(o=>o.label).join(' | ')||r.scene.action.skill?.go||r.scene.action.label||r.scene.action.type} ${x}`);
@@ -60,6 +60,9 @@ test('a quest ends with its last words, then its own screen, and then the villag
 test('the wizard: one quote after the other, five gold each, and never the same one twice',async()=>{const Q=(await import('../lib/quotes.js')).default;let r=hero(1,'wizard');r.state.player.gold=5*Q.length+3;const seen=new Set();r=turn(r.state,{id:r.scene.action.options.find(o=>/advice.*5 gold/.test(o.label)).id});
  for(let i=0;i<Q.length;i++){const x=r.scene.narration[0];assert(Q.includes(x.slice(1,-1)),x);assert(!seen.has(x));seen.add(x);assert.deepEqual(r.scene.action.options.map(o=>o.label),['Another one · 5 gold','Leave']);const last=r;r=turn(r.state,{id:'b0'});if(i===Q.length-1){assert.match(r.scene.narration[0],/not have enough gold/);r=turn(r.state,{id:'poor'});assert.equal(r.scene.narration[0],x);assert.equal(r.scene.character.gold,3);}}
  r=turn(r.state,{id:'b1'});assert(r.scene.action.options.length);});
+test('you always know what you have to do, and the witch always has potions for you',()=>{const {GOALS}=G;for(const k of Object.keys(GOALS))assert(CARDS[k],k);
+ for(const q of story)for(let g=0;g<40;g++){let r=hero(g,q==='q1'?undefined:q),had='';for(let i=0;i<600&&r.state.mode==='quest';i++){if(r.scene.objective)had=r.scene.objective;if(q==='q3'&&r.state.t.at==='q3-shop')assert(r.scene.action.options.length>1);r=turn(r.state,move(r,g));}assert(had);assert.equal(r.scene.objective,'');}
+ let r=hero(1,'village');r.state.done=1;r.state.pending={type:'card',opts:['to:shop']};r=turn(r.state,{id:'to:shop'});r=turn(r.state,{id:'b0'});assert.equal(r.state.t.at,'x-village-none');});
 test('a save from the old game simply starts again',()=>{const r=turn({kind:'living-preview',engine:6,identity:{name:'Reesh',className:'Mage'},player:{}},{id:'x'});assert.match(r.scene.narration[0],/Reesh/);});
 test('the whole game: from the gates to the end of the long night, with everything in between',()=>{
  for(let g=0;g<60;g++){let r=hero(g),trips=0,story=0;for(let i=0;i<6000&&r.state.done<6;i++){check(r);const o=r.scene.action.options||[];if(r.state.mode==='village'){assert(o.some(x=>x.id==='story'));const e=o.find(x=>x.id==='explore');if(e&&trips<r.state.done){trips++;r=turn(r.state,{id:'explore'});continue;}if(Math.random()<.5){r=turn(r.state,{id:'story'});story++;continue;}}r=turn(r.state,move(r,1));}

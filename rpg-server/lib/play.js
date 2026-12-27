@@ -12,12 +12,14 @@ import {makeFight,makeBoss,round} from './fight.js';
 import {dragonFight} from './dragon.js';
 import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
-import {num,cap,R,pick,mix,an,list} from './text.js';
-export const BUILD='B109',ENGINE=7;
+import {GOALS} from './goals.js';
+import {num,cap,R,pick,mix,an,list,flow} from './text.js';
+export const BUILD='B110',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
 const LUCK=[2,4,8,11,14,16,18],HEAT=[-1,2,3],SMITH=[40,90,160,260,400],HEAL=5,PRICE={minor:6,greater:20};
+const PAUSE=new Set(['q1-fell', 'q2-alive', 'q2-river', 'q4-end', 'q4-wake', 'q4-white', 'q5-nobody', 'q5-tail', 'q6-axe', 'q6-boy', 'q6-dies', 'q6-end', 'q6-gone', 'q6-hot', 'q6-morning', 'q6-she', 'q6-sky', 'x-forest-stop', 'x-forest-thing', 'x-mountains-shadow']); // here, the break is a real pause
 const card=(s,id)=>s.over?.[id]||CARDS[id];
 const name=q=>(QUESTS[q]?.name||'').replace(/^\d+\.\s*/,'');
 const local=(c,id)=>id.startsWith(c.q+'-')?id.slice(c.q.length+1):id;
@@ -34,7 +36,7 @@ export function begin(identity,old){
 function tryOut(s,x){
  const ok={};let size=0;for(const [id,c] of Object.entries(x.cards).slice(0,400)){if(!c||typeof c!=='object'||typeof c.type!=='string'||!Array.isArray(c.b))continue;size+=JSON.stringify(c).length;if(size>150000)throw Error('This is too much to try out.');ok[id]={...c,text:String(c.text||'')};}
  if(!ok[x.at])throw Error('This card is empty.');
- const q=ok[x.at].q,n=STORY.indexOf(q);kit(s,n>0?n+1:4);s.player.gold=100;s.player.items.minor=2;s.over=ok;s.try=x.at;
+ const q=ok[x.at].q,n=STORY.indexOf(q);kit(s,n>0?n+1:4);s.player.gold=100;s.player.items.minor=n===2?0:2;s.over=ok;s.try=x.at;
  return restart(s);
 }
 function restart(s){const q=card(s,s.try).q;s.trip=null;s.t={};s.fight=null;s.player.hp=s.player.maxHp;s.player.gold=Math.max(100,s.player.gold);if(STORY.includes(q)){s.mode='quest';s.q=q;s.t.time=RULES[q]?.time;}else if(/^x-(village|tavern)/.test(q))s.mode='visit';else{s.mode='trip';s.trip={areas:[],gold:20,things:{},seen:[]};s.time='Afternoon';}return go(s,s.try);}
@@ -99,12 +101,14 @@ function branch(s,c,id,at){
 }
 function go(s,to,x={},deep=0){
  const t=s.t;let c=card(s,to);if(!c||deep>30)return over(s,x);
+ // The potions come from the witch. As long as you have not found her, there are none.
+ if(to==='x-village-potion'&&s.done<3&&!s.try&&card(s,'x-village-none'))return go(s,'x-village-none',x);
  const Q=s.mode==='quest'?RULES[c.q]:null,was=t.at&&card(s,t.at);
  if(Q?.next){const n=Q.next(s,t,was?local(was,t.at):'',local(c,to)),id=c.q+'-'+n;if(n!==local(c,to)&&card(s,id)){to=id;c=card(s,to);}}
  const at=local(c,to),again=t.at===to&&!x.fresh;t.at=to;
- let text=c.text||'';
+ let text=PAUSE.has(to)?c.text:flow(c.text||'');
  if(!again){
-  t.round=0;t.g=null;
+  t.round=0;t.g=null;const goal=c.goal??GOALS[to];if(goal!=null)t.goal=goal;
   if(+c.gold&&c.type!=='end')gold(s,+c.gold);
   if(c.item)thing(s,c.item);if(+c.hp)health(s,+c.hp);
   if(to==='x-village-better'){gold(s,-SMITH[s.player.gear.weapon||0]);s.player.gear.weapon=(s.player.gear.weapon||0)+1;}
@@ -116,16 +120,16 @@ function go(s,to,x={},deep=0){
   Q?.enter?.(s,t,at);
  }
  // One of Reesh's quotes, and nothing else on the page.
- if(to==='x-mountains-advice'){if(!again){let left=QUOTES.map((_,i)=>i).filter(i=>!(s.heard||[]).includes(i));if(!left.length){s.heard=[];left=QUOTES.map((_,i)=>i).filter(i=>i!==t.quote);}t.quote=pick(left);(s.heard??=[]).push(t.quote);}text=`“${QUOTES[t.quote]}”`;x={...x,raw:true};}
+ if(to==='x-mountains-advice'){if(!again){let left=QUOTES.map((_,i)=>i).filter(i=>!(s.heard||[]).includes(i));if(!left.length){s.heard=[];left=QUOTES.map((_,i)=>i).filter(i=>i!==t.quote);}t.quote=pick(left);(s.heard??=[]).push(t.quote);}text=`“${QUOTES[t.quote]}”`;}
  text=(Q?.text?.(s,t,at,text)??text);
- const say=v=>v.replaceAll('[name]',s.identity.name),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll,raw:x.raw};
- const front=x.say?x.say+'\n':'';text=say(front+text);if(x.add)text+='\n'+x.add;
+ const say=v=>v.replaceAll('[name]',s.identity.name),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll};
+ const front=x.say?x.say+(x.flow?' ':'\n'):'';text=x.only||say(front+text);if(x.add)text+='\n'+x.add;
  const opts=(l,y={})=>screen(s,y.text||text,choice(l,y.x),where);
  switch(c.type){
   case 'split':{const n=branch(s,c,to,at);t.at=to;return go(s,c.b[n]?.to||c.b.at(-1)?.to,x,deep+1);}
   case 'name':return go(s,c.b[0]?.to,x,deep+1);
   case 'dice':return screen(s,text,{type:'roll',label:c.label||'Roll the dice'},{...where,...ROLL});
-  case 'light':{const r=c.rounds||[];return screen(s,t.round?say(r[t.round-1]):text,{type:'roll',label:c.label,skill:light(c,t.round||0)},{...where,...ROLL});}
+  case 'light':{const r=c.rounds||[];return screen(s,t.round?say(flow(r[t.round-1])):text,{type:'roll',label:c.label,skill:light(c,t.round||0)},{...where,...ROLL});}
   case 'fight':case 'boss':return opts([['fight',c.label||'Fight']]);
   case 'path':return path(s,c,where,x,front);
   case 'wrong':wrong(t);return opts(WHERE.map(p=>['p-'+p[0],p[2]]),{text:[...t.puzzle.lines,text].join('\n')});
@@ -135,7 +139,7 @@ function go(s,to,x={},deep=0){
    const it=c.items[t.items[t.n]];if(!it)return go(s,c.b[0]?.to,x,deep+1);
    const k=Math.min(2,color(t.n-1+(t.skip||0))+(c.items.length<5&&t.n>1?1:0)),warn=c.danger?.[k]||'';
    // The first one is always safe, and it says why all of this is dangerous.
-   return t.n?opts([['one',it[1]],['stop',c.leave||'Stop']],{text:front+say(it[0])+'\n'+warn,x:{stake:{warn,heat:HEAT[k]}}}):opts([['one',it[1]]],{text:front+(c.text?say(c.text)+'\n':'')+say(it[0])});}
+   return t.n?opts([['one',it[1]],['stop',c.leave||'Stop']],{text:front+say(flow(it[0]))+'\n'+warn,x:{stake:{warn,heat:HEAT[k]}}}):opts([['one',it[1]]],{text:front+(c.text?say(flow(c.text))+'\n':'')+say(flow(it[0]))});}
   case 'end':return win(s,c,text,where);
  }
  const l=buttons(s,c);
@@ -155,15 +159,15 @@ const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
 const SAME='You are back where the path splits.';
 function path(s,c,w,x,front){
  const t=s.t,n=Math.max(1,Math.min(9,+c.n||3)),runs=s.mode==='quest';
- if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+c.text,sorted(['left','right']),w);}return screen(s,front+pick(['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']),sorted(['left','right']),w);}
+ if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}return screen(s,front+pick(['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']),sorted(['left','right']),w);}
  if(c.mode!=='back'){
   if(!t.forks||t.way!==t.at){const d=mix(c.dead?.length?c.dead:['It’s a dead end.']);t.way=t.at;t.fork=0;t.run=false;t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[i%d.length]};});x={...x,first:true};}
   const f=t.forks[t.fork],a=sorted(f.l),r=c.rooms?.[t.fork-1];if(t.fork)a.options.push({id:'turn',label:'Turn back'});else if(c.rooms?.length)a.options.push({id:'door',label:'Go back to the door'});
-  return screen(s,front+(x.first?c.text:x.same?SAME:x.turned?c.rooms?.length?(r?'You go back.\n'+r:'You are back at the door.\nThe path splits here.'):'You go back to where the path split before.':r?r+'\nThe path splits again.':t.fork%2?'The path splits again.':'You walk on, and the path splits again.'),a,w);}
+  return screen(s,front+(x.first?flow(c.text):x.same?SAME:x.turned?c.rooms?.length?(r?'You go back. '+flow(r):'You are back at the door.\nThe path splits here.'):'You go back to where the path split before.':r?flow(r)+'\nThe path splits again.':t.fork%2?'The path splits again.':'You walk on, and the path splits again.'),a,w);}
  if(!t.forks){const d=['It’s a dead end.'];t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[0]};});}
  if(!t.run){t.run=true;t.fork=t.forks.length-1;x={...x,first:true};}
  const l=BACK[t.forks[t.fork].right]==='straight'?['straight','right']:['left','right'],q='Which way did you come?';
- return screen(s,front+(x.first?c.text+(c.text.includes(q)?'':' '+q):(x.same?SAME:t.fork===0?'The path splits.':t.fork%2?'The path splits again.':runs?'You run on, and the path splits again.':'You walk on, and the path splits again.')+' '+q),sorted(l),w);
+ return screen(s,front+(x.first?flow(c.text)+(flow(c.text).includes(q)?'':' '+q):(x.same?SAME:t.fork===0?'The path splits.':t.fork%2?'The path splits again.':runs?'You run on, and the path splits again.':'You walk on, and the path splits again.')+' '+q),sorted(l),w);
 }
 function step(s,c,id,r){
  const t=s.t,f=t.forks?.[t.fork],there=c.mode!=='back';
@@ -204,8 +208,8 @@ function played(s,c,id,r){
   if(id.startsWith('bet')){const bet=+id.slice(3),at=t.at,left=PURSE-(s.purse[at]||0),{g,text,opts}=deal(c.game,{bet,left,who:/-big/.test(at)?'big':''},r);t.g={...g,text,opts};return go(s,at);}
   const o=playGame(t.g,id,r);if(o.won===undefined){t.g.text=o.text;t.g.opts=o.opts;return go(s,t.at);}
   const n=o.won?o.gold??t.g.bet:t.g.bet;s.purse[t.at]=(s.purse[t.at]||0)+(o.won?n:-n);gold(s,o.won?n:-n);t.g=null;return go(s,c.b[o.won?0:1]?.to,{say:o.text});}
- const her=RPS[r(3)-1];if(her[0]===id)return go(s,t.at,{say:`She takes ${her[2]} too.\n“Again!” she says.`});
- return go(s,c.b[BEATS[id]===her[0]?0:1]?.to,{say:`She takes ${her[2]}.`});
+ const her=RPS[r(3)-1];if(her[0]===id)return go(s,t.at,{only:`She takes ${her[2]} too. “Again!” she says.`});
+ return go(s,c.b[BEATS[id]===her[0]?0:1]?.to,{say:`She takes ${her[2]}.`,flow:true});
 }
 // ---- Fights
 const FOE={Orc:['orc'],Troll:['orc','the troll'],Wolf:['orc','the wolf'],Spider:['spider'],Skeleton:['undead'],Griffin:['griffin']};
