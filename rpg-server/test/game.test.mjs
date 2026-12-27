@@ -4,14 +4,14 @@ const CLS=['Warrior','Mage','Rogue','Ranger','Artificer','Merchant'],BACK={left:
 export const hero=(i,start)=>begin({mode:'custom',className:CLS[i%6],name:'T',...(start?{start}:{})});
 const say=(r,x='')=>console.log(`${r.state.t?.at||r.state.mode} [${r.scene.location}, ${r.scene.time}, hp${r.scene.character.hp} g${r.scene.character.gold}] ${r.scene.narration[0].replace(/\n/g,' / ')}  > ${r.scene.action.options?.map(o=>o.label).join(' | ')||r.scene.action.skill?.go||r.scene.action.label||r.scene.action.type} ${x}`);
 export function check(r){
- const a=r.scene.action,x=r.scene.narration[0];assert.equal(r.scene.narration.length,1);assert(x&&!/undefined|NaN|null|\[object|\[name|  /.test(x),r.state.t?.at+': '+x);
+ const a=r.scene.action,x=r.scene.narration[0];assert.equal(r.scene.narration.length,1);assert((x||a.type==='end')&&!/undefined|NaN|null|\[object|\[name|  /.test(x),r.state.t?.at+': '+x);
  if(a.type==='choice')assert(a.options.length&&a.options.every(o=>o.label&&!/undefined|NaN/.test(o.label)),r.state.t?.at);
  const c=r.scene.character;assert(c.gold>=0&&c.hp>=0&&c.hp<=c.maxHp&&c.potions<=c.slots,JSON.stringify(c));
  if(a.type!=='fight'&&CARDS[r.state.t?.at]?.q!=='m-elves')assert(x.split(/\s+/).length<=46,x);JSON.parse(JSON.stringify(r.state));}
 export function move(r,g=0,skill=.35){
  const a=r.scene.action,o=a.options||[],h=Math.random(),hit=h<skill?'perfect':h<.8?'good':'fail',t=r.state.t,f=t.forks?.[t.fork],c=CARDS[t.at];
  if(a.type==='roll')return {auto:true,...(a.skill?{hit}:{})};if(a.type==='fight')return a.potion&&r.scene.character.hp<6?{id:'m:potion'}:{id:'m:'+a.moves[Math.floor(Math.random()*2)].id,hit};
- if(a.type==='end')return {id:'return'};
+ if(a.type==='end')return {id:'return'};if(o.some(x=>x.id==='on')&&Math.random()<.7)return {id:'home'};
  if(f&&c?.type==='path'&&c.mode!=='run'&&!t.dead&&Math.random()<.75)return {id:c.mode==='back'?BACK[f.right]:f.right};
  if(g%3&&o.find(x=>x.id==='one'))return {id:'one'};
  return {id:o[Math.floor(Math.random()*o.length)].id};}
@@ -55,6 +55,8 @@ test('trying out cards from the board, before they are in the game',()=>{
  const cards={'q9-a':{q:'q9',type:'text',text:'Hello [name].',b:[{t:'Go on',to:'q9-b'},{t:'Nowhere',to:'q9-x'}]},'q9-b':{q:'q9',type:'more',text:'',items:[['A','Take A'],['B','Take B']],danger:['1','2','3'],leave:'Leave',b:[{to:''},{to:'q9-a'},{to:''}]}};
  let r=hero(0,{cards,at:'q9-a'});assert.equal(r.scene.narration[0],'Hello T.');for(let i=0;i<200;i++)r=turn(r.state,move(r,1));
  for(const q of [...story,'x-forest','x-tavern','x-all']){const c=Object.fromEntries(Object.entries(CARDS).filter(([,c])=>c.q===q));for(const at of Object.keys(c)){let r=hero(1,{cards:c,at});for(let i=0;i<25;i++){check(r);r=turn(r.state,move(r,1));}}}});
+test('after the circle, you can keep exploring, and your bag stays at risk',()=>{let n=0;for(let g=0;g<300;g++){let r=hero(g,'explore'),i=0;while(i++<900&&r.state.mode==='trip'&&!r.scene.action.options?.some(o=>o.id==='on'))r=turn(r.state,r.scene.action.options?.some(o=>o.id==='walk')?{id:'walk'}:move(r,g,.6));if(r.state.mode!=='trip'||r.state.trip.lost)continue;const bag=JSON.stringify([r.state.trip.gold,r.state.trip.things]);r=turn(r.state,{id:'on'});n++;assert.equal(r.state.mode,'trip');assert.equal(JSON.stringify([r.state.trip.gold,r.state.trip.things]),bag);assert.equal(r.scene.time,'Night');}assert(n>100);});
+test('a quest ends with its last words, then its own screen, and then the village',()=>{for(const q of story){let r=hero(1,q==='q1'?undefined:q);for(let i=0;i<600&&!r.scene.action.options?.some(o=>o.id==='finish');i++)r=turn(r.state,move(r,1));assert(r.scene.narration[0]&&!r.scene.victory);r=turn(r.state,{id:'finish'});assert(r.scene.victory&&!r.scene.narration[0]);r=turn(r.state,{id:'return'});assert(r.scene.action.village);}});
 test('a save from the old game simply starts again',()=>{const r=turn({kind:'living-preview',engine:6,identity:{name:'Reesh',className:'Mage'},player:{}},{id:'x'});assert.match(r.scene.narration[0],/Reesh/);});
 test('the whole game: from the gates to the end of the long night, with everything in between',()=>{
  for(let g=0;g<60;g++){let r=hero(g),trips=0,story=0;for(let i=0;i<6000&&r.state.done<6;i++){check(r);const o=r.scene.action.options||[];if(r.state.mode==='village'){assert(o.some(x=>x.id==='story'));const e=o.find(x=>x.id==='explore');if(e&&trips<r.state.done){trips++;r=turn(r.state,{id:'explore'});continue;}if(Math.random()<.5){r=turn(r.state,{id:'story'});story++;continue;}}r=turn(r.state,move(r,1));}

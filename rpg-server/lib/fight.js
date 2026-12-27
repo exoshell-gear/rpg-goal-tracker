@@ -22,11 +22,11 @@ const agile=f=>f.boss==='smith'?(f.half?3.5:3):f.boss?2.1:KIND[f.foe.sub]?.agile
 // How hard it is to land this attack right now. In the first levels, everything is a little slower, so that you can learn it.
 function light(s,f,m){
  if(m.guard||m.bribe||f.boss==='dragon'||f.up&&!FAR.includes(m.id))return null;
- const v=(heavy(m)?1.05:.66)*agile(f);
+ const v=(heavy(m)?1.4:.66)*agile(f);
  return {speed:Math.round((v+(f.up?.25:0))*Math.min(1,.68+.055*(f.L-1))*100)/100,words:heavy(m)||!f.boss&&['spider','imp'].includes(f.kind)?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail'],...(s.lit?{}:{lesson:'Stop the light on the target. The skull means that you miss.'})};
 }
 // Now that your attacks are up to you, they land more often. So everybody can take more.
-const TOUGH={orc:1.6,undead:1.4,spider:.62,griffin:1.1,imp:.6,spar:1.35};
+const TOUGH={orc:2.1,undead:1.4,spider:.62,griffin:1.1,imp:.6,spar:1.35};
 const LAND={perfect:1,good:1,fail:1};
 const FOES={
  orc:{names:['the big orc','the one-eared orc','the small orc','the red-nosed orc','the old orc'],attacks:[[8,'Club'],[6,'Rock throw'],[4,'Bite'],[6,'Headbutt']]},
@@ -45,7 +45,7 @@ const FOES={
 const KINDS={undead:[['walker',55],['deadorc',25],['armor',20]],orc:[['warrior',65],['brute',35]]};
 const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.35,miss:.45,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},brute:{name:'the orc brute',hp:1.45,force:2.1,miss:.62,cap:.55,agile:1.65},big:{name:'the giant spider',agile:2.6}};
 const kindOf=k=>{let x=Math.random()*100;for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
-const MISS={orc:.48,undead:.38},FORCE={orc:1.45,undead:.85},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
+const MISS={orc:.48,undead:.38},FORCE={orc:.8,undead:.85},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
 const beast=k=>k==='spider'||k==='griffin';
 const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his tongue.'];
 // Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.

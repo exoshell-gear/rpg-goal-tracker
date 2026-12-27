@@ -259,7 +259,7 @@ function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');if(a.type==='gate')return renderGate(a,area);
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
-  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one')b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
+  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one'&&a.stake.heat>=0)b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
  }else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
  else if(a.type==='end'){
@@ -269,7 +269,7 @@ function renderAction(){
 // The village: what happens next, the way out, and the doors that you can open.
 function renderVillage(a,area){
  const grid=el('div',null,'places');
- for(const o of a.options){const b=el('button',o.label,o.id==='story'?'primary':'choice');b.onclick=()=>advance({id:o.id});(o.id.startsWith('to:')?grid:area).append(b)}
+ for(const o of a.options){const b=el('button',o.label,'choice');b.onclick=()=>advance({id:o.id});(o.id.startsWith('to:')?grid:area).append(b)}
  area.append(grid)}
 // What you carry can be used at any time.
 function renderServices(area){

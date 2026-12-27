@@ -10,14 +10,14 @@ import {RULES,wrong,kit} from './rules.js';
 import {GAMES,bets,rule,start as deal,play as playGame,PURSE,RPS,BEATS,WHERE} from './games.js';
 import {makeFight,makeBoss,round} from './fight.js';
 import {dragonFight} from './dragon.js';
-import {begin as leave,next as walkOn} from './trip.js';
+import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {num,cap,R,pick,mix,an,list} from './text.js';
-export const BUILD='B107',ENGINE=7;
+export const BUILD='B108',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
-const LUCK=[2,4,8,11,14,16,18],HEAT=[0,2,3],SMITH=[40,90,160,260,400],HEAL=5,PRICE={minor:6,greater:20};
+const LUCK=[2,4,8,11,14,16,18],HEAT=[-1,2,3],SMITH=[40,90,160,260,400],HEAL=5,PRICE={minor:6,greater:20};
 const card=(s,id)=>s.over?.[id]||CARDS[id];
 const name=q=>(QUESTS[q]?.name||'').replace(/^\d+\.\s*/,'');
 const local=(c,id)=>id.startsWith(c.q+'-')?id.slice(c.q.length+1):id;
@@ -65,7 +65,7 @@ function trip(s){s.mode='trip';s.t={};s.purse={};leave(s);return go(s,'x-village
 function walk(s){
  s.t={};const to=walkOn(s);
  if(to){const a=s.trip.areas[s.trip.i],here=a&&QUESTS[a]?.name;if(here)s.place=here;const q=card(s,to)?.q;return go(s,to,here&&q!==a&&(q==='x-all'||/^x-/.test(q))?{here}:{});}
- return go(s,'x-village-round',{pause:[['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
+ return go(s,'x-village-round',{pause:[['on','Keep exploring'],['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
 }
 function comeHome(s){
  const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:an(k[0].toLowerCase()+k.slice(1)))];s.t={};s.mode='visit';
@@ -144,10 +144,12 @@ function go(s,to,x={},deep=0){
  if(x.pause||!l.length){const a=after(s,x);if(s.mode==='trip'&&!again&&!x.pause)gainXp(s.player,5);return screen(s,text,choice(a,{calm:s.mode!=='quest'&&!s.try}),where);}
  if(l.length>1)t.from=to;return opts(l);
 }
-function win(s,c,text,where){
+// The last words of a quest have their own screen, and then you see what you have done.
+const win=(s,c,text,where)=>screen(s,text,choice([['finish',c.b[0]?.t||'Next']]),where);
+function completed(s,c){
  const p=s.player,Q=RULES[c.q],n=STORY.indexOf(c.q)+1,first=!s.try&&s.done<n,g=(+c.gold||0)+(Q?.bonus?.(s.t)||0),old=p.stage,title=name(c.q);gold(s,g);gainXp(p,+c.xp||0);p.hp=p.maxHp;
  if(first)s.deeds=[...(s.deeds||[]),{title,goal:Q?.goal||''}].slice(-40);
- return screen(s,text,{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:s.try?'Play it again':'Go to the village',next:true},{...where,victory:{title,goal:Q?.goal||'',gold:g,xp:+c.xp||0,level:p.stage>old?p.stage:undefined},pending:{type:'card',opts:['return']}});
+ return screen(s,'',{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:s.try?'Play it again':'Go to the village',next:true},{time:s.t.time||s.time,victory:{title,goal:Q?.goal||'',gold:g,xp:+c.xp||0,level:p.stage>old?p.stage:undefined},pending:{type:'card',opts:['return']}});
 }
 // ---- Remember the way, and running away
 const WAY={left:'Go left',straight:'Go straight',right:'Go right'},ORDER=['left','straight','right'],BACK={left:'right',right:'left',straight:'straight'};
@@ -247,6 +249,8 @@ export function turn(s,input={},random=rollDie){
  if(!s.pending?.opts?.includes(id))no();
  if(id==='again')return restart(s);
  if(id==='walk')return walk(s);
+ if(id==='on'){again(s);return walk(s);}
+ if(id==='finish')return c?completed(s,c):over(s);
  if(id==='home')return s.mode==='trip'?comeHome(s):village(s);
  if(id==='done')return finishQuest(s);
  if(id==='return')return s.try?restart(s):finishQuest(s);
