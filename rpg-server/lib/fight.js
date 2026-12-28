@@ -86,7 +86,7 @@ export function view(s){
 export function round(s,w,c,id,r,hit){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,beats=[];let who='Your turn';const say=(text,x={})=>beats.push({text,turn:who,hp:p.hp,foe:bar(f),...x}),bonus=Math.floor(f.L/3)+gl(p,'weapon');
  const K=f.boss?'boss':f.kind,it=beast(K)||f.wolf||BOSSES[f.boss]?.it?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
- const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});};
+ const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?(f.practice?'That really hurts!':'It goes deep, and you scream!'):n>=p.maxHp*.18?(f.practice?'It hits you hard.':'It hits you hard. You are bleeding.'):'It only hurts a little.',{shake:n>=p.maxHp*.18});};
  const bite=()=>{const big=f.foe.sub==='big';if(r(100)<=(big?78:80)){p.hp=Math.max(0,p.hp-share(big?.18+.04*r(3):.07+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
  if(id==='potion'){const k=p.items.minor>0?'minor':'greater';if(!(p.items[k]>0))throw Error('You do not have that.');p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);say('You drink a potion!');say('You feel better.');return {beats,over:null};} // it costs you a potion, not your move
  if(f.boss==='dragon'){const over=dragonRound(s,f,(MOVES[cls]||MOVES.Warrior).find(x=>x.id===id),id==='potion',r,say);if(over)say('You are down!');return {beats,over};}
@@ -112,7 +112,7 @@ export function round(s,w,c,id,r,hit){
    else{const n=Math.round((v+bonus)*(f.power?1.5:1));f.foe.hp-=n;f.power=false;say(f.foe.hp>0?`You hit ${f.foe.name}, and he screams much louder than he has to.`:'That was a good hit!',{hit:true});
     if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say(t.gold?`He drops your ${t.gold} gold!`:'He drops your potion, and you catch it!');}}}
   else if(miss)say('You miss!');
-  else{const n=Math.round((v+bonus)*(f.foe.sub==='armor'&&m.die<=6||f.foe.sub==='shield'&&!perfect?.35:1)*(f.power?f.boss?2.2:1.5:1)*(f.boss&&f.boss!=='smith'?behind(p.hp/p.maxHp,f.foe.hp/f.foe.max):1)),part=f.foe.max*(f.boss?.45:1);f.foe.hp-=n;f.power=false;say(f.foe.sub==='armor'&&m.die<=6?'It slides off his armor. You have to hit harder.':f.foe.sub==='shield'&&!perfect?'You hit his shield. Only a perfect hit gets past it.':perfect?'A perfect hit!':n>=part*.4?`That really hurt ${it}!`:n>=part*.2?`It hits ${it} hard.`:`It only hurts ${it} a little.`,{hit:true});
+  else{const n=Math.round((v+bonus)*(f.foe.sub==='armor'&&m.die<=6||f.foe.sub==='shield'&&!perfect?.35:1)*(f.power?f.boss?2.2:1.5:1)*(f.boss&&f.boss!=='smith'?behind(p.hp/p.maxHp,f.foe.hp/f.foe.max):1)),part=f.foe.max*(f.boss?.45:1);f.foe.hp-=n;f.power=false;say(f.foe.sub==='armor'&&m.die<=6?'It slides off his armor. You have to hit harder.':f.foe.sub==='shield'&&!perfect?'You hit his shield. Only a perfect hit gets past it.':perfect?'A perfect hit!':f.practice||K==='undead'?n>=part*.4?`That really hurt ${it}!`:n>=part*.2?`It hits ${it} hard.`:`It only hurts ${it} a little.`:n>=part*.4?`${it==='it'?'It':'He'} screams, and there is blood everywhere!`:n>=part*.2?`You hit ${it} hard. ${it==='it'?'It':'He'} is bleeding.`:`It only hurts ${it} a little.`,{hit:true});
    // A perfect quick hit costs him his turn. But only once, because he learns.
    if(perfect&&!heavy(m)&&!f.boss&&K!=='griffin'&&f.foe.hp>0&&!f.foe.fell){f.foe.fell=rises=true;say(`${cap(f.foe.name)} almost falls over! He cannot attack you this time.`);}}
  }
@@ -146,11 +146,11 @@ export function round(s,w,c,id,r,hit){
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*(Z.force||FORCE.undead)*.7)));}
   else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?(it==='it'?'It':'He')+' does not hit you!':'You block it!')+' Your next hit will be stronger.');}
   else if(!(f.missed&&f.both)&&(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))){if(f.missed)both=true;say(it==='it'?'It misses!':'He misses!');} // never both of you twice in a row
-  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*(f.boss==='monster'?1.7:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1)*rage)-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
+  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*(f.boss==='monster'?1.7:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1)*rage)-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?(f.practice?'That really hurts!':'It goes deep, and you scream!'):n>=p.maxHp*.18?(f.practice?'It hits you hard.':'It hits you hard. You are bleeding.'):'It only hurts a little.',{shake:n>=p.maxHp*.18});}
   if(block)break;}
  }
  f.both=both;let over=p.hp<=0?'lost':null;
- if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
+ if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(f.practice||K==='imp'||K==='undead'||f.boss?`${cap(f.foe.name)} is down!`:`${cap(f.foe.name)} is dead!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
   const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough,f.kinds?.[f.i%f.kinds.length]);f.turns=0;if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
   if(f.left>0){f.left--;nextFoe();if(K==='spider'){who='Its turn';bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
   else over='won';

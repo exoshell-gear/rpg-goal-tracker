@@ -71,4 +71,4 @@ test('the whole game: from the gates to the end of the long night, with everythi
 test('the dungeon: you can always turn around and leave',()=>{for(let g=0;g<400;g++){let r=hero(g,'dungeon');r=turn(r.state,{id:'b0'});r=turn(r.state,{id:'b0'});assert.equal(r.state.t.at,'x-forest-deep');
  for(let i=0;i<g%14&&r.state.t.at==='x-forest-deep';i++)r=turn(r.state,move(r,g));if(!/deep|sky/.test(r.state.t.at))continue;
  for(let i=0;i<12&&r.state.t.at==='x-forest-deep';i++){check(r);const o=r.scene.action.options.map(x=>x.id);r=turn(r.state,{id:o.find(x=>['door','turn','back'].includes(x))});}
- assert.equal(r.state.t.at,'x-forest-sky');assert(r.scene.action.options.some(o=>o.id==='home'));}});
+ assert.equal(r.state.t.at,'x-forest-sky');assert(r.scene.action.options.some(o=>o.id==='walk'));}});

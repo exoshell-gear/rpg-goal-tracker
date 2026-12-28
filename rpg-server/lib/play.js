@@ -14,7 +14,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B116',ENGINE=7;
+export const BUILD='B117',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -47,8 +47,10 @@ function quest(s,n){
 }
 // ---- The village
 const SPOT={tavern:'Tavern',shop:'Shop',smith:'Blacksmith',dojo:'Dojo',heal:'Healing house'};
+// What the last quest has done to the village. You read it once. After that, you are simply in the village.
+function marks(s,text){const l=text.split('\n');if(s.done===5||l.length<2)return text;if(s.home===s.done)return l[0];return s.done===2&&s.wounded===6?l[0]+'\nAll six beds in the healing house are full.':text;}
 function village(s,x={}){
- s.mode='village';s.fight=null;s.t={};s.place='Briarwatch';const h=card(s,'x-village-home'+s.done),n=s.done+1,closed=s.done===5,wait=s.waiting===STORY[n-1]?RULES[s.waiting]?.wait:null,text=h?.text||'';
+ s.mode='village';s.fight=null;s.t={};s.place='Briarwatch';const h=card(s,'x-village-home'+s.done),n=s.done+1,closed=s.done===5,wait=s.waiting===STORY[n-1]?RULES[s.waiting]?.wait:null,text=marks(s,h?.text||'');
  // The reward for the long night comes later, when there is time for it.
  if(s.owed&&s.home===s.done&&card(s,'x-village-thanks')){s.owed=false;s.mode='visit';return go(s,'x-village-thanks');}
  s.home=s.done;s.time=h?.time||'Afternoon';
@@ -65,7 +67,7 @@ function trip(s){s.mode='trip';s.t={};s.purse={};leave(s);const warn=!s.told.gat
 function walk(s){
  s.t={};
  // The first time that you find something special, you hear once more that it is not yours yet.
- const f=s.trip.first;if(f){s.trip.first=null;s.told.find=true;if(s.trip.things[f]&&card(s,'x-village-find'))return go(s,'x-village-find',{thing:'the '+f[0].toLowerCase()+f.slice(1),pause:[['walk','Keep walking'],['home','Return to the village']]});}
+ const f=s.trip.first;if(f){s.trip.first=null;s.told.find=true;if(s.trip.things[f]&&card(s,'x-village-find'))return go(s,'x-village-find',{thing:'the '+f[0].toLowerCase()+f.slice(1),pause:[['walk','Keep walking']]});}
  const to=walkOn(s);
  if(to){const a=s.trip.areas[s.trip.i],here=a&&QUESTS[a]?.name;if(here)s.place=here;const q=card(s,to)?.q;return go(s,to,here&&q!==a&&q!=='x-witch'&&(q==='x-all'||/^x-/.test(q))?{here}:{});}
  return go(s,'x-village-round',{pause:[['on','Keep exploring'],['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
@@ -84,7 +86,7 @@ const cost=(s,id)=>{const pay=k=>Math.max(0,-(+card(s,k)?.gold||0)),c=card(s,id)
 function after(s,x={}){
  if(s.try)return [['again','Play it again']];
  if(x.pause)return x.pause;
- if(s.mode==='trip')return s.trip.lost?[['home','Go to the village']]:[['walk','Keep walking'],['home','Return to the village']];
+ if(s.mode==='trip')return s.trip.lost?[['home','Go to the village']]:card(s,s.t.at)?.rate==='first'?[['walk','Keep walking'],['home','Return to the village']]:[['walk','Keep walking']]; // you can only go home between two areas
  return s.mode==='quest'?[['done','Go to the village']]:[['home','Back to the village']];
 }
 const over=(s,x)=>s.try?restart(s):s.mode==='trip'&&!s.trip.lost?walk(s):s.mode==='trip'?comeHome(s):s.mode==='quest'?finishQuest(s):village(s);
@@ -100,7 +102,7 @@ function branch(s,c,id,at){
  const Q=RULES[c.q],n=s.mode==='quest'?Q?.split?.(s,s.t,at):null;if(n!=null)return n;const l=c.b.length;
  if(id==='x-all-imps'&&s.player.gold<4)return 1+R(l-1);
  if(at==='seen'&&c.q==='x-witch')return card(s,'q3-woods')&&unseen(s,card(s,'q3-woods')).length?0:1;
- if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);return reach(s,id)%l;
+ if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);{const k=reach(s,id);return c.stay?Math.min(k,l-1):k%l;}
 }
 function go(s,to,x={},deep=0){
  // It is the same forest as in the third quest, but now she already knows you.
@@ -253,7 +255,7 @@ function fightOn(s,c,input,r){
  const won=done==='won'&&!c.nowin,n=f.dead||(f.kind==='orc'?1:0);s.fight=null;if(s.trip)s.trip.gold=Math.max(0,s.trip.gold+p.gold-f.gold);
  if(c.practice){p.hp=f.was;if(won)gainXp(p,5*(f.dead||1));}else if(s.mode==='quest')atLeast(s,.4);else if(won)gainXp(p,12*n);else if(c.keep)p.hp=Math.max(1,Math.ceil(p.maxHp*.3)); // somebody has saved you, and your bag too
  else{lose(s);p.hp=p.maxHp;}
- const to=c.b[won?0:1]?.to;if(!to)return s.mode==='trip'&&!won?screen(s,'You wake up at the healing house.\nYour bag is empty.',choice(after(s)),{place:'The healing house',beats}):over(s,{beats});
+ const to=c.b[won?0:1]?.to;if(!to)return s.mode==='trip'&&!won?screen(s,'You wake up in the healing house, and there is blood on your bed.\nEverything in your bag is gone.',choice(after(s)),{place:'The healing house',beats}):over(s,{beats});
  return go(s,to,{beats,...(!won&&s.trip&&!c.keep?{place:'The healing house'}:{}),...(card(s,to)?.type==='path'?{same:true}:{})});
 }
 // ---- One turn
