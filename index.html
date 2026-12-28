@@ -4,152 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>if(/[?&](via|ref)=/.test(location.search))location.replace('/goals.html'+location.search)</script>
-<title>Veronium. Do not look back.</title>
-<meta name="description" content="A fantasy game made only of words. Play it free in your browser.">
-<meta name="theme-color" content="#0b0f0c">
+<title>Enter Veronium</title>
+<meta name="description" content="There is a dragon above the village, and somebody has to feed her. Today, it is your turn.">
+<meta name="theme-color" content="#070a12">
 <meta property="og:type" content="website"><meta property="og:url" content="https://veronium.com/">
-<meta property="og:title" content="Veronium. Do not look back."><meta property="og:description" content="A fantasy game made only of words.">
-<meta property="og:image" content="https://veronium.com/share.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Enter Veronium"><meta property="og:description" content="There is a dragon above the village, and somebody has to feed her. Today, it is your turn.">
+<meta property="og:image" content="https://veronium.com/share.png?v=2"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.png">
 <link rel="preload" href="rpg/fonts/grenze-gotisch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:'Grenze Gotisch';font-weight:700;font-display:swap;src:url(rpg/fonts/grenze-gotisch-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:Grenze;font-weight:400;font-display:swap;src:url(rpg/fonts/grenze-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:Grenze;font-weight:500;font-display:swap;src:url(rpg/fonts/grenze-latin-500-normal.woff2) format('woff2')}
-:root{color-scheme:dark;--bg:#0b0f0c;--text:#eff8ef;--soft:#c5d9cd;--green:#2dff77;--heat:0;--old:'Grenze Gotisch',Georgia,serif;--label:Grenze,Georgia,serif;--story:Georgia,'Times New Roman',serif}
-*{box-sizing:border-box}
-html{background:var(--bg)}
-body{margin:0;color:var(--text);font-family:var(--story);overflow-x:hidden;-webkit-font-smoothing:antialiased}
-h1,h2,p{margin:0}
-a{color:inherit}
-
-.sky,.heat,#dust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2}
-.sky{opacity:0;transition:opacity 1.6s}.sky.on{opacity:1}
-.sky[data-s=mountain]{background:linear-gradient(#0b0f0c 30%,#142b22)}
-.sky[data-s=enchanted]{background:linear-gradient(#0b0f0c 25%,#123f2e 80%,#1f7a5a)}
-.sky[data-s=fire]{background:linear-gradient(#0a0b12 30%,#24151a 75%,#6b2f18)}
-.sky[data-s=night]{background:linear-gradient(#060918,#0c1630 60%,#1d3f66)}
-.sky[data-s=farms]{background:linear-gradient(#141019 25%,#47243a 72%,#b65a2c)}
-.sky[data-s=dungeon]{background:linear-gradient(#040506 40%,#10181b)}
-.sky[data-s=morning]{background:linear-gradient(#0e1a1c 20%,#24454f 70%,#c98a5c)}
-.heat{z-index:-1;opacity:var(--heat);background:radial-gradient(130% 62% at 50% -12%,#ff8a3c 0%,#c2401c 26%,#5a1a10 52%,#0000 78%)}
-#dust{z-index:-1}
-
-.bar{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:14px max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left))}
-.bar a{text-decoration:none}
-.name{display:flex;align-items:center;gap:9px;min-height:44px;font:700 27px/1 var(--old)}
-.name img{width:28px;height:28px}
-.play{display:inline-flex;align-items:center;justify-content:center;background:var(--green);color:#07120b;font:500 26px/1.1 var(--label);text-decoration:none;min-height:68px;padding:10px 44px;transition:background .25s}
-.play:hover{background:#86ffb4;transition-duration:.05s}.play:active{background:#fff}
-.bar .play{min-height:44px;padding:6px 20px;font-size:20px;visibility:hidden;opacity:0;transition:opacity .3s,visibility .3s}
-.bar.show .play{visibility:visible;opacity:1}
+:root{color-scheme:dark;--green:#2dff77;--old:'Grenze Gotisch',Georgia,serif;--label:Grenze,Georgia,serif;--story:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}html{background:#040506}
+body{margin:0;color:#f3f8f3;font-family:var(--story);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}a{color:inherit}
+#world{position:fixed;inset:0;height:100vh;height:100lvh;z-index:-1;overflow:hidden;background:#040506}
+.scene{position:absolute;inset:0;opacity:0;visibility:hidden}
+.scene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:14px 20px}
+.name{display:flex;align-items:center;gap:9px;min-height:44px;font:700 27px/1 var(--old);text-decoration:none}
+.enter{display:inline-flex;align-items:center;justify-content:center;background:var(--green);color:#07120b;font:500 27px/1.1 var(--label);text-decoration:none;min-height:70px;padding:10px 52px;transition:background .25s}
+.enter:hover{background:#86ffb4;transition-duration:.05s}.enter:active{background:#fff}
+.bar .enter{min-height:44px;padding:6px 20px;font-size:20px;visibility:hidden;opacity:0;transition:opacity .3s,visibility .3s}
+.bar.show .enter{visibility:visible;opacity:1}
 :focus-visible{outline:2px solid #dbbe82;outline-offset:3px}
-
-section{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:96px 24px 72px;max-width:1000px;margin:auto}
-.old{font:700 clamp(70px,19vw,176px)/.84 var(--old);text-wrap:balance}
-.old.mid{font-size:clamp(58px,13vw,118px);line-height:.9}
-.line{font-size:clamp(31px,7.4vw,56px);line-height:1.3;letter-spacing:-.02em;max-width:18em;text-wrap:pretty}
-.what{font:400 clamp(22px,5.4vw,27px)/1.4 var(--label);color:var(--soft);max-width:25em}
-.hero .line{font-size:clamp(25px,6vw,38px);margin-bottom:22px}
-.hero .what{margin:30px 0 26px}
-.k{display:inline-block}
-.pick{display:flex;flex-wrap:wrap;gap:4px}.away{background:#24382c;color:#eef8f1;padding:10px 30px}.away:hover{background:#345140}.away:active{background:var(--green);color:#07120b}
-.gates .play{align-self:flex-start}
-.walk{min-height:105vh;min-height:105svh}
-.that{min-height:120vh;min-height:120svh}
-.that .line{margin-top:28px}
-.who .old{color:#fff;margin-bottom:22px}
-.gates .line{margin:26px 0 34px}
-footer{padding:0 24px 44px;max-width:1000px;margin:auto;font:400 19px/1.5 var(--label);color:#dfe9e2}
-footer a{display:inline-block;padding:9px 0}
-
-#back{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;background:#000;color:#fff}
-#back[open]{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:26px}
-#back::backdrop{background:#000}
-#back p{font-size:clamp(31px,7.4vw,56px);line-height:1.3;letter-spacing:-.02em;padding:0 24px}
-#back p+p{opacity:0;animation:come .9s 1.5s forwards}
-#back button{border:0;background:#24382c;color:#eef8f1;font:500 24px/1.1 var(--label);min-height:64px;padding:10px 34px;margin-top:20px;cursor:pointer;opacity:0;animation:come .6s 2.6s forwards}
-#back button:hover{background:#345140}
-@keyframes come{to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.sky,.play{transition:none}#back p+p,#back button{animation:none;opacity:1}}
+section{min-height:135vh;min-height:135svh;padding:0 24px;max-width:1080px;margin:auto}
+section>div{position:sticky;top:15vh;top:15svh}
+h1{font:700 clamp(76px,21vw,190px)/.8 var(--old)}
+h2{font:700 clamp(60px,15vw,132px)/.86 var(--old);text-wrap:balance}
+p{font-size:clamp(25px,6.2vw,38px);line-height:1.32;letter-spacing:-.015em;max-width:19em;margin-top:20px;text-wrap:pretty}
+.hero .enter,.gates .enter{margin-top:28px}
+.gates{min-height:100vh;min-height:100svh}
+footer{position:relative;padding:0 24px 26px;max-width:1080px;margin:-74px auto 0;font:400 18px/1.4 var(--label);color:#f3e6d6}
+footer a{display:inline-block;padding:10px 0}
+.onw{display:none}@media(min-aspect-ratio:11/10){.sh{transform:translate(235px,0)}.eye{transform:translate(305px,55px)}.gates h2{max-width:4.4em}.moon{transform:translate(190px,0)}.offw{display:none}.onw{display:inline}h1{font-size:clamp(76px,min(17vw,23vh),190px)}h2{font-size:clamp(60px,min(12vw,17vh),132px);max-width:7em}}
+.fly{animation:fly 24s -5s ease-in-out infinite}.flap{animation:flap 1.5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 60%}
+@keyframes fly{0%,100%{transform:translate(700px,452px) scale(.52)}47%{transform:translate(858px,424px) scale(.52)}53%{transform:translate(858px,424px) scale(-.52,.52)}94%{transform:translate(700px,452px) scale(-.52,.52)}}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.42)}}
+.glow{animation:glow 3.4s ease-in-out infinite alternate}@keyframes glow{from{opacity:.65}to{opacity:1}}
+.smoke{animation:smoke 9s ease-in-out infinite alternate}@keyframes smoke{from{transform:translateX(-10px)}to{transform:translateX(18px)}}
+.fog{animation:fog 26s ease-in-out infinite alternate}@keyframes fog{from{transform:translateX(-90px)}to{transform:translateX(90px)}}
+@media(prefers-reduced-motion:reduce){.fly{animation:none;transform:translate(690px,430px) scale(.52)}.flap,.glow,.smoke,.fog{animation:none}}
 </style>
 </head>
 <body>
-<div aria-hidden="true"><div class="sky on" data-s="mountain"></div><div class="sky" data-s="enchanted"></div><div class="sky" data-s="fire"></div><div class="sky" data-s="night"></div><div class="sky" data-s="farms"></div><div class="sky" data-s="dungeon"></div><div class="sky" data-s="morning"></div><div class="heat"></div><canvas id="dust"></canvas></div>
-
-<header class="bar" id="bar"><a class="name" href="/"><img src="favicon.png" alt="" width="28" height="28">Veronium</a><a class="play" href="/rpg/">Play</a></header>
-
+<div id="world" aria-hidden="true"></div>
+<header class="bar" id="bar"><a class="name" href="/"><img src="favicon.png" alt="" width="28" height="28">Veronium</a><a class="enter" href="/rpg/">Enter</a></header>
 <main>
-<section class="hero" data-sky="mountain" id="hero">
-<p class="line">You have fed the dragon. Now walk away.</p>
-<h1 class="old">Do not look back.</h1>
-<p class="what">Veronium is a fantasy game made only of words. It is free, and you play it right here in your browser.</p>
-<div class="pick"><a class="play" href="/rpg/" data-play>Play</a><a class="play away" href="#walk" id="away">Walk away</a></div>
-</section>
-
-<div id="walk">
-<section class="walk" data-sky="mountain"><p class="line">Something moves behind you.</p></section>
-<section class="walk" data-sky="mountain"><p class="line">You hear her breathe.</p></section>
-<section class="walk" data-sky="mountain"><p class="line">You feel warm air on your neck.</p></section>
-</div>
-
-<section class="that" data-sky="mountain" id="that">
-<h2 class="old mid">That was only text.</h2>
-<p class="line">There are no pictures in Veronium. You already have better ones.</p>
-</section>
-
-<section class="who" data-sky="enchanted"><h2 class="old mid">The witch</h2><p class="line">“Monster was eating you,” she says. <span class="k">“I said no.”</span></p></section>
-<section class="who" data-sky="fire"><h2 class="old mid">The woman at the fire</h2><p class="line">“Sit or go,” she says. <span class="k">“But do not stand there.”</span></p></section>
-<section class="who" data-sky="night"><h2 class="old mid">The high elves</h2><p class="line">“Tell me something. Do you remember how you got into this world?”</p></section>
-<section class="who" data-sky="farms"><h2 class="old mid">The little girl</h2><p class="line">“The witch turned my uncle into a goat,” she says. <span class="k">“He is much nicer now.”</span></p></section>
-<section class="who" data-sky="dungeon"><h2 class="old mid">The dungeon</h2><p class="line">The path splits. Remember the way, or you will not find out of here again.</p></section>
-
-<section class="gates" data-sky="morning">
-<h2 class="old">You arrive at the gates.</h2>
-<p class="line">A woman is waiting there, but not for you.</p>
-<a class="play" href="/rpg/" data-play>Play</a>
-</section>
+<section class="hero" data-s="village"><div><h1>Enter Veronium</h1><p>There is a dragon above the village, and somebody has to feed her. Today, it is your turn.</p><a class="enter" id="first" href="/rpg/">Enter</a></div></section>
+<section data-s="eye"><div><h2>The Landlady</h2><p>She could burn down the whole village. So the village brings her food.</p></div></section>
+<section data-s="war"><div><h2>The war</h2><p>The orcs are getting closer.</p></div></section>
+<section data-s="dead"><div><h2>The dead</h2><p>Somebody keeps waking them up. Nobody has ever seen him.</p></div></section>
+<section data-s="forest"><div><h2>The dark forest</h2><p>If something big is looking at you, run.</p></div></section>
+<section data-s="witch"><div><h2>The witch</h2><p>She will save your life. Then she will talk about it.</p></div></section>
+<section data-s="elves"><div><h2>The high elves</h2><p>They say that none of this is real. They also never miss.</p></div></section>
+<section data-s="dungeon"><div><h2>The dungeon</h2><p>Only the brave make it out.</p></div></section>
+<section class="gates" data-s="gates"><div><h2>The gates are open</h2><a class="enter" href="/rpg/">Enter Veronium</a></div></section>
 </main>
-<footer><a href="/goals.html">Looking for the goal tracker? It is here now.</a></footer>
-
-<dialog id="back" aria-label="You looked back"><p>You looked back.</p><p>She was looking at you, too.</p><button type="button" id="on">Keep walking</button></dialog>
-
+<footer><a href="/goals.html">The goal tracker is here</a></footer>
 <script>
 (()=>{
-const $=i=>document.getElementById(i),root=document.documentElement,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-try{if(JSON.parse(localStorage.getItem('veronium-rpg-v3')||'null')?.game)for(const a of document.querySelectorAll('[data-play]'))a.textContent='Continue your adventure'}catch{}
-
-// Every place has its own sky.
-const skies=[...document.querySelectorAll('.sky')];
-const seen=new IntersectionObserver(l=>{for(const e of l)if(e.isIntersecting)for(const s of skies)s.classList.toggle('on',s.dataset.s===e.target.dataset.sky)},{rootMargin:'-49% 0px -49% 0px'});
-for(const s of document.querySelectorAll('[data-sky]'))seen.observe(s);
-new IntersectionObserver(([e])=>$('bar').classList.toggle('show',!e.isIntersecting)).observe(document.querySelector('.hero .play'));
-
-// The dragon is behind you, so her heat comes from above. Scrolling up means looking back.
-const walk=$('walk'),dlg=$('back');let last=scrollY,up=0,looked=false,heat=0,touched=false;
-for(const k of ['wheel','touchmove','keydown'])addEventListener(k,()=>{touched=true},{passive:true});
-function move(){
- const y=scrollY,h=innerHeight,top=walk.offsetTop,end=top+walk.offsetHeight,d=y-last;last=y;
- const p=(y+h*.5-top)/(end-top);
- heat=p<0?0:p<=1?Math.pow(p,1.35)*.95:Math.max(0,.95-(y+h*.5-end)/(h*.75));
- root.style.setProperty('--heat',heat.toFixed(3));
- up=d<0?up-d:0;
- if(!looked&&touched&&up>70&&p>.12&&p<1.08){looked=true;dlg.showModal();$('on').focus({preventScroll:true})}
+// Every place is drawn here, in layers. The ones that are close to you move more when you walk.
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647,rr=(a,b)=>a+R()*(b-a),n=v=>v.toFixed(1),W=1200,H=1000;
+const sky=(id,...c)=>`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${c.map(([o,k])=>`<stop offset="${o}" stop-color="${k}"/>`).join('')}</linearGradient></defs><rect x="-100" y="-100" width="1400" height="1200" fill="url(#${id})"/>`;
+const L=(d,s)=>`<g data-d="${d}">${s}</g>`;
+const stars=(k,b)=>Array.from({length:k},()=>`<circle cx="${n(rr(0,W))}" cy="${n(rr(0,b))}" r="${n(rr(.6,1.9))}" fill="#dfeaff" opacity="${n(rr(.25,.9))}"/>`).join('');
+function ridge(y,amp,step,fill){let p=`M-60 ${H+90}`,up=1;for(let x=-60;x<=W+80;x+=rr(step*.55,step*1.35)){p+=`L${n(x)} ${n(y+(up?-1:1)*rr(amp*.25,amp))}`;up=!up}return `<path d="${p}L${W+80} ${H+90}Z" fill="${fill}"/>`}
+function pine(x,y,h,f){const w=h*.3;let p=`M${n(x)} ${n(y-h)}`;for(let i=1;i<=5;i++){const yy=y-h+h*.19*i,ww=w*(.18+i*.165);p+=`L${n(x+ww)} ${n(yy)}L${n(x+ww*.55)} ${n(yy-h*.015)}`}p+=`L${n(x+w*.07)} ${n(y)}L${n(x-w*.07)} ${n(y)}`;for(let i=5;i>=1;i--){const yy=y-h+h*.19*i,ww=w*(.18+i*.165);p+=`L${n(x-ww*.55)} ${n(yy-h*.015)}L${n(x-ww)} ${n(yy)}`}return `<path d="${p}Z" fill="${f}"/>`}
+const pines=(y,h,step,f)=>{let s='';for(let x=-40;x<W+60;x+=rr(step*.5,step*1.3))s+=pine(x,y+rr(-6,12),h*rr(.65,1.2),f);return s+`<rect x="-60" y="${y-4}" width="1340" height="${H-y+100}" fill="${f}"/>`};
+function house(x,y,w,h,f){const roof=h*.62;let s=`<path d="M${n(x-w*.12)} ${n(y-h)}L${n(x+w/2)} ${n(y-h-roof)}L${n(x+w*1.12)} ${n(y-h)}L${n(x+w)} ${n(y-h)}L${n(x+w)} ${n(y+4)}L${n(x)} ${n(y+4)}L${n(x)} ${n(y-h)}Z" fill="${f}"/>`;const k=w>54?2:1;for(let i=0;i<k;i++)if(R()<.8)s+=`<rect class="glow" style="animation-delay:-${n(rr(0,3))}s" x="${n(x+w*(k>1?.2+i*.38:.38))}" y="${n(y-h*.68)}" width="${n(w*.2)}" height="${n(h*.3)}" fill="#ffc46b"/>`;return s}
+const blob=(id,c)=>`<defs><radialGradient id="${id}"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs>`;
+const S={
+village(){let v='';for(let x=250;x<930;x+=rr(50,78))v+=house(x,870-Math.sin((x-250)/680*3.14)*34,rr(42,70),rr(34,54),'#070b14');
+ return sky('a1',[0,'#070a16'],[.45,'#152040'],[.72,'#4b3a5c'],[.86,'#b56b50'])+L(.1,stars(110,480))+L(.16,ridge(760,120,130,'#2b2b4c'))+
+ L(.26,`<g class="sh"><path d="M430 900L560 730L640 640L712 560L742 512L772 470L800 505L842 560L884 610L960 720L1100 900Z" fill="#171c36"/>`+blob('a2','#ff9a4a')+`<ellipse class="glow" cx="776" cy="556" rx="58" ry="46" fill="url(#a2)" opacity=".8"/><path d="M760 572q14 -30 32 0z" fill="#ffd08a"/></g>`)+
+ L(.2,`<g class="sh"><g class="fly"><g class="flap"><path d="M0 40C-28 6 -62 -6 -104 2C-84 10 -78 20 -76 34C-60 24 -48 28 -40 42C-28 34 -14 38 -6 50C-22 58 -46 66 -78 62C-44 74 -16 70 2 60C22 62 40 54 58 44L74 46L64 36C48 36 30 44 14 48C22 34 34 28 48 34C54 20 66 16 82 24C82 8 90 -2 112 -10C70 -16 26 -2 0 40Z" fill="#e9eef7"/></g></g></g>`)+
+ L(.42,ridge(842,30,120,'#0e1428'))+L(.6,`<path d="M-60 905Q300 850 600 838T1280 900V1100H-60Z" fill="#070b14"/><g class="sh">`+v+`<rect x="215" y="862" width="760" height="40" fill="#05080f"/>`+Array.from({length:25},(_,i)=>`<path d="M${215+i*30.6} 862l8 -14l8 14z" fill="#05080f"/>`).join('')+'</g>')+L(1,pines(980,150,58,'#030508'))},
+eye(){let s='';for(let r=0;r<17;r++)for(let c=0;c<17;c++){const x=c*80+(r%2?40:0)-30,y=360+r*42;s+=`<path d="M${x-40} ${y}Q${x-36} ${y+48} ${x} ${y+58}Q${x+36} ${y+48} ${x+40} ${y}" fill="#0b1016" stroke="#e8f0f8" stroke-width="2.2"/>`}
+ return `<rect x="-100" y="-100" width="1400" height="1200" fill="#040608"/><defs><radialGradient id="b1" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="b2"><ellipse cx="600" cy="705" rx="620" ry="345" fill="url(#b1)"/></mask><radialGradient id="b3"><stop offset="0" stop-color="#e9fbff"/><stop offset=".35" stop-color="#6fd0ff"/><stop offset=".8" stop-color="#1b6fc2"/><stop offset="1" stop-color="#07305f"/></radialGradient><clipPath id="lid"><path id="lidp" d=""/></clipPath></defs>`+
+ L(.3,`<g class="eye"><g mask="url(#b2)">${s}</g></g>`)+L(.3,`<g class="eye"><path id="lids" d="" fill="#020304" stroke="#020304" stroke-width="26" stroke-linejoin="round"/><g clip-path="url(#lid)"><rect x="300" y="500" width="600" height="420" fill="#0a2238"/><circle cx="600" cy="705" r="150" fill="url(#b3)"/>${Array.from({length:44},(_,i)=>{const a=i/44*6.283,q=rr(96,146);return `<path d="M${n(600+Math.cos(a)*34)} ${n(705+Math.sin(a)*50)}L${n(600+Math.cos(a)*q)} ${n(705+Math.sin(a)*q)}" stroke="#cdeeff" stroke-width="2" opacity="${n(rr(.12,.5))}"/>`}).join('')}<path d="M600 556C628 640 628 770 600 854C572 770 572 640 600 556Z" fill="#010203"/><circle cx="560" cy="642" r="15" fill="#fff" opacity=".85"/></g></g>`)},
+war(){const row=(y,k,r,o)=>Array.from({length:k},()=>`<circle class="glow" style="animation-delay:-${n(rr(0,3))}s" cx="${n(rr(-20,1220))}" cy="${n(y+rr(-9,9))}" r="${n(r*rr(.7,1.3))}" fill="#ffb257" opacity="${o}"/>`).join('');
+ const spear=(y,k,h,f)=>Array.from({length:k},()=>{const x=rr(-30,1230),q=h*rr(.7,1.2),l=rr(-9,9);return `<path d="M${n(x)} ${y+60}L${n(x+l)} ${n(y-q)}" stroke="${f}" stroke-width="4"/><path d="M${n(x+l-6)} ${n(y-q+3)}L${n(x+l)} ${n(y-q-20)}L${n(x+l+6)} ${n(y-q+3)}Z" fill="${f}"/>`}).join('');
+ return sky('c1',[0,'#0c0709'],[.42,'#2d0f12'],[.68,'#8a2a18'],[.8,'#e0702c'])+L(.15,ridge(745,60,120,'#5a1c16'))+L(.25,`<rect x="-60" y="770" width="1320" height="400" fill="#3c1210"/>`+row(782,150,2.4,.9))+L(.42,`<path d="M-60 838Q300 806 620 828T1280 822V1100H-60Z" fill="#240b0b"/>`+row(850,90,4,.95)+spear(836,60,42,'#240b0b'))+L(.7,`<path d="M-60 925Q340 884 660 906T1280 896V1100H-60Z" fill="#0d0405"/>`+spear(905,34,96,'#0d0405')+row(926,16,7,1))},
+dead(){const stone=(x,y,w,h,a,f)=>`<g transform="rotate(${a} ${x} ${y})"><path d="M${x-w/2} ${y+40}V${y-h+w/2}A${w/2} ${w/2} 0 0 1 ${x+w/2} ${y-h+w/2}V${y+40}Z" fill="${f}"/></g>`,cross=(x,y,h,a,f)=>`<g transform="rotate(${a} ${x} ${y})" fill="${f}"><rect x="${x-6}" y="${y-h}" width="12" height="${h+40}"/><rect x="${x-h*.27}" y="${y-h*.76}" width="${h*.54}" height="11"/></g>`;
+ const row=(y,k,s,f)=>{let o='';for(let i=0;i<k;i++){const x=(i+.5)*W/k+rr(-26,26),a=n(rr(-11,11));o+=R()<.6?stone(x,y,44*s*rr(.8,1.15),78*s*rr(.8,1.2),a,f):cross(x,y,98*s*rr(.8,1.15),a,f)}return o};
+ return sky('d1',[0,'#060a0b'],[.5,'#10211f'],[.8,'#48685a'])+blob('d2','#dff3e2')+`<defs><linearGradient id="d3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4d2c0" stop-opacity="0"/><stop offset=".5" stop-color="#b4d2c0"/><stop offset="1" stop-color="#b4d2c0" stop-opacity="0"/></linearGradient></defs>`+L(.12,`<g class="moon"><circle cx="745" cy="520" r="150" fill="url(#d2)" opacity=".5"/><circle cx="745" cy="520" r="54" fill="#e6f3e4"/></g>`)+L(.2,pines(800,120,60,'#2a4139'))+L(.3,`<rect class="fog" x="-200" y="700" width="1600" height="190" fill="url(#d3)" opacity=".34"/>`)+L(.4,row(835,15,.6,'#152420')+`<rect x="-60" y="834" width="1320" height="300" fill="#152420"/>`)+L(.55,`<rect class="fog" style="animation-direction:alternate-reverse" x="-200" y="790" width="1600" height="150" fill="url(#d3)" opacity=".3"/>`)+L(.85,row(925,8,1.15,'#050a09')+`<path d="M-60 926Q600 900 1280 930V1100H-60Z" fill="#050a09"/><g fill="#050a09" transform="translate(438 922)"><path d="M-20 14L-15 -46C-17 -62 -25 -76 -22 -80C-17 -81 -11 -70 -8 -62L-9 -92C-8 -98 -2 -98 -1 -92L2 -64L6 -96C8 -101 14 -99 13 -93L11 -62L20 -86C23 -90 28 -87 26 -81L18 -52C22 -58 30 -62 33 -58C32 -50 22 -40 15 -30L16 14Z"/></g>`)},
+forest(){const one=(x,q,f)=>{const b=rr(-16,16);return `<path d="M${n(x-q/2)} -80C${n(x-q/2+b)} 300 ${n(x-q/2-b*.4)} 700 ${n(x-q)} 1100H${n(x+q)}C${n(x+q/2-b*.4)} 700 ${n(x+q/2+b)} 300 ${n(x+q/2)} -80Z" fill="${f}"/>`};const trunk=(k,w,f,o=1)=>Array.from({length:k},(_,i)=>{const x=(i+.5)*W/k+rr(-W/k*.35,W/k*.35),q=w*rr(.65,1.3),b=rr(-22,22);return `<path d="M${n(x-q/2)} -80C${n(x-q/2+b)} 300 ${n(x-q/2-b*.4)} 700 ${n(x-q)} 1100H${n(x+q)}C${n(x+q/2-b*.4)} 700 ${n(x+q/2+b)} 300 ${n(x+q/2)} -80Z" fill="${f}" opacity="${o}"/>`}).join('');
+ return sky('e1',[0,'#03100e'],[.55,'#0d3b30'],[.85,'#3b8068'])+blob('e2','#bdf5d8')+L(.1,`<ellipse cx="640" cy="760" rx="440" ry="300" fill="url(#e2)" opacity=".5"/>`)+L(.2,trunk(24,16,'#1d5a49',.75))+L(.38,trunk(14,32,'#0e3229'))+L(.6,[140,330,415,800,905,1080].map((x,i)=>one(x,[60,40,54,58,38,66][i],'#071d18')).join('')+`<path d="M-60 930Q600 880 1280 936V1100H-60Z" fill="#071d18"/>`)+L(1.05,[30,352,862,1180].map((x,i)=>one(x,[130,74,84,140][i],'#020807')).join('')+`<path d="M-60 985Q600 955 1280 990V1160H-60Z" fill="#020807"/>`)},
+witch(){let f='';for(let i=0;i<70;i++){const x=rr(20,1180),y=rr(895,985),c=['#ff8fc4','#ffd76b','#c79bff','#ffffff'][i%4];f+=`<path d="M${n(x)} ${n(y)}v24" stroke="#1c5a3e" stroke-width="2.5"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(rr(3.5,7))}" fill="${c}"/>`}
+ return sky('f1',[0,'#07140f'],[.5,'#11402f'],[.85,'#2f9a6e'])+L(.2,pines(800,300,86,'#125040'))+L(.36,pines(850,220,120,'#0c3a2e'))+blob('f2','#ffcf7a')+blob('f3','#a86bff')+
+ L(.5,`<g class="smoke"><path d="M676 700C660 650 716 628 692 576C672 532 730 508 706 452C694 424 716 402 730 386C726 420 758 440 744 484C732 524 772 552 744 604C728 640 742 668 700 702Z" fill="#a86bff" opacity=".62"/><ellipse cx="712" cy="540" rx="120" ry="190" fill="url(#f3)" opacity=".34"/></g><path d="M668 696h40v70h-40z" fill="#06130e"/><path d="M462 790L600 672L738 790L716 790V905H484V790Z" fill="#081b14"/><ellipse class="glow" cx="604" cy="842" rx="190" ry="120" fill="url(#f2)" opacity=".5"/><path d="M516 812h54v48h-54zM650 812h40v48h-40z" fill="#ffd98f"/><path d="M588 905v-70a21 21 0 0 1 42 0v70z" fill="#ffe9b8"/>`)+L(.7,`<path d="M-60 912Q600 868 1280 916V1100H-60Z" fill="#0b3325"/>`+f)},
+elves(){const mush=(x,y,s,c)=>`<g transform="translate(${n(x)} ${n(y)}) scale(${n(s)})"><ellipse class="glow" cx="0" cy="-34" rx="86" ry="72" fill="url(#g2)" opacity=".6" style="animation-delay:-${n(rr(0,3))}s"/><path d="M-7 6C-4 -14 -5 -24 -6 -34H6C5 -24 4 -14 8 6Z" fill="#cffff0"/><path d="M-36 -30C-34 -64 34 -64 36 -30C20 -22 -20 -22 -36 -30Z" fill="${c}"/><circle cx="-13" cy="-41" r="4.5" fill="#eafffa"/><circle cx="8" cy="-47" r="3.5" fill="#eafffa"/><circle cx="19" cy="-36" r="3" fill="#eafffa"/></g>`;let a='',b='';for(let i=0;i<13;i++)a+=mush(i<6?rr(20,410):rr(800,1180),rr(842,868),rr(.4,.75),'#3fd9c0');for(const [x,y,s] of [[180,962,1.7],[380,988,1],[790,985,1.1],[865,985,1.3],[1050,958,1.7]])b+=mush(x,y,s,'#46f0cf');
+ const arrow=(a)=>`<g transform="rotate(${a})"><path d="M0 0L-212 0" stroke="#f2dfb8" stroke-width="5"/><path d="M-176 0L-196 -15H-226L-208 0L-226 15H-196Z" fill="#ff8fc4"/></g>`;
+ return sky('g1',[0,'#050817'],[.55,'#141c4a'],[.85,'#3d4f96'])+blob('g2','#5bffdc')+L(.08,stars(230,760))+L(.2,ridge(800,70,140,'#1b2660'))+L(.45,`<path d="M-60 862Q300 826 620 850T1280 842V1100H-60Z" fill="#0b1236"/>`+a+'')+L(.85,`<path d="M-60 958Q600 928 1280 962V1100H-60Z" fill="#050a18"/>`+b+mush(600,950,3.5,'#46f0cf')+`<g class="hit" transform="translate(600 806)">${arrow(14)+arrow(26)+arrow(38)}</g>`)},
+dungeon(){let s='';for(let i=0;i<7;i++){const k=Math.pow(.74,i),w=430*k,x=600,y=930-(1-k)*150,h=520*k,c=['#181b1f','#14171a','#101316','#0c0f11','#080a0c','#050607','#020303'][i];s+=L(.62-i*.07,`<path d="M${n(x-w)} ${n(y+260*k)}V${n(y-h*.45)}A${n(w)} ${n(w*.82)} 0 0 1 ${n(x+w)} ${n(y-h*.45)}V${n(y+260*k)}Z" fill="${c}" stroke="#2b3036" stroke-width="${n(9*k)}"/>`+(i<5?`<path d="M${n(x-w)} ${n(y+26*k)}H${n(x+w)}V${n(y+320*k)}H${n(x-w)}Z" fill="${['#24282d','#1c1f23','#15181b','#0e1012','#080a0b'][i]}"/>`:''))}
+ const torch=x=>`<ellipse class="glow" cx="${x}" cy="560" rx="230" ry="230" fill="url(#h2)" opacity=".55"/><path d="M${x-7} 580h14l-4 92h-6z" fill="#2a1a10"/><path class="glow" d="M${x} 498C${x+26} 532 ${x+24} 566 ${x} 584C${x-24} 566 ${x-20} 540 ${x} 498Z" fill="#ffc15e"/>`;
+ return `<rect x="-100" y="-100" width="1400" height="1200" fill="#07090b"/>`+blob('h2','#e07a2c')+L(.6,Array.from({length:15},(_,r)=>Array.from({length:9},(_,c)=>`<rect x="${c*150-(r%2?75:0)-20}" y="${330+r*52}" width="145" height="47" fill="#0e1215" opacity="${n(rr(.5,1))}"/>`).join('')).join(''))+`<g class="sh">${s}</g>`+L(.65,`<g class="offw">${torch(388)+torch(812)}</g><g class="onw">${torch(1128)}</g>`)},
+gates(){const door=m=>`<g id="door${m}"><path d="M0 1100V560Q${m*4} 470 ${m*230} 420V1100Z" fill="#160f12"/>${[40,86,132,178].map(x=>`<path d="M${m*x} 1100V${n(530-x*.5)}" stroke="#2a1d20" stroke-width="5"/>`).join('')}<path d="M0 660H${m*230}M0 860H${m*230}" stroke="#0a0708" stroke-width="18"/></g>`;
+ const tower=x=>`<path d="M${x-95} 1100V430H${x+95}V1100Z" fill="#0d090c"/>${[-95,-43,9,61].map(d=>`<rect x="${x+d}" y="392" width="34" height="42" fill="#0d090c"/>`).join('')}<rect class="glow${x<500?' offw':''}" x="${x-9}" y="520" width="18" height="46" fill="#ffc46b"/>`;
+ return sky('i1',[0,'#101a2c'],[.42,'#4c4766'],[.68,'#d9805a'],[.84,'#ffd79a'])+blob('i2','#fff0c4')+L(.1,`<g class="sh"><circle cx="600" cy="800" r="420" fill="url(#i2)" opacity=".9"/></g>`)+L(.2,ridge(740,90,130,'#8d5a5c'))+L(.3,`<path d="M-60 850Q600 800 1280 850V1100H-60Z" fill="#5d3b44"/><path class="sh" d="M560 1100Q590 940 600 828Q612 940 668 1100Z" fill="#ffdca6" opacity=".7"/>`)+L(.62,`<g class="sh"><g transform="translate(370 0)">${door(1)}</g><g transform="translate(830 0)">${door(-1)}</g>`+tower(275)+tower(925)+`<rect x="-360" y="560" width="545" height="600" fill="#0d090c"/><rect x="1020" y="560" width="260" height="600" fill="#0d090c"/></g>`)}
+};
+const world=document.getElementById('world'),secs=[...document.querySelectorAll('section')].map(el=>{const s=document.createElement('div');s.className='scene';s.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${S[el.dataset.s]()}</svg>`;world.append(s);return {el,s,l:[...s.querySelectorAll('[data-d]')].map(g=>[g,+g.dataset.d])}});
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,$=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+let wait=false;
+function draw(){wait=false;const h=innerHeight;
+ for(const {el,s,l} of secs){const r=el.getBoundingClientRect(),into=clamp((h*.72-r.top)/(h*.5)),out=el===secs.at(-1).el?1:clamp((r.bottom-h*.3)/(h*.5)),o=el===secs[0].el?out:Math.min(into,out);
+  s.style.opacity=o.toFixed(3);s.style.visibility=o>0?'visible':'hidden';if(!o)continue;
+  const p=clamp((h-r.top)/(r.height+h));if(!calm)for(const [g,d] of l)g.setAttribute('transform',`translate(0 ${((.5-p)*150*d).toFixed(1)})`);
+  if(el.dataset.s==='eye'){const k=.04+.96*clamp((h*.62-r.top)/(h*.62)),t=705-150*k,b=705+128*k,d=`M392 716C450 ${t} 560 ${t-28*k} 640 ${t}C720 ${t+18*k} 780 ${t+70*k} 812 690C760 ${b-24*k} 690 ${b} 600 ${b}C500 ${b} 430 ${b-50*k} 392 716Z`;$('lidp').setAttribute('d',d);$('lids').setAttribute('d',d)}
+  if(el.dataset.s==='gates'){const k=clamp((h*.8-r.top)/(h*.8));$('door1').setAttribute('transform',`scale(${(1-.72*k).toFixed(3)} 1)`);$('door-1').setAttribute('transform',`scale(${(1-.72*k).toFixed(3)} 1)`)}}
 }
-addEventListener('scroll',move,{passive:true});addEventListener('resize',move);move();
-$('away').onclick=e=>{e.preventDefault();walk.firstElementChild.scrollIntoView({behavior:calm?'auto':'smooth'})};
-$('on').onclick=()=>dlg.close();
-dlg.addEventListener('close',()=>{const next=[...document.querySelectorAll('.walk,#that')].find(s=>s.getBoundingClientRect().top>innerHeight*.3)||$('that');next.scrollIntoView({behavior:calm?'auto':'smooth'})});
-
-// Dust in the air. The closer she is, the more of it glows.
-const cv=$('dust'),cx=cv.getContext('2d');let W,H,S,dots=[];
-function size(){S=Math.min(2,devicePixelRatio||1);W=cv.width=innerWidth*S;H=cv.height=innerHeight*S;dots=Array.from({length:Math.round(34*Math.min(2.4,innerWidth/390))},(_,i)=>({x:Math.random()*W,y:Math.random()*H,r:(.7+Math.random()*1.5)*S,v:.12+Math.random()*.35,a:Math.random()*6,hot:i%3!==0}))}
-let w0=0;addEventListener('resize',()=>{if(innerWidth!==w0){w0=innerWidth;size()}});w0=innerWidth;size();
-let t0=0;function frame(t){const d=Math.min(3,(t-t0)/16.7);t0=t;cx.clearRect(0,0,W,H);
- for(const p of dots){const g=.3+.3*Math.sin(t/900+p.a),fire=p.hot?heat:0;p.y+=(fire>.05?p.v*(1+fire*5):-p.v)*S*d;p.x+=Math.sin(t/1400+p.a)*.25*S*d;if(p.y<-8)p.y=H+6;if(p.y>H+8)p.y=-6;
-  cx.fillStyle=fire>.05?`rgba(255,${170-60*fire|0},90,${Math.min(1,g+fire*.5)})`:`rgba(170,230,200,${g*.7})`;cx.beginPath();cx.arc(p.x,p.y,p.r*(1+fire*.5),0,7);cx.fill()}
- if(!calm)requestAnimationFrame(frame)}
-requestAnimationFrame(frame);
+const ask=()=>{if(!wait){wait=true;requestAnimationFrame(draw)}};addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);draw();
+new IntersectionObserver(([e])=>$('bar').classList.toggle('show',!e.isIntersecting)).observe($('first'));
+try{if(JSON.parse(localStorage.getItem('veronium-rpg-v3')||'null')?.game)$('first').textContent='Go back in'}catch{}
 })();
 </script>
 </body>
