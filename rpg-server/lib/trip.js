@@ -4,7 +4,7 @@ import {CARDS,QUESTS} from './cards.js';
 import {R,mix} from './text.js';
 export const AREAS=['x-forest','x-mountains','x-battlefield','x-farms'];
 const TIMES=['Morning','Afternoon','Afternoon','Evening','Night','Night'];
-const NEAR={'The woods':'x-forest','The hills':'x-mountains','The old battlefield':'x-battlefield','The river':'x-farms'}; // where the strange things are
+const NEAR={'The dark forest':'x-forest','The mountains':'x-mountains','The battlefield':'x-battlefield','The river':'x-farms'}; // where the strange things are
 // How often you meet something. The numbers are in percent, and they belong to all of them together.
 export const TIERS=[['super',10],['rare',20],['uncommon',30],['common',40]];
 const SKIP=['x-rules','x-witch','x-village','x-tavern'];

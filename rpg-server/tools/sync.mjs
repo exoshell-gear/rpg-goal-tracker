@@ -2,7 +2,7 @@
 // board.json holds {cards, quests} from the board. Notes and positions stay on the board, and they are never published.
 import {readFileSync,writeFileSync} from 'node:fs';
 const {cards,quests}=JSON.parse(readFileSync(process.argv[2],'utf8')),out={},bad=[];
-const PLACE={'The forest':'The woods','The bridge':'The old bridge'};
+const PLACE={'The forest':'The dark forest','The woods':'The dark forest','The bridge':'The old bridge'};
 for(const [id,c] of Object.entries(cards)){
  if(!c||c.gone||c.type==='note'||!quests[c.q]||quests[c.q].group==='lore')continue;
  const y={};for(const [k,v] of Object.entries(c))if(!['x','y'].includes(k)&&v!==''&&v!==null&&v!==false&&!(k==='dead'&&!v.length))y[k]=v;

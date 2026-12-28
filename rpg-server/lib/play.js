@@ -14,7 +14,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B115',ENGINE=7;
+export const BUILD='B116',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -47,16 +47,12 @@ function quest(s,n){
 }
 // ---- The village
 const SPOT={tavern:'Tavern',shop:'Shop',smith:'Blacksmith',dojo:'Dojo',heal:'Healing house'};
-function moment(s){
- const l=Object.entries(CARDS).filter(([k,c])=>c.q==='m-street'&&!/^m-street-\D/.test(k)).filter(([,c])=>!(s.done<5&&/wizard|Buttercup|castle/i.test(c.text)||s.done<3&&/dragon|shadow|growl/i.test(c.text)||s.done!==2&&/wounded/i.test(c.text)||s.done>5&&/orc/i.test(c.text)));
- let left=l.filter(([k])=>!(s.street||[]).includes(k));if(!left.length){s.street=[];left=l;}if(!left.length)return null;const [k,c]=pick(left);(s.street??=[]).push(k);return c;
-}
 function village(s,x={}){
- s.mode='village';s.fight=null;s.t={};s.place='Briarwatch';const h=card(s,'x-village-home'+s.done),n=s.done+1,closed=s.done===5,wait=s.waiting===STORY[n-1]?RULES[s.waiting]?.wait:null;let text=h?.text||'',look=null;
+ s.mode='village';s.fight=null;s.t={};s.place='Briarwatch';const h=card(s,'x-village-home'+s.done),n=s.done+1,closed=s.done===5,wait=s.waiting===STORY[n-1]?RULES[s.waiting]?.wait:null,text=h?.text||'';
  // The reward for the long night comes later, when there is time for it.
  if(s.owed&&s.home===s.done&&card(s,'x-village-thanks')){s.owed=false;s.mode='visit';return go(s,'x-village-thanks');}
- if(s.home===s.done){const m=closed?null:moment(s);if(m){text=m.text;look=m.b?.find(b=>b.to&&b.t);}}if(wait)text=wait.text;s.home=s.done;s.time=h?.time||'Afternoon';
- const o=[];if(look&&!wait){o.push(['look',look.t]);s.look=look.to;}if(n<=STORY.length)o.push(['story',wait?.button||h?.b?.[0]?.t||name(STORY[n-1])]);if(s.done>=3&&!closed)o.push(['explore','Go exploring']);
+ s.home=s.done;s.time=h?.time||'Afternoon';
+ const o=[];if(n<=STORY.length)o.push(['story',wait?.button||h?.b?.[0]?.t||name(STORY[n-1])]);if(s.done>=3&&!closed)o.push(['explore','Go exploring']);
  for(const [k,l] of Object.entries(SPOT))if(!(closed&&['tavern','dojo'].includes(k)))o.push(['to:'+k,l]);
  return screen(s,[x.say,text],choice(o,{village:true,calm:true}),{place:'Briarwatch',time:s.time});
 }
@@ -65,14 +61,17 @@ function visit(s,k){
  return go(s,to,{place:k==='wizard'?'The wizard’s castle':undefined});
 }
 // ---- Outside
-function trip(s){s.mode='trip';s.t={};s.purse={};leave(s);return go(s,'x-village-leave',{pause:[['walk','Go through the gates']]});}
+function trip(s){s.mode='trip';s.t={};s.purse={};leave(s);const warn=!s.told.gates&&card(s,'x-village-warn');s.told.gates=true;return go(s,warn?'x-village-warn':'x-village-leave',{pause:[['walk','Go through the gates']]});}
 function walk(s){
- s.t={};const to=walkOn(s);
+ s.t={};
+ // The first time that you find something special, you hear once more that it is not yours yet.
+ const f=s.trip.first;if(f){s.trip.first=null;s.told.find=true;if(s.trip.things[f]&&card(s,'x-village-find'))return go(s,'x-village-find',{thing:'the '+f[0].toLowerCase()+f.slice(1),pause:[['walk','Keep walking'],['home','Return to the village']]});}
+ const to=walkOn(s);
  if(to){const a=s.trip.areas[s.trip.i],here=a&&QUESTS[a]?.name;if(here)s.place=here;const q=card(s,to)?.q;return go(s,to,here&&q!==a&&q!=='x-witch'&&(q==='x-all'||/^x-/.test(q))?{here}:{});}
  return go(s,'x-village-round',{pause:[['on','Keep exploring'],['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
 }
 function comeHome(s){
- const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>5)l.splice(4,l.length,`${num(l.length-4).toLowerCase()} other things`);s.t={};s.mode='visit';
+ const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>4)l.splice(3,l.length,`${num(l.length-3).toLowerCase()} other things`);s.t={};s.mode='visit';
  if(lost)return village(s);
  return go(s,l.length?'x-village-back':'x-village-empty',{add:l.length?`You have brought home ${list(l)}.`:'',pause:[['home','Go to the village']]});
 }
@@ -101,7 +100,7 @@ function branch(s,c,id,at){
  const Q=RULES[c.q],n=s.mode==='quest'?Q?.split?.(s,s.t,at):null;if(n!=null)return n;const l=c.b.length;
  if(id==='x-all-imps'&&s.player.gold<4)return 1+R(l-1);
  if(at==='seen'&&c.q==='x-witch')return card(s,'q3-woods')&&unseen(s,card(s,'q3-woods')).length?0:1;
- if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);return reach(s,id)%l;
+ if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);return reach(s,id)%l;
 }
 function go(s,to,x={},deep=0){
  // It is the same forest as in the third quest, but now she already knows you.
@@ -116,7 +115,8 @@ function go(s,to,x={},deep=0){
  if(!again){
   t.round=0;t.g=null;const goal=c.goal??GOALS[to];if(goal!=null)t.goal=goal;
   if(+c.gold&&c.type!=='end')gold(s,+c.gold);
-  if(c.item)thing(s,c.item);if(+c.hp)health(s,+c.hp);
+  if(c.item){thing(s,c.item);if(s.trip&&s.mode==='trip'&&!s.told.find&&c.item[0]!=='-')s.trip.first=c.item;}
+  if(to==='x-mountains-busy')s.castle=true;if(+c.hp)health(s,+c.hp);
   if(to==='x-village-better'){gold(s,-SMITH[s.player.gear.weapon||0]);s.player.gear.weapon=(s.player.gear.weapon||0)+1;}
   if(to==='x-village-healed')gold(s,-HEAL);
   if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion)s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
@@ -129,7 +129,7 @@ function go(s,to,x={},deep=0){
  // One of Reesh's quotes, and nothing else on the page.
  if(to==='x-mountains-advice'){if(!again){let left=QUOTES.map((_,i)=>i).filter(i=>!(s.heard||[]).includes(i));if(!left.length){s.heard=[];left=QUOTES.map((_,i)=>i).filter(i=>i!==t.quote);}t.quote=pick(left);(s.heard??=[]).push(t.quote);}text=`“${QUOTES[t.quote]}”`;}
  text=(Q?.text?.(s,t,at,text)??text);
- const say=v=>v.replaceAll('[name]',s.identity.name),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll};
+ const say=v=>v.replaceAll('[name]',s.identity.name).replace('[thing]',x.thing||'it'),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll};
  const front=x.say?x.say+(x.flow?' ':'\n'):'';text=x.only||say(front+text);if(x.add)text+='\n'+x.add;
  const opts=(l,y={})=>screen(s,y.text||text,choice(l,y.x),where);
  switch(c.type){
@@ -170,7 +170,7 @@ const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
 const SAME='You are back where the path splits.';
 function path(s,c,w,x,front){
  const t=s.t,n=Math.max(1,Math.min(9,+c.n||3)),runs=s.mode==='quest';
- if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}return screen(s,front+pick(['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']),sorted(['left','right']),w);}
+ if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}return screen(s,front+pick(c.lines||['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']),sorted(['left','right']),w);}
  if(c.mode!=='back'){
   if(!t.forks||t.way!==t.at){const d=mix(c.dead?.length?c.dead:['It’s a dead end.']);t.way=t.at;t.fork=0;t.run=false;t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[i%d.length]};});x={...x,first:true};}
   const f=t.forks[t.fork],a=sorted(f.l),r=c.rooms?.[t.fork-1];if(t.fork)a.options.push({id:'turn',label:'Turn back'});else if(c.rooms?.length)a.options.push({id:'door',label:'Go back to the door'});
@@ -184,7 +184,7 @@ function step(s,c,id,r){
  const t=s.t,f=t.forks?.[t.fork],there=c.mode!=='back';
  if(c.mode==='run'){
   if(t.dead){t.dead=false;return go(s,c.b[1]?.to);}
-  if(r(1000)<=85){t.dead=true;return screen(s,pick(c.dead?.length?c.dead:['It’s a dead end.']),choice([['back','Turn around']]));}
+  if(r(1000)<=(+c.risk||85)){t.dead=true;return screen(s,pick(c.dead?.length?c.dead:['It’s a dead end.']),choice([['back','Turn around']]));}
   if(++t.run_>Math.max(1,+c.n||4))return go(s,c.b[0]?.to);return go(s,t.at);}
  // The first dead end on the way back: whoever is following you is standing there. After that, he is gone.
  if(t.dead){t.dead=false;if(there||t.orc||!c.b[1]?.to)return go(s,t.at,{same:true});t.orc=true;return go(s,c.b[1].to);}
@@ -201,7 +201,7 @@ function unseen(s,c){const night=s.mode==='trip'&&['Evening','Night'].includes(s
 function follow(s,c,w,x){
  const t=s.t;
  if(!t.near)t.near=mix([0,...mix(unseen(s,c)).slice(0,2)]);
- const sense=t.near.map(i=>c.senses?.[i]).filter(Boolean).join(' '),text=(x.say?x.say+'\n':'')+(t.been?'':flow(c.text||'')+'\n')+sense;
+ const text=(x.say?x.say+'\n':'')+flow(c.text||'');
  return screen(s,text.replaceAll('[name]',s.identity.name),choice(t.near.map(i=>['f'+i,c.b[i].t])),w);
 }
 // ---- Small games
@@ -281,7 +281,6 @@ export function turn(s,input={},random=rollDie){
  if(id==='done')return finishQuest(s);
  if(id==='return')return s.try?restart(s):finishQuest(s);
  if(id==='story')return quest(s,s.done+1);
- if(id==='look'){s.mode='visit';return go(s,s.look);}
  if(id==='explore')return trip(s);
  if(id.startsWith('to:'))return visit(s,id.slice(3));
  if(id==='poor')return go(s,t.from,{fresh:false});

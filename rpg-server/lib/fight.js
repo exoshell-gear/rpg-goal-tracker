@@ -19,11 +19,12 @@ const heavy=m=>m.die>6;
 // It goes both ways. Whoever is quick also hits you more often, and whoever is big and slow misses more. But the big ones can take a lot.
 const AGILE={spider:3.3,imp:3.1,griffin:2.2,orc:1.8,undead:1.5,spar:1.8};
 const agile=f=>f.boss==='smith'?(f.half?3.5:3):f.boss?2.1:KIND[f.foe.sub]?.agile??AGILE[f.kind]??1;
-// How hard it is to land this attack right now. In the first levels, everything is a little slower, so that you can learn it.
+// How hard it is to land this attack right now.
 function light(s,f,m){
  if(m.guard||m.bribe||f.boss==='dragon'||f.up&&!FAR.includes(m.id))return null;
- const v=(heavy(m)?1.4:.66)*agile(f);
- return {speed:Math.round((v+(f.up?.25:0))*Math.min(1,.68+.055*(f.L-1))*100)/100,words:heavy(m)||!f.boss&&['spider','imp'].includes(f.kind)?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail'],...(s.lit?{}:{lesson:'Stop the light on the target. The skull means that you miss.'})};
+ // The quick attack shows it the most. It does not get faster with your level: only who is in front of you matters.
+ const a=agile(f),v=heavy(m)?1.4*a:.47*a**1.55;
+ return {speed:Math.round((v+(f.up?.25:0))*.78*100)/100,words:heavy(m)||!f.boss&&['spider','imp'].includes(f.kind)?['fail','fail','perfect','good','fail']:['fail','good','perfect','good','fail'],...(s.lit?{}:{lesson:'Stop the light on the target. The skull means that you miss.'})};
 }
 // Now that your attacks are up to you, they land more often. So everybody can take more.
 const TOUGH={orc:2.1,undead:1.4,spider:.62,griffin:1.1,imp:.6,spar:1.35};
@@ -45,9 +46,9 @@ const FOES={
 const KINDS={undead:[['walker',55],['deadorc',25],['armor',20]],orc:[['brute',1],['knives',1],['shield',1],['angry',1],['coward',1],['horn',1]]};
 // Six kinds of orcs. Each of them has one thing that changes how you fight him.
 export const ORCS=KINDS.orc.map(([k])=>k);
-const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.35,miss:.45,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:2.1,miss:.62,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.72,miss:.3,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:1.05,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.85,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.9,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.95,agile:1.8},big:{name:'the giant spider',agile:2.6}};
+const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.08,miss:.24,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:1.9,miss:.55,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.65,miss:.16,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:.92,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.7,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.8,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.84,agile:1.8},big:{name:'the giant spider',agile:2.6}};
 const kindOf=k=>{let x=Math.random()*(k==='orc'?6:100);for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
-const MISS={orc:.48,undead:.38},FORCE={orc:.8,undead:.85},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
+const MISS={orc:.25,undead:.2},FORCE={orc:.68,undead:.72},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
 const SPECIAL={knives:[[4,'Knife'],[6,'Two knives']],coward:[[6,'Rock throw'],[4,'Bite']],shield:[[6,'Shield'],[6,'Club']],brute:[[8,'Big club'],[8,'Headbutt']]};
 export const LOOK={brute:'He is slow, but you do not want him to hit you.',knives:'He is fast, and he has two knives.',shield:'He is hiding behind his shield.',angry:'He is already shaking.',coward:'He looks for a way out.',horn:'He has a horn around his neck.'};
 const beast=k=>k==='spider'||k==='griffin';
@@ -77,7 +78,7 @@ const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max,boss:!
 export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  // The old blacksmith teaches you to look at him. When he attacks, it is up to you again.
- if(f.parry)return {type:'fight',foe:bar(f),defend:`${cap(f.foe.name)} uses ${f.parry}! Stop the light to block it.`,moves:[{id:'parry',label:'Block it',skill:{speed:Math.round((f.half?3.4:2.8)*Math.min(1,.8+.035*(f.L-1))*100)/100,words:['fail','fail','perfect','good','fail']}}],potion:null,flee:null};
+ if(f.parry)return {type:'fight',foe:bar(f),defend:`${cap(f.foe.name)} uses ${f.parry}! Stop the light to block it.`,moves:[{id:'parry',label:'Block it',skill:{speed:Math.round((f.half?3.4:2.8)*.86*100)/100,words:['fail','fail','perfect','good','fail']}}],potion:null,flee:null};
  const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!(f.boss==='smith'&&m.guard)).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
  return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label,skill:light(s,f,m)})),potion:potion?{label:`Potion · ${(p.items.minor||0)+(p.items.greater||0)} left`}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
@@ -101,7 +102,7 @@ export function round(s,w,c,id,r,hit){
   const m=(MOVES[cls]||MOVES.Warrior).find(x=>x.id===id);if(!m||m.cost&&p.gold<m.cost)throw Error('You cannot do that right now.');
   // Without a light, the dice decide, and they are about as good as somebody who has never done this before.
   const lit=!!light(s,f,m);if(lit&&!LAND[hit]){const x=r(100);hit=heavy(m)?x<=30?'perfect':x<=57?'good':'fail':x<=40?'perfect':x<=85?'good':'fail';}
-  const miss=lit&&hit==='fail',perfect=lit&&hit==='perfect',v=lit?Math.round(m.die*(heavy(m)?perfect?1.25:.8:perfect?1:.7)):r(m.die);if(!lit)say(m.bribe?`You offer ${f.foe.name} 10 gold!`:`You use ${m.label}!`);
+  const miss=lit&&hit==='fail';f.missed=miss;const perfect=lit&&hit==='perfect',v=lit?Math.round(m.die*(heavy(m)?perfect?1.25:.8:perfect?1:.7)):r(m.die);if(!lit)say(m.bribe?`You offer ${f.foe.name} 10 gold!`:`You use ${m.label}!`);
   if(m.guard){if(guarded&&!up&&v<=5)say('It does not work twice in a row.');else{block=true;f.guarded=true;}}
   else if(m.bribe){p.gold-=m.cost;if(v>=9){f.foe.hp=0;f.paid=(f.paid||0)+1;say(`${cap(f.foe.name)} takes the money and leaves!`,{hit:true});}else say('He takes the money. But he stays.');}
   else if(K==='griffin'&&up&&(!FAR.includes(m.id)||miss))say(FAR.includes(m.id)?'It is too high up. You miss!':'You cannot reach it up there!');
@@ -117,7 +118,7 @@ export function round(s,w,c,id,r,hit){
  }
  who=it==='it'?'Its turn':'His turn';
  if(f.boss&&!f.half&&f.foe.hp>0&&f.foe.hp<=f.foe.max/2){f.half=true;say(BOSSES[f.boss].half);}
- if(f.boss==='smith'&&f.foe.hp>0){f.parry=pick(BOSSES.smith.attacks,r);say(`${cap(f.foe.name)} uses ${f.parry}!`);return {beats,over:null};}
+ let both=false;if(f.boss==='smith'&&f.foe.hp>0){f.parry=pick(BOSSES.smith.attacks,r);say(`${cap(f.foe.name)} uses ${f.parry}!`);return {beats,over:null};}
  if(rises); // he needs a moment
  else if(f.foe.hp>0&&K==='spider'){
   if(block){f.power=true;f.web=false;say(`${cap(f.foe.name)} jumps at you, but it does not reach you. Your next hit will be stronger.`);}
@@ -144,11 +145,11 @@ export function round(s,w,c,id,r,hit){
   const [d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(f.wolf?[[8,'Bite'],[6,'Claws'],[6,'Jump']]:SPECIAL[sub]||FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*(Z.force||FORCE.undead)*.7)));}
   else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?(it==='it'?'It':'He')+' does not hit you!':'You block it!')+' Your next hit will be stronger.');}
-  else if(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))say(it==='it'?'It misses!':'He misses!');
+  else if(!(f.missed&&f.both)&&(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))){if(f.missed)both=true;say(it==='it'?'It misses!':'He misses!');} // never both of you twice in a row
   else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*(f.boss==='monster'?1.7:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1)*rage)-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
   if(block)break;}
  }
- let over=p.hp<=0?'lost':null;
+ f.both=both;let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
   const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough,f.kinds?.[f.i%f.kinds.length]);f.turns=0;if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
   if(f.left>0){f.left--;nextFoe();if(K==='spider'){who='Its turn';bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}

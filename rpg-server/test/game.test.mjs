@@ -7,7 +7,7 @@ export function check(r){
  const a=r.scene.action,x=r.scene.narration[0];assert.equal(r.scene.narration.length,1);assert((x||a.type==='end')&&!/undefined|NaN|null|\[object|\[name|  /.test(x),r.state.t?.at+': '+x);
  if(a.type==='choice')assert(a.options.length&&a.options.every(o=>o.label&&!/undefined|NaN/.test(o.label)),r.state.t?.at);
  const c=r.scene.character;assert(c.gold>=0&&c.hp>=0&&c.hp<=c.maxHp&&c.potions<=c.slots,JSON.stringify(c));
- if(a.type!=='fight'&&CARDS[r.state.t?.at]?.q!=='m-elves')assert(x.split(/\s+/).length<=46,x);JSON.parse(JSON.stringify(r.state));}
+ if(a.type!=='fight'&&CARDS[r.state.t?.at]?.q!=='m-elves')assert(x.split(/\s+/).length<=34,x);JSON.parse(JSON.stringify(r.state));}
 export function move(r,g=0,skill=.35){
  const a=r.scene.action,o=a.options||[],h=Math.random(),hit=h<skill?'perfect':h<.8?'good':'fail',t=r.state.t,f=t.forks?.[t.fork],c=CARDS[t.at];
  if(['roll','balance','fish'].includes(a.type))return {auto:true,...(a.skill||a.type!=='roll'?{hit}:{})};if(a.type==='fight')return a.potion&&r.scene.character.hp<6?{id:'m:potion'}:{id:'m:'+a.moves[Math.floor(Math.random()*Math.min(2,a.moves.length))].id,hit};
@@ -20,12 +20,12 @@ const story=Object.keys(QUESTS).filter(q=>QUESTS[q].group==='story');
 for(const q of story)test(`${q}: every card can be reached, and every way ends in the village`,()=>{
  const seen=new Set(),N=q==='q2'?1500:q==='q3'?3000:1400,alive={};let taps=0;
  for(let g=0;g<N;g++){let r=hero(g,q==='q1'?undefined:q),i=0;if(g%4===1&&q!=='q1')r.state.wounded=1;
-  for(;i<600&&(r.state.mode==='quest'||r.state.waiting);i++){if(r.state.waiting){assert.equal(q,'q2');assert.equal(r.state.done,1);check(r);r=turn(r.state,{id:'story'});assert.equal(r.state.t.at,'q2-moon');continue;}seen.add(r.state.t.at);check(r);if(P===q&&g<2&&r.scene.action.type!=='fight')say(r);r=turn(r.state,move(r,g));}
+  for(;i<600&&(r.state.mode==='quest'||r.state.waiting);i++){if(r.state.waiting){assert(['q2','q3','q4','q5'].includes(q));assert.equal(r.state.done,+q[1]-1);check(r);r=turn(r.state,{id:'story'});assert.equal(r.state.mode,'quest');continue;}seen.add(r.state.t.at);check(r);if(P===q&&g<2&&r.scene.action.type!=='fight')say(r);r=turn(r.state,move(r,g));}
   assert(i<600);taps+=i;assert.equal(r.state.mode,'village');assert.equal(r.state.done,+q[1]);assert(r.scene.action.village);if(q==='q2')alive[r.state.wounded]=(alive[r.state.wounded]||0)+1;}
  const split=k=>['split','name'].includes(CARDS[k].type);
  assert.deepEqual(Object.keys(CARDS).filter(k=>CARDS[k].q===q&&!seen.has(k)&&!split(k)&&!HIDDEN.includes(k)&&!(q==='q1'&&k==='q1-gates')),[]);console.log(q,'taps',Math.round(taps/N),q==='q2'?JSON.stringify(alive):'');});
 test('exploring: a full circle, never two fights in a row, and only what you bring home is yours',()=>{
- const seen=new Set(),n={},st={home:0,lost:0,taps:0,gold:0,met:0,fights:0};const N=3000;
+ const seen=new Set(),n={},st={home:0,lost:0,taps:0,gold:0,met:0,fights:0};const N=5000;
  for(let g=0;g<N;g++){let r=hero(g,'explore');const home=r.scene.character.gold;if(g%7===2)r.state.player.hp=2;if(g%3===1){r.state.things['Crown of the giant']=1;r.state.order={'x-farms-secret':g%4,'x-all-woman':g%4};}let i=0,had=0,lost=0,last='',areas=new Set();const pr=P==='trip'&&g<2;
   for(;i<900&&r.state.mode!=='village';i++){const at=r.state.t.at;seen.add(at);check(r);if(pr&&r.scene.action.type!=='fight')say(r);
    const o=r.scene.action.options||[],walk=o.find(x=>x.id==='walk'),tr=r.state.trip;
@@ -44,7 +44,7 @@ test('the village: every door opens, and everybody can be left again',()=>{
   const doors=r.scene.action.options.filter(o=>o.id.startsWith('to:'));assert.equal(doors.length,g%5===3?3:5);assert.equal(r.scene.action.options.some(o=>o.id==='explore'),![0,3].includes(g%5));
   r=turn(r.state,{id:doors[Math.floor(Math.random()*doors.length)].id});for(let i=0;i<140&&r.state.mode==='visit';i++){seen.add(r.state.t.at);check(r);if(P==='village'&&g<14)say(r);const o=r.scene.action.options||[];r=turn(r.state,i>50&&r.scene.action.type==='choice'?{id:(o.find(x=>/^Leave|I have to go|No, thank|Next time|I promise|Stand|enough|Back|Sorry|Stop|home/.test(x.label))||o[0])?.id}:move(r,g));}
   if(r.state.mode!=='visit')assert.equal(r.state.mode,'village');}
- const all=Object.keys(CARDS).filter(k=>/^x-(village|tavern)-/.test(k)&&!seen.has(k)&&CARDS[k].type!=='split'&&!/home\d|leave|round|back|empty|thanks/.test(k));assert.deepEqual(all,[]);});
+ const all=Object.keys(CARDS).filter(k=>/^x-(village|tavern)-/.test(k)&&!seen.has(k)&&CARDS[k].type!=='split'&&!/home\d|leave|round|back|empty|thanks|warn|find/.test(k));assert.deepEqual(all,[]);});
 test('gold: nobody gets rich in the tavern, and nobody goes below zero',()=>{
  for(const [who,game] of [['old','21'],['woman','higher'],['beard','lying'],['big','lying']]){let sum=0,n=0;for(let g=0;g<4000;g++){let r=hero(g,'tavern');r.state.t.at='x-tavern-'+who;r.state.pending={type:'card',opts:['b2']};r.state.player.gold=1000;r.state.told={'Twenty-one':1,'Higher or lower':1,'Is he lying?':1};r=turn(r.state,{id:'b2'});r=turn(r.state,{id:'bet10'});let G=r.state.t.g;
    while(G){const o=G.opts.map(x=>x[0]);let id=o[0];if(game==='21')id=G.n<15?'more':'stop';if(game==='higher')id=o.includes('take')&&Math.min(13-G.n,G.n-1)>3?'take':G.n<7?'up':'down';if(game==='lying')id=/table|Would I|Look at my|Really/.test(G.text)?'lie':'true';r=turn(r.state,{id});G=r.state.t.g;}
