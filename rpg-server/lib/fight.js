@@ -42,17 +42,21 @@ const FOES={
 // Griffins fly up, and then they dive.
 // Imps do not want to hurt you. They take your things and run, and you have one turn to stop them.
 // Some of the undead and some of the orcs are not like the others.
-const KINDS={undead:[['walker',55],['deadorc',25],['armor',20]],orc:[['warrior',65],['brute',35]]};
-const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.35,miss:.45,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},brute:{name:'the orc brute',hp:1.45,force:2.1,miss:.62,cap:.55,agile:1.65},big:{name:'the giant spider',agile:2.6}};
-const kindOf=k=>{let x=Math.random()*100;for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
+const KINDS={undead:[['walker',55],['deadorc',25],['armor',20]],orc:[['brute',1],['knives',1],['shield',1],['angry',1],['coward',1],['horn',1]]};
+// Six kinds of orcs. Each of them has one thing that changes how you fight him.
+export const ORCS=KINDS.orc.map(([k])=>k);
+const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.35,miss:.45,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:2.1,miss:.62,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.72,miss:.3,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:1.05,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.85,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.9,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.95,agile:1.8},big:{name:'the giant spider',agile:2.6}};
+const kindOf=k=>{let x=Math.random()*(k==='orc'?6:100);for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
 const MISS={orc:.48,undead:.38},FORCE={orc:.8,undead:.85},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
+const SPECIAL={knives:[[4,'Knife'],[6,'Two knives']],coward:[[6,'Rock throw'],[4,'Bite']],shield:[[6,'Shield'],[6,'Club']],brute:[[8,'Big club'],[8,'Headbutt']]};
+export const LOOK={brute:'He is slow, but you do not want him to hit you.',knives:'He is fast, and he has two knives.',shield:'He is hiding behind his shield.',angry:'He is already shaking.',coward:'He looks for a way out.',horn:'He has a horn around his neck.'};
 const beast=k=>k==='spider'||k==='griffin';
 const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his tongue.'];
 // Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.
 // A boss. Same screen, same buttons. But his bar goes down slowly, there is no way out, and halfway through he gets serious.
 const BOSSES={
  smith:{name:'the old blacksmith',kind:'spar',practice:true,intro:()=>'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'},
- monster:{name:'the monster',kind:'orc',it:true,intro:()=>'',attacks:['Claws','Bite','Headbutt','Tail'],half:'It screams so loud that the trees shake.'},
+ monster:{name:'the monster',kind:'orc',it:true,intro:()=>'',attacks:['Scream','Darkness','Shadow','Weight'],half:'It screams so loud that the trees shake.'},
  captain:{name:'the captain of the orcs',kind:'orc',intro:s=>s.captain?.lost?'The captain of the orcs walks out alone. He looks at you for a while. “You,” he says.':'The captain of the orcs walks out alone. The other orcs take a few steps back.',attacks:['Big axe','Headbutt','Kick','Iron fist'],half:'He throws away his shield and picks up a second axe.'}
 };
 // How good your weapon and your armor are, from 0 to 5.
@@ -62,14 +66,14 @@ export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.playe
 export const BOSS_HITS=11,SMITH_HITS=14,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
 const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
-const newFoe=(kind,i,L,n,t=0)=>{const sub=kind==='orc'&&n>2?null:kind==='spider'?(n===1?'big':null):kindOf(kind);return shape(kind,i,L,n,t,KIND[sub]?sub:null);};
+const newFoe=(kind,i,L,n,t=0,own)=>{const sub=own?own:kind==='spider'?(n===1?'big':null):kindOf(kind);return shape(kind,i,L,n,t,KIND[sub]?sub:null);};
 const shape=(kind,i,L,n,t,sub)=>{const K=KIND[sub],hp=kind==='imp'?Math.round(5+L*1.25):kind==='spider'&&sub==='big'?Math.round((9+L*1.9)*2.6):kind==='spider'?Math.round(6+L*1.05):Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);const h=Math.round(hp*(K?.hp||1)*(TOUGH[kind]||1));return {name:K?K.name:n===1&&kind==='spider'?'the giant spider':n===1&&kind==='imp'?'the imp':FOES[kind].names[i%FOES[kind].names.length],hp:h,max:h,sub:K?sub:undefined};};
-export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own,name,sub}){
- const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,foe:sub===null?shape(kind,0,L,n-share,tough,null):newFoe(kind,0,L,n-share,tough)};
+export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own,name,sub,kinds}){
+ const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,kinds,foe:sub===null?shape(kind,0,L,n-share,tough,null):newFoe(kind,0,L,n-share,tough,kinds?.[0])};
  if(name){f.foe.name=name;if(name==='the wolf')f.wolf=true;}
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
-const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max,boss:!!f.boss||undefined,of:f.n>1?`${Math.min((f.i||0)+1,f.n)} of ${f.n}`:''});
+const bar=f=>({name:cap(f.foe.name),hp:Math.max(0,f.foe.hp),max:f.foe.max,boss:!!f.boss||undefined,of:f.n>1&&!f.endless?`${Math.min((f.i||0)+1,f.n)} of ${f.n}`:''});
 export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  // The old blacksmith teaches you to look at him. When he attacks, it is up to you again.
@@ -107,7 +111,7 @@ export function round(s,w,c,id,r,hit){
    else{const n=Math.round((v+bonus)*(f.power?1.5:1));f.foe.hp-=n;f.power=false;say(f.foe.hp>0?`You hit ${f.foe.name}, and he screams much louder than he has to.`:'That was a good hit!',{hit:true});
     if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say(t.gold?`He drops your ${t.gold} gold!`:'He drops your potion, and you catch it!');}}}
   else if(miss)say('You miss!');
-  else{const n=Math.round((v+bonus)*(f.foe.sub==='armor'&&m.die<=6?.35:1)*(f.power?f.boss?2.2:1.5:1)*(f.boss&&f.boss!=='smith'?behind(p.hp/p.maxHp,f.foe.hp/f.foe.max):1)),part=f.foe.max*(f.boss?.45:1);f.foe.hp-=n;f.power=false;say(f.foe.sub==='armor'&&m.die<=6?'It slides off his armor. You have to hit harder.':perfect?'A perfect hit!':n>=part*.4?`That really hurt ${it}!`:n>=part*.2?`It hits ${it} hard.`:`It only hurts ${it} a little.`,{hit:true});
+  else{const n=Math.round((v+bonus)*(f.foe.sub==='armor'&&m.die<=6||f.foe.sub==='shield'&&!perfect?.35:1)*(f.power?f.boss?2.2:1.5:1)*(f.boss&&f.boss!=='smith'?behind(p.hp/p.maxHp,f.foe.hp/f.foe.max):1)),part=f.foe.max*(f.boss?.45:1);f.foe.hp-=n;f.power=false;say(f.foe.sub==='armor'&&m.die<=6?'It slides off his armor. You have to hit harder.':f.foe.sub==='shield'&&!perfect?'You hit his shield. Only a perfect hit gets past it.':perfect?'A perfect hit!':n>=part*.4?`That really hurt ${it}!`:n>=part*.2?`It hits ${it} hard.`:`It only hurts ${it} a little.`,{hit:true});
    // A perfect quick hit costs him his turn. But only once, because he learns.
    if(perfect&&!heavy(m)&&!f.boss&&K!=='griffin'&&f.foe.hp>0&&!f.foe.fell){f.foe.fell=rises=true;say(`${cap(f.foe.name)} almost falls over! He cannot attack you this time.`);}}
  }
@@ -133,18 +137,23 @@ export function round(s,w,c,id,r,hit){
    else say(`${cap(f.foe.name)} jumps at you, and he misses. He pretends that he wanted to do that.`);}
  }
  else if(f.foe.hp>0){
-  const Z=KIND[f.foe.sub]||{},[d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(f.wolf?[[8,'Bite'],[6,'Claws'],[6,'Jump']]:FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
+  const Z=KIND[f.foe.sub]||{},sub=f.foe.sub;f.turns=(f.turns||0)+1;
+  if(sub==='coward'&&f.foe.hp<=f.foe.max*.4){const n=f.practice?0:Math.min(p.gold,3+r(5));p.gold-=n;f.foe.hp=0;f.fled=f.ran=true;say(n?`He takes ${n} gold out of your pocket, and he runs away!`:'He turns around, and he runs away!');}
+  else if(sub==='horn'&&f.turns===4&&!f.blown){f.blown=true;f.n++;f.left++;if(f.kinds)f.kinds=[...f.kinds.slice(0,f.i+1),'coward',...f.kinds.slice(f.i+1)];say('He blows his horn! Another orc is coming.',{shake:true});}
+  else for(let hits=sub==='knives'?2:1;hits>0&&p.hp>0;hits--){const rage=sub==='angry'?1+1.5*(1-f.foe.hp/f.foe.max):1;if(sub==='angry'&&f.foe.hp<=f.foe.max*.5&&!f.foe.mad){f.foe.mad=true;say('He screams. Now he is really angry!');}
+  const [d,name]=f.boss?[10,pick(BOSSES[f.boss].attacks,r)]:pick(f.wolf?[[8,'Bite'],[6,'Claws'],[6,'Jump']]:SPECIAL[sub]||FOES[f.kind].attacks,r),v=f.boss?Math.max(f.landed?1:7,r(d)):r(d);say(`${cap(f.foe.name)} uses ${name}!`);
   if(block&&K==='undead'){say('He grabs you right through it!');hurt(Math.max(1,Math.round((v+Math.floor(f.L*.45))*(Z.force||FORCE.undead)*.7)));}
   else if(block){f.power=true;say((['vanish','back','duck'].includes(id)?(it==='it'?'It':'He')+' does not hit you!':'You block it!')+' Your next hit will be stronger.');}
   else if(MISS[K]?r(100)<=(Z.miss??MISS[K])*100:v<=(f.boss?1:missAt(d)))say(it==='it'?'It misses!':'He misses!');
-  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1))-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
+  else{const n=f.boss?Math.round(p.maxHp*(BD+.026*v)*(f.half?BH:1)*(f.boss==='monster'?1.7:1)*behind(f.foe.hp/f.foe.max,p.hp/p.maxHp)):Math.max(1,Math.min(Math.round(p.maxHp*(Z.cap||.36)),Math.round((v+Math.floor(f.L*.45+(f.tough||0)*.4))*(Z.force||FORCE[K]||1)*rage)-gl(p,'armor')-(cls==='Warrior'?1:0)));p.hp=Math.max(0,p.hp-n);f.landed=true;say(n>=p.maxHp*.35?'That really hurts!':n>=p.maxHp*.18?'It hits you hard.':'It only hurts a little.',{shake:n>=p.maxHp*.18});}
+  if(block)break;}
  }
  let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(id!=='bribe')say(`${cap(f.foe.name)} is down!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
-  const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough);if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
+  const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough,f.kinds?.[f.i%f.kinds.length]);f.turns=0;if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
   if(f.left>0){f.left--;nextFoe();if(K==='spider'){who='Its turn';bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
   else over='won';
-  if(over==='won')who='';if(over==='won')say(f.kind==='imp'&&!f.dead?'They are gone, and so are your things.':'You have won the fight!');}
+  if(over==='won')who='';if(over==='won')say(f.endless?'There is no time to rest.':f.ran&&!f.dead?'He is gone, and you are still standing.':f.kind==='imp'&&!f.dead?'They are gone, and so are your things.':'You have won the fight!');}
  if(over==='lost'){who='';say('You are down!');}
  return {beats,over};
 }

@@ -344,10 +344,10 @@ function gate(step,error=''){const at=opening[Math.min(step,opening.length-1)];g
 function renderGate(a,area){
  const next=el('button','Next','primary');
  if(!a.name){next.textContent=a.button||'Next';next.onclick=()=>gate(a.step+1);area.append(next);return}
- const line=el('p'),name=el('input'),cls=el('span',className,'my-class'),grid=el('div',null,'places'),err=el('p',a.error,'error');
+ const line=el('p'),name=el('input'),cls=el('span',CLASS_NAME[className]||className,'my-class'),grid=el('div',null,'places'),err=el('p',a.error,'error');
  name.value=myName;name.maxLength=16;name.placeholder='name';name.autocomplete='off';name.setAttribute('aria-label','Your name');err.setAttribute('role','alert');cls.setAttribute('aria-live','polite');name.oninput=()=>{myName=name.value;err.textContent=''};
  line.append('“I am ',name,' the ',cls,'.”');$('storyText').append(line);
- for(const c of Object.keys(CLASS_INFO)){const b=el('button',c,'choice my-pick');b.setAttribute('aria-pressed',String(c===className));b.onclick=()=>{className=c;cls.textContent=c;for(const x of grid.children)x.setAttribute('aria-pressed',String(x===b))};grid.append(b)}
+ for(const c of Object.keys(CLASS_INFO)){const b=el('button',CLASS_NAME[c]||c,'choice my-pick');b.setAttribute('aria-pressed',String(c===className));b.onclick=()=>{className=c;cls.textContent=CLASS_NAME[c]||c;for(const x of grid.children)x.setAttribute('aria-pressed',String(x===b))};grid.append(b)}
  const go=()=>{if(busy)return;if(!myName.trim()){err.textContent='What is your name?';name.focus();return}journal=[];dispatch({adventureId:LIVING_ID,character:{mode:'custom',name:myName.trim(),className}},true)};
  next.className='primary';next.onclick=go;name.onkeydown=e=>{if(e.key==='Enter')name.blur()};area.append(grid,err,next)}
 function setupAdventure(){if(busy)return;$('startError').textContent='';if(START){testStart();return}if(!livingSaved?.game||confirm('Start again from the beginning?'))gate(0)}
@@ -359,7 +359,7 @@ async function testStart(){
  journal=[];dispatch({adventureId:LIVING_ID,character:{mode:'custom',name:main?.name||'Traveler',className:main?.className||'Warrior',start}},true)}
 $('startBtn').textContent='Start a new adventure';$('resumeLivingBtn').textContent='Continue your adventure';only($('menuBtn'),'backpack','Your bag and the menu');
 $('startBtn').onclick=setupAdventure;
-const CLASS_INFO={Warrior:'You hit hard, and you get hurt a bit less than everybody else.',Ranger:'Your arrows can hit things that are high up in the air.',Artificer:'You build your own weapons. Your bombs can hit almost everything.',Mage:'Your magic is hard to control, but nothing hits harder.',Rogue:'You are fast, and one good cut is often enough.',Merchant:'You do not like to fight. Sometimes you can simply pay them.'};
+const CLASS_NAME={Artificer:'Inventor'};const CLASS_INFO={Warrior:'You hit hard, and you get hurt a bit less than everybody else.',Ranger:'Your arrows can hit things that are high up in the air.',Artificer:'You build your own weapons. Your bombs can hit almost everything.',Mage:'Your magic is hard to control, but nothing hits harder.',Rogue:'You are fast, and one good cut is often enough.',Merchant:'You do not like to fight. Sometimes you can simply pay them.'};
 $('narratorBtn').onclick=()=>openNarrator();
 $('retryBtn').onclick=()=>{if(lastRequest)dispatch(lastRequest.body,lastRequest.first,lastRequest.rolling)};
 $('replay').onclick=()=>{if(!busy&&activeScene){if(voice==='off'||voiceBroken){readPages(activeScene,Math.max(0,pageAt-1));return}if(activeScene===game&&game.beats?.length&&game.action.type==='fight')renderGame(game);else narrate(activeScene)}};
@@ -421,7 +421,7 @@ $('journalBtn').onclick=()=>{const p=panel('Journal'),c=game?.character||{},list
 $('menuBtn').onclick=()=>{
   if(!game)return;const p=panel('Your bag'),c=game.character;p.className='menu-list';
   // First your things, and then the settings.
-  p.append(el('p',c.name+' · '+c.className,'who'));if(c.levelNeed)p.append(levelBar(c));const things=(title,l,none)=>{p.append(el('p',title,'group'));if(!l.length){p.append(el('p',none,'quiet'));return}const ul=el('ul',null,'bag');for(const i of l)ul.append(el('li',i));p.append(ul)};
+  p.append(el('p',c.name+' · '+(CLASS_NAME[c.className]||c.className),'who'));if(c.levelNeed)p.append(levelBar(c));const things=(title,l,none)=>{p.append(el('p',title,'group'));if(!l.length){p.append(el('p',none,'quiet'));return}const ul=el('ul',null,'bag');for(const i of l)ul.append(el('li',i));p.append(ul)};
   if(c.found)things('Found on this trip. It is only yours when you are home.',c.found,'Nothing yet.');things(c.found?'Safe at home':'Your things',c.inventory,'Nothing yet.');
   if(c.trophies?.length){p.append(el('p','Trophies','group'));const tl=el('ul',null,'bag');for(const t of c.trophies){const li=el('li',t.name);li.append(el('small',t.text));tl.append(li)}p.append(tl)}
   p.append(el('p','Menu','group'));const item=(label,run)=>{const b=el('button',label,'secondary');b.onclick=()=>run(b);p.append(b);return b};
