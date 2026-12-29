@@ -87,7 +87,7 @@ export function round(s,w,c,id,r,hit){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,beats=[];let who='Your turn';const say=(text,x={})=>beats.push({text,turn:who,hp:p.hp,foe:bar(f),...x}),bonus=Math.floor(f.L/3)+gl(p,'weapon');
  const K=f.boss?'boss':f.kind,it=beast(K)||f.wolf||BOSSES[f.boss]?.it?'it':'him',up=!!f.up,share=(a)=>Math.max(1,Math.round(p.maxHp*a));let rises=false;
  const hurt=(n,q)=>{p.hp=Math.max(0,p.hp-n);if(!q)say(n>=p.maxHp*.35?(f.practice?'That really hurts!':'It goes deep, and you scream!'):n>=p.maxHp*.18?(f.practice?'It hits you hard.':'It hits you hard. You are bleeding.'):'It only hurts a little.',{shake:n>=p.maxHp*.18});};
- const bite=()=>{const big=f.foe.sub==='big';if(r(100)<=(big?78:80)){p.hp=Math.max(0,p.hp-share(big?.18+.04*r(3):.07+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
+ const bite=()=>{const big=f.foe.sub==='big';if(r(100)<=(big?78:80)){p.hp=Math.max(0,p.hp-share(big?.18+.04*r(3):.1+.03*r(2)));say(`${cap(f.foe.name)} bites you!`,{shake:true});}else say(`${cap(f.foe.name)} jumps at you, but it misses!`);};
  if(id==='potion'){const k=p.items.minor>0?'minor':'greater';if(!(p.items[k]>0))throw Error('You do not have that.');p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);say('You drink a potion!');say('You feel better.');return {beats,over:null};} // it costs you a potion, not your move
  if(f.boss==='dragon'){const over=dragonRound(s,f,(MOVES[cls]||MOVES.Warrior).find(x=>x.id===id),id==='potion',r,say);if(over)say('You are down!');return {beats,over};}
  // His attack, and nothing here is luck. You see it coming, and you stop it, or you do not.

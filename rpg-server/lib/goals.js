@@ -6,5 +6,5 @@ export const GOALS={
  'q3-need':'','q3-where':'Find the witch','q3-house':'Buy potions from the witch','q3-home':'Go home',
  'q4-gates':'','q4-push':'Bring food to the dragon','q4-turn':'Walk away, and do not look back','q4-wake':'',
  'q5-walk':'Find Bram','q5-rock':'Say sorry to Bram','q5-friends':'Go home with Bram','q5-run':'Run back and warn the village','q5-fell':'Run back and warn the village','q5-gates':'Warn the village',
- 'q6-wall':'Defend the village','q6-where':'Find the wizard','q6-busy':'Ask the wizard to bring the dragon','q6-back':'Defend the village','q6-she':'Get out of the fire','q6-lands':'Do not move','q6-morning':'Look for the others','q6-gone':''
+ 'q6-wall':'Defend the village','q6-where':'Find the wizard','q6-busy':'Ask the wizard to bring the dragon','q6-back':'Defend the village','q6-burns':'Get out of the fire','q6-lands':'Do not move','q6-morning':'Look for the others','q6-gone':''
 };
