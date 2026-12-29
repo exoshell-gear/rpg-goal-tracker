@@ -12,7 +12,7 @@ export const RULES={
   // The letter and the hat come first, and the rest is different every time.
   order:l=>[...l.slice(0,2),...mix(l.slice(2))],
   enter:(s,t,at)=>{if(at==='wake')t.fell=true;},
-  bonus:t=>t.fell?0:5*Math.max(0,(t.took||0)-1)},
+  bonus:t=>t.fell?0:Math.max(0,(t.took||0)-1)},
  q2:{goal:'Find mandrakes before it is too late',did:'You found the herbs.',time:'Night',luck:[1,1,2,4,6],
   // You can say no. Then the healer waits for you.
   wait:{at:'later',start:'q2-moon',button:'Go to the healer'},
@@ -50,4 +50,4 @@ export const RULES={
 };
 export const wrong=t=>t.puzzle||=puzzle();
 // What a player usually has when he gets to this quest. Only for the test links.
-export function kit(s,n){const p=s.player;s.done=n-1;if(n>2){p.gold=60;s.wounded=3;}if(n>3){p.items.minor=Math.min(2,slots(p));s.things['Spell book of the witch']=1;}}
+export function kit(s,n){const p=s.player;s.done=n-1;if(n>2){p.gold=12;s.wounded=3;}if(n>3){p.items.minor=Math.min(2,slots(p));s.things['Spell book of the witch']=1;}}

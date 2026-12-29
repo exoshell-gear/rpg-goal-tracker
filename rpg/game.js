@@ -188,7 +188,7 @@ function renderFight(a,area){
   // You have chosen, so now it is only about the right moment. The light starts right away.
   area.replaceChildren();story.querySelector('p').textContent=m.skill.lesson||m.label+'!';renderLight(m.skill,area,hit=>advance({id:'m:'+m.id,hit}))};area.append(b)}
  const extra=el('div',null,'choice-extra');if(a.potion){extra.append(small(a.potion.label,()=>advance({id:'m:potion'})))}
- if(a.flee){extra.append(small(a.flee,()=>advance({id:'flee'})))}if(extra.childNodes.length)area.append(extra);
+ if(a.horn)extra.append(small(a.horn,()=>advance({id:'horn'})));if(a.flee){extra.append(small(a.flee,()=>advance({id:'flee'})))}if(extra.childNodes.length)area.append(extra);
 }
 // If the voice does not work, you read. The story never stops for it.
 function narrationError(scene,e){voiceBroken=true;hideLoading();playing=false;stopAudio();readPages(scene,Math.min(pageAt,scene.narration.length-1));$('voiceNotice').textContent='The voice is not working right now, so here is the text.';$('voiceNotice').classList.remove('hidden')}

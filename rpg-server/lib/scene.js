@@ -19,4 +19,5 @@ export function screen(s,text,action,x={}){
 }
 // A smoke bomb gets you out of a fight, but not out of a quest, and not away from a boss.
 export const canFlee=s=>s.mode==='trip'&&!s.fight?.boss&&s.things?.['Smoke bomb']>0;
-export const fightScreen=(s,text,x={})=>screen(s,text,{...view(s),flee:canFlee(s)?`Smoke bomb · ${s.things['Smoke bomb']} left`:null},{...x,...FIGHT});
+export const canBlow=s=>s.mode==='trip'&&s.fight?.kind==='orc'&&!s.fight.boss&&s.fight.foe.name!=='the wolf'&&(s.things?.['Orc horn']||0)+(s.trip?.things['Orc horn']||0)>0;
+export const fightScreen=(s,text,x={})=>screen(s,text,{...view(s),flee:canFlee(s)?`Smoke bomb · ${s.things['Smoke bomb']} left`:null,horn:canBlow(s)?'Blow the horn':null},{...x,...FIGHT});
