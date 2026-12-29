@@ -18,3 +18,15 @@ body.story .quest-goals{margin-top:10px;font-size:22px!important}
 /* On the railing, the text tips over with you. */
 #storyText.tilt{transition:transform 1s ease-in;transform-origin:50% 100%}
 body.story .lean button{min-height:84px;justify-content:center;text-align:center;font-size:24px;background:var(--do);color:#eef8f1}
+
+/* The shop. The shelf is what counts, so he speaks a little smaller here. */
+body.story.playing #game.shopping:not(.in-village):not(.fighting) #storyText{font-size:clamp(22px,6vw,28px);line-height:1.3}
+.shopping .shelf{display:grid;gap:4px}
+.ware{display:flex;align-items:center;gap:12px;background:var(--do);padding:7px 4px 7px 12px;font-family:var(--label)}
+.ware>.ic{flex:none;width:30px;height:30px;color:#8fd6ae}.ware>.ic svg{width:30px;height:30px;display:block}
+.ware-text{flex:1;min-width:0}.ware-name{font-size:21px;font-weight:500;line-height:1.15;color:#eef8f1}.ware-what{font-size:16px;line-height:1.25;color:#b5cdbf}.ware-price{display:inline-block;margin-left:10px;font-size:18px;font-weight:400;color:#f0d596}.ware-price s{color:#a3bfb0;margin-right:6px}
+.ware-tag{background:#e6d3a3;color:#3a2a10;font-size:14px;font-weight:400;padding:1px 7px;margin-left:8px}
+.ware.out{background:var(--side)}.ware.out>.ic{color:#5f7a6c}.ware.out :is(.ware-name,.ware-what,.ware-price){color:#93ab9e}
+.ware-count{display:flex;align-items:center;flex:none;font-size:22px}.ware-count span:not(.ic){min-width:20px;text-align:center}
+.ware-count button{width:44px;height:48px;padding:0;border:0;border-radius:0;background:none;color:#eef8f1;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}.ware-count button .ic,.ware-count button svg{width:20px;height:20px;display:block}.ware-count button:active{background:var(--green);color:#07120b}.ware-count button.none{opacity:.35}
+.till{position:sticky;bottom:0;z-index:2;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}.till.open{background:#0b110ef2}.till-note{margin:0 0 6px;font:400 19px/1.35 var(--label);color:#f0d596}.till-note:empty{display:none}.till .actions,.shopping .talk{margin:0}.till:not(.open){padding:4px 0}

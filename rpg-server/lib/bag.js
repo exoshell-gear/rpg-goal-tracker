@@ -1,5 +1,5 @@
 // Gold, things and health. What you find on a trip is only yours when you are back in the village.
-export const slots=p=>2+Math.floor((p.level-1)/3);
+export const slots=p=>2+Math.floor((p.level-1)/3)+(p.bag||0);
 export const GREAT=2;
 export const room=(p,k)=>k==='greater'?GREAT-(p.items.greater||0):slots(p)-(p.items.minor||0);
 export function gold(s,n){const p=s.player;n=Math.max(n,-p.gold);p.gold+=n;if(s.trip)s.trip.gold=Math.max(0,s.trip.gold+n);}

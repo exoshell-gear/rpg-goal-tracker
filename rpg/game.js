@@ -1,4 +1,4 @@
-import {icon} from './icons.js?v=4';
+import {icon} from './icons.js?v=5';
 import {big} from './words.js?v=2';
 import {setSky} from './sky.js?v=3';
 const API='https://veronium-rpg-api.vercel.app/api';
@@ -212,7 +212,7 @@ async function narrate(scene){
   }
   if(v===playVersion)finishNarration(scene,true)
 }
-function renderGame(scene,play=true){show('game');document.body.classList.remove('gate');$('game').classList.toggle('long-page',!!scene.story&&(scene.narration[0]||'').split('\n').length>3);setSky(scene);document.body.dataset.heat='';$('game').classList.toggle('fighting',scene.action.type==='fight'||!!scene.beats?.length);document.body.classList.toggle('fallen',scene.action.type==='end'&&scene.action.status==='failed');$('location').replaceChildren(el('strong',scene.location),scene.time+({rain:', rain',storm:', storm',fog:', fog'}[scene.weather]||'')+'.');$('potions').classList.toggle('hidden',scene.character.slots===undefined);stat('potions','full-flask',(scene.character.potions||0)+'/'+scene.character.slots,'Potions');$('quest').textContent=scene.objective;const goals=$('questGoals');const line=scene.line??(scene.objective?'Your quest: '+scene.objective:'');goals.replaceChildren(...(line?[el('div',line)]:[]));const won=!!scene.victory;goals.classList.toggle('hidden',won||!line);$('quest').classList.add('hidden');stat('gold','full-coins',String(scene.character.gold||0),'Gold');setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(scene.action.type==='fight')$('replay').classList.add('hidden');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}if(scene.action.status==='failed'){setTimeout(()=>{if(activeScene===scene)narrate(scene)},900);return}const b=el('button','Continue','primary');b.onclick=()=>{if(scene.story)$('game').classList.remove('fighting');narrate(scene)};$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
+function renderGame(scene,play=true){show('game');document.body.classList.remove('gate');$('game').classList.toggle('long-page',!!scene.story&&(scene.narration[0]||'').split('\n').length>3);setSky(scene);document.body.dataset.heat='';$('game').classList.toggle('shopping',scene.action.type==='shop');$('game').classList.toggle('fighting',scene.action.type==='fight'||!!scene.beats?.length);document.body.classList.toggle('fallen',scene.action.type==='end'&&scene.action.status==='failed');$('location').replaceChildren(el('strong',scene.location),scene.time+({rain:', rain',storm:', storm',fog:', fog'}[scene.weather]||'')+'.');$('potions').classList.toggle('hidden',scene.character.slots===undefined);stat('potions','full-flask',(scene.character.potions||0)+'/'+scene.character.slots,'Potions');$('quest').textContent=scene.objective;const goals=$('questGoals');const line=scene.line??(scene.objective?'Your quest: '+scene.objective:'');goals.replaceChildren(...(line?[el('div',line)]:[]));const won=!!scene.victory;goals.classList.toggle('hidden',won||!line);$('quest').classList.add('hidden');stat('gold','full-coins',String(scene.character.gold||0),'Gold');setHealth(scene.character.hp,scene.character.maxHp);document.title=scene.title+' — Veronium';$('thinking').classList.add('hidden');$('errorBox').classList.add('hidden');$('replay').disabled=false;activeScene=scene;readyRoll(scene);if(scene.action.type==='fight')$('replay').classList.add('hidden');if(scene.beats?.length){if(!play){setHealth(scene.character.hp,scene.character.maxHp);finishNarration(scene);return}playBeats(scene,()=>{if(scene.action.type==='fight'){$('actionArea').replaceChildren();renderAction();return}if(scene.action.status==='failed'){setTimeout(()=>{if(activeScene===scene)narrate(scene)},900);return}const b=el('button','Continue','primary');b.onclick=()=>{if(scene.story)$('game').classList.remove('fighting');narrate(scene)};$('actionArea').replaceChildren(b);$('actionArea').classList.remove('hidden')});return}fightRun++;if(play)narrate(scene);else finishNarration(scene)}
 // Icons instead of words, wherever everybody understands them. The word is still there for screen readers.
 function only(b,name,label){b.replaceChildren(icon(name));b.classList.add('icon-btn');b.setAttribute('aria-label',label);b.title=label;return b}
 const stat=(id,name,value,word)=>{$(id).replaceChildren(icon(name),el('strong',value));$(id).setAttribute('aria-label',word+' '+value)};
@@ -290,7 +290,8 @@ function renderAction(){
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
   else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one'&&a.stake.heat>=0)b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
- }else if(a.type==='fight')renderFight(a,area);
+ }else if(a.type==='shop')renderShop(a,area);
+ else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='balance')renderBalance(a,area);
  else if(a.type==='fish')renderFish(a,area);
  else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
@@ -298,6 +299,21 @@ function renderAction(){
   if(game.victory)area.append(victoryCard(game.victory));else if(a.status!=='failed')area.append(el('p',a.outcome,'end-title'));
   if(a.canReturn){const r=el('button',game.story?a.returnLabel:big(a.status),a.status==='failed'?'secondary':'primary');if(game.story)r.classList.add('centered');r.onclick=()=>advance({id:'return'});area.append(r)}}
  renderServices(area)}
+// The shop: one row for each thing, − and + right there, and one basket that pays for everything. What it costs is counted again on the server.
+function renderShop(a,area){
+ const basket={},gold=()=>game.character.gold||0,list=el('div',null,'shelf'),foot=el('div',null,'till'),note=el('p','','till-note'),buttons=el('div',null,'actions'),talk=el('div',null,'actions talk');note.setAttribute('aria-live','polite');let forgot=false;
+ const off=b=>a.deals.reduce((s,d)=>s+d.save*Math.min(...Object.entries(d.need).map(([k,n])=>Math.floor((b[k]||0)/n))),0),sum=b=>a.items.reduce((s,x)=>s+(b[x.name]||0)*x.price,0)-off(b),count=()=>Object.values(basket).reduce((s,n)=>s+n,0),rows=[];
+ for(const x of a.items){
+  const row=el('div',null,'ware'+(x.out?' out':'')),text=el('div',null,'ware-text'),name=el('div',x.name,'ware-name'),cost=el('div',null,'ware-price');if(x.tag)name.append(el('span',x.tag,'ware-tag'));
+  if(x.was)cost.append(el('s',String(x.was)));cost.append(x.out?'Sold out':x.price+' gold');name.append(cost);text.append(name,el('div',x.what+(x.own?' · you have '+x.own:''),'ware-what'));row.append(icon('full-'+x.icon),text);
+  if(!x.out){const q=el('div',null,'ware-count'),less=el('button'),more=el('button'),n=el('span','0');less.append(icon('minus'));more.append(icon('plus'));less.setAttribute('aria-label','One '+x.name+' less');more.setAttribute('aria-label','One more '+x.name);n.setAttribute('aria-live','polite');
+   const change=v=>{const b={...basket,[x.name]:Math.max(0,(basket[x.name]||0)+v)};let say='';if(v>0&&b[x.name]>x.room)say=x.room||/potion/i.test(x.name)?'There is no more room in your bag.':'You already have one.';else if(v>0&&sum(b)>gold())say='You do not have enough gold for that.';else basket[x.name]=b[x.name];forgot=false;draw(say)};
+   less.onclick=()=>change(-1);more.onclick=()=>change(1);q.append(less,n,more);row.append(q);rows.push(()=>{n.textContent=basket[x.name]||0;less.classList.toggle('none',!basket[x.name])})}
+  list.append(row)}
+ const draw=(say='')=>{rows.forEach(f=>f());const c=count(),o=off(basket);note.textContent=forgot?'“My friend! You forgot something!”':say||(o?'“For you, my friend.” You save '+o+' gold.':'');buttons.replaceChildren();talk.replaceChildren();foot.classList.toggle('open',!!(c||note.textContent));
+  if(c){const p=el('button','Pay for '+c+(c===1?' thing':' things')+' · '+sum(basket)+' gold','primary centered');p.onclick=()=>advance({id:'pay',basket});buttons.append(p)}
+  for(const [i,b] of [...a.options.entries()].reverse()){const u=el('button',forgot&&!i?'Put it all back and leave':b.label,'choice'+(i?'':' way-out'));u.onclick=()=>{if(!i&&count()&&!forgot){forgot=true;draw();return}advance({id:b.id})};talk.append(u)}};
+ foot.append(note,buttons);area.append(list,foot,talk);draw()}
 // The village: what happens next, the way out, and the doors that you can open.
 function renderVillage(a,area){
  const grid=el('div',null,'places');
@@ -306,7 +322,7 @@ function renderVillage(a,area){
 // What you carry can be used at any time.
 function renderServices(area){
  const l=game?.town?.consumables||[];if(!l.length)return;const row=el('div',null,'carry');
- for(const item of l){const b=el('button',null,'secondary');b.append(icon(item.id==='ration'?'full-bread':'full-flask'),el('span',String(item.owned)));b.className='secondary '+item.id;b.setAttribute('aria-label',{minor:'Drink a potion',greater:'Drink the wizard’s potion',ration:'Eat something'}[item.id]+', '+item.owned+' left');b.title=item.name;b.onclick=()=>advance({useItem:item.id});row.append(b)}
+ for(const item of l){const b=el('button',null,'secondary');b.append(icon({Bread:'full-bread','Hot cider':'full-coffee'}[item.id]||'full-flask'),el('span',String(item.owned)));b.className='secondary '+item.id.replace(/\W/g,'');b.setAttribute('aria-label',{minor:'Drink a potion',greater:'Drink the wizard’s potion',Bread:'Eat bread','Hot cider':'Drink hot cider'}[item.id]+', '+item.owned+' left');b.title=item.name;b.onclick=()=>advance({useItem:item.id});row.append(b)}
  area.append(row)}
 async function gameRequest(body,onRoll){
   const selectedVoice=voice;

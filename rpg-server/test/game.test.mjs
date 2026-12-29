@@ -10,8 +10,9 @@ export function check(r){
  if(a.type!=='fight'&&CARDS[r.state.t?.at]?.q!=='m-elves')assert(x.split(/\s+/).length<=34,x);JSON.parse(JSON.stringify(r.state));}
 export function move(r,g=0,skill=.35){
  const a=r.scene.action,o=a.options||[],h=Math.random(),hit=h<skill?'perfect':h<.8?'good':'fail',t=r.state.t,f=t.forks?.[t.fork],c=CARDS[t.at];
- if(['roll','balance','fish'].includes(a.type))return {auto:true,...(a.skill||a.type!=='roll'?{hit}:{})};if(a.type==='fight')return a.potion&&r.scene.character.hp<6?{id:'m:potion'}:{id:'m:'+a.moves[Math.floor(Math.random()*Math.min(2,a.moves.length))].id,hit};
- if(a.type==='end')return {id:'return'};if(o.some(x=>x.id==='on')&&Math.random()<.7)return {id:'home'};
+ if(['roll','balance','fish'].includes(a.type))return {auto:true,...(a.skill||a.type!=='roll'?{hit}:{})};if(a.type==='fight'&&a.flee&&Math.random()<.2)return {id:'flee'};if(a.type==='fight')return a.potion&&r.scene.character.hp<6?{id:'m:potion'}:{id:'m:'+a.moves[Math.floor(Math.random()*Math.min(2,a.moves.length))].id,hit};
+ if(a.type==='end')return {id:'return'};if(a.type==='shop'){const b={};let left=r.scene.character.gold;for(const x of a.items)if(!x.out&&x.room&&x.price<=left&&Math.random()<.4){b[x.name]=1;left-=x.price;}return Object.keys(b).length?{id:'pay',basket:b}:{id:a.options[Math.floor(Math.random()*a.options.length)].id};}
+ if(o.some(x=>x.id==='on')&&Math.random()<.7)return {id:'home'};
  if(f&&c?.type==='path'&&c.mode!=='run'&&!t.dead&&Math.random()<.75)return {id:c.mode==='back'?BACK[f.right]:f.right};
  if(g%3&&o.find(x=>x.id==='one'))return {id:'one'};
  return {id:o[Math.floor(Math.random()*o.length)].id};}
@@ -26,7 +27,7 @@ for(const q of story)test(`${q}: every card can be reached, and every way ends i
  assert.deepEqual(Object.keys(CARDS).filter(k=>CARDS[k].q===q&&!seen.has(k)&&!split(k)&&!HIDDEN.includes(k)&&!(q==='q1'&&k==='q1-gates')),[]);console.log(q,'taps',Math.round(taps/N),q==='q2'?JSON.stringify(alive):'');});
 test('exploring: a full circle, never two fights in a row, and only what you bring home is yours',()=>{
  const seen=new Set(),n={},st={home:0,lost:0,taps:0,gold:0,met:0,fights:0};const N=5000;
- for(let g=0;g<N;g++){let r=hero(g,'explore');const home=r.scene.character.gold;if(g%7===2)r.state.player.hp=2;if(g%3===1){r.state.things['Crown of the giant']=1;r.state.order={'x-farms-secret':g%4,'x-all-woman':g%4};}let i=0,had=0,lost=0,last='',areas=new Set();const pr=P==='trip'&&g<2;
+ for(let g=0;g<N;g++){let r=hero(g,'explore');const home=r.scene.character.gold;if(g%2)Object.assign(r.state.things,{Torch:3,Rope:1,'Smoke bomb':1,'Lucky coin':1,Bread:2});if(g%7===2)r.state.player.hp=2;if(g%3===1){r.state.things['Crown of the giant']=1;r.state.order={'x-farms-secret':g%4,'x-all-woman':g%4};}let i=0,had=0,lost=0,last='',areas=new Set();const pr=P==='trip'&&g<2;
   for(;i<900&&r.state.mode!=='village';i++){const at=r.state.t.at;seen.add(at);check(r);if(pr&&r.scene.action.type!=='fight')say(r);
    const o=r.scene.action.options||[],walk=o.find(x=>x.id==='walk'),tr=r.state.trip;
    if(at!==last&&tr){for(const id of tr.seen.slice(had))if(ALL.some(e=>e.id===id)){st.met++;n[id]=(n[id]||0)+1;}had=tr.seen.length;last=at;}
@@ -63,7 +64,7 @@ test('the wizard: one quote after the other, five gold each, and never the same 
  r=turn(r.state,{id:'b1'});assert(r.scene.action.options.length);});
 test('you always know what you have to do, and the witch always has potions for you',()=>{const {GOALS}=G;for(const k of Object.keys(GOALS))assert(CARDS[k],k);
  for(const q of story)for(let g=0;g<40;g++){let r=hero(g,q==='q1'?undefined:q),had='';for(let i=0;i<600&&(r.state.mode==='quest'||r.state.waiting);i++){if(r.state.waiting){r=turn(r.state,{id:'story'});continue;}if(r.scene.objective)had=r.scene.objective;if(q==='q3'&&r.state.t.at==='q3-shop')assert(r.scene.action.options.length>1);r=turn(r.state,move(r,g));}assert(had);assert.equal(r.scene.objective,'');}
- let r=hero(1,'village');r.state.done=1;r.state.pending={type:'card',opts:['to:shop']};r=turn(r.state,{id:'to:shop'});r=turn(r.state,{id:'b0'});assert.equal(r.state.t.at,'x-village-none');});
+ let r=hero(1,'village');r.state.done=1;r.state.pending={type:'card',opts:['to:shop']};r=turn(r.state,{id:'to:shop'});assert(r.scene.action.items.find(x=>x.name==='Potion').out);});
 test('a save from the old game simply starts again',()=>{const r=turn({kind:'living-preview',engine:6,identity:{name:'Reesh',className:'Mage'},player:{}},{id:'x'});assert.match(r.scene.narration[0],/Reesh/);});
 test('the whole game: from the gates to the end of the long night, with everything in between',()=>{
  for(let g=0;g<60;g++){let r=hero(g),trips=0,story=0;for(let i=0;i<6000&&r.state.done<6;i++){check(r);const o=r.scene.action.options||[];if(r.state.mode==='village'){assert(o.some(x=>x.id==='story'));const e=o.find(x=>x.id==='explore');if(e&&trips<r.state.done){trips++;r=turn(r.state,{id:'explore'});continue;}if(Math.random()<.5){r=turn(r.state,{id:'story'});story++;continue;}}r=turn(r.state,move(r,1));}
@@ -72,3 +73,17 @@ test('the dungeon: you can always turn around and leave',()=>{for(let g=0;g<400;
  for(let i=0;i<g%14&&r.state.t.at==='x-forest-deep';i++)r=turn(r.state,move(r,g));if(!/deep|sky/.test(r.state.t.at))continue;
  for(let i=0;i<12&&r.state.t.at==='x-forest-deep';i++){check(r);const o=r.scene.action.options.map(x=>x.id);r=turn(r.state,{id:o.find(x=>['door','turn','back'].includes(x))});}
  assert.equal(r.state.t.at,'x-forest-sky');assert(r.scene.action.options.some(o=>o.id==='walk'));}});
+
+test('the shop: he counts it himself, and everything that you buy works outside',()=>{
+ for(let g=0;g<600;g++){let r=hero(g,'village');const S=r.state;S.done=3;S.player.gold=300;S.player.items.minor=0;S.pending={type:'card',opts:['to:shop']};r=turn(S,{id:'to:shop'});const a=r.scene.action;assert.equal(a.type,'shop');check(r);assert(a.items.length>=5);assert.deepEqual(a.items.slice(0,2).map(x=>x.name),['Potion','Bread']);
+  const same=JSON.stringify(a.items);r=turn(r.state,{id:a.options[0].id});r=turn(r.state,{id:'home'});r=turn(r.state,{id:'to:shop'});assert.equal(JSON.stringify(r.scene.action.items),same); // the shelf stays until you have been away
+  const it=r.scene.action.items,ok=it.filter(x=>!x.out&&x.room),b=Object.fromEntries(ok.map(x=>[x.name,1]));if(b.Potion)b.Potion=2;b.Bread=5;const full=ok.reduce((s,x)=>s+x.price*b[x.name],0),save=r.scene.action.deals.reduce((s,d)=>s+d.save*Math.min(...Object.entries(d.need).map(([k,n])=>Math.floor((b[k]||0)/n))),0);
+  for(const bad of [{Potion:3},{Potion:-1},{Potion:1.5},{Dragon:1},{},{Torch:99}])assert.throws(()=>turn(structuredClone(r.state),{id:'pay',basket:bad}));const out=it.find(x=>x.out);if(out)assert.throws(()=>turn(structuredClone(r.state),{id:'pay',basket:{[out.name]:1}}));
+  const poor=structuredClone(r.state);poor.player.gold=1;assert.throws(()=>turn(poor,{id:'pay',basket:{Bread:1}}));
+  r=turn(r.state,{id:'pay',basket:b});assert.equal(r.scene.character.gold,300-full+save);assert.equal(r.state.player.items.minor,2);assert.equal(r.state.things.Bread,5);assert.match(r.scene.narration[0],/pleasure/);}
+ // What the things do.
+ let r=hero(1,'dungeon');delete r.state.things.Torch;r=turn(r.state,{id:'b0'});assert.equal(r.state.t.at,'x-forest-dark');r=hero(1,'dungeon');r=turn(r.state,{id:'b0'});assert.equal(r.state.t.at,'x-forest-down');assert(!r.state.things.Torch);
+ r=hero(1,'explore');r.state.things.Rope=1;r.state.t={at:'m-things-well1'};r.state.pending={type:'card',roll:true};let hp=r.state.player.hp;r=turn(r.state,{auto:true},()=>1);assert.match(r.scene.narration[0],/rope holds/);assert.equal(r.state.player.hp,hp);assert(!r.state.things.Rope);
+ r=hero(1,'explore');r.state.things['Lucky coin']=1;r.state.t={at:'m-things-well1'};r.state.pending={type:'card',roll:true};r=turn(r.state,{auto:true},()=>1);assert.match(r.scene.narration[0],/lucky coin/);r=turn(r.state,{id:'coin'});assert(!r.state.things['Lucky coin']);r=turn(r.state,{auto:true},()=>20);assert.equal(r.state.t.at,'m-things-well1w');
+ r=hero(1,'explore');r.state.things['Smoke bomb']=1;r.state.t={at:'x-all-ambush'};r.state.pending={type:'card',opts:['fight']};r=turn(r.state,{id:'fight'});assert.match(r.scene.action.flee,/Smoke bomb/);r=turn(r.state,{id:'flee'});assert.equal(r.state.t.at,'x-all-smoke');assert(!r.state.fight&&!r.state.trip.lost);
+ r=hero(1,'village');r.state.player.hp=3;r.state.things.Bread=1;r.state.pending={type:'card',opts:['home']};r=turn(r.state,{id:'home'});assert(r.scene.town.consumables.some(x=>x.id==='Bread'));r=turn(r.state,{useItem:'Bread'});assert.equal(r.state.player.hp,6);assert(!r.state.things.Bread);});

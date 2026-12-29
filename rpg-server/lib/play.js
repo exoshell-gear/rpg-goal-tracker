@@ -4,7 +4,8 @@ import {randomInt} from 'node:crypto';
 import {QUESTS,CARDS} from './cards.js';
 import {newHero,gainXp} from './player.js';
 import {seal} from './engine.js';
-import {screen,fightScreen,choice,ROLL} from './scene.js';
+import {screen,fightScreen,canFlee,choice,ROLL} from './scene.js';
+import {shop,pay,restock,use,FOOD} from './shop.js';
 import {gold,thing,health,owns,keep,lose,atLeast,slots,room} from './bag.js';
 import {RULES,wrong,kit} from './rules.js';
 import {GAMES,bets,rule,start as deal,play as playGame,PURSE,RPS,BEATS,WHERE} from './games.js';
@@ -14,7 +15,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B118',ENGINE=7;
+export const BUILD='B119',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -29,7 +30,7 @@ export function begin(identity,old){
  const x=identity?.start;
  if(x?.cards&&typeof x.cards==='object')return tryOut(s,x);
  const n=STORY.indexOf(x);if(n>0){kit(s,n+1);return quest(s,n+1);}
- if(['explore','tavern','village','wizard','dungeon'].includes(x)){kit(s,4);p.gold=100;if(x==='explore')return trip(s);if(x==='tavern')return visit(s,'tavern');if(x==='wizard')return visit(s,'wizard');if(x==='dungeon'){trip(s);return go(s,'x-forest-dungeon');}return village(s);}
+ if(['explore','tavern','village','wizard','dungeon'].includes(x)){kit(s,4);p.gold=100;if(x==='dungeon')s.things.Torch=1;if(x==='explore')return trip(s);if(x==='tavern')return visit(s,'tavern');if(x==='wizard')return visit(s,'wizard');if(x==='dungeon'){trip(s);return go(s,'x-forest-dungeon');}return village(s);}
  return quest(s,1);
 }
 // The board can send its own cards along, so that they can be played before they are in the game.
@@ -73,6 +74,7 @@ function walk(s){
  return go(s,'x-village-round',{pause:[['on','Keep exploring'],['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
 }
 function comeHome(s){
+ restock(s);
  const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>4)l.splice(3,l.length,`${num(l.length-3).toLowerCase()} other things`);s.t={};s.mode='visit';
  if(lost)return village(s);
  return go(s,l.length?'x-village-back':'x-village-empty',{add:l.length?`You have brought home ${list(l)}.`:'',pause:[['home','Go to the village']]});
@@ -90,10 +92,10 @@ function after(s,x={}){
  return s.mode==='quest'?[['done','Go to the village']]:[['home','Back to the village']];
 }
 const over=(s,x)=>s.try?restart(s):s.mode==='trip'&&!s.trip.lost?walk(s):s.mode==='trip'?comeHome(s):s.mode==='quest'?finishQuest(s):village(s);
-function finishQuest(s){s.done=Math.max(s.done,STORY.indexOf(s.q)+1);s.player.hp=s.player.maxHp;s.purse={};return village(s);}
+function finishQuest(s){restock(s);s.done=Math.max(s.done,STORY.indexOf(s.q)+1);s.player.hp=s.player.maxHp;s.purse={};return village(s);}
 function light(c,n){return {speed:.95+.12*n,words:['fail','good','perfect','good','fail'],go:(c.label||'Now').split(' ').length>1?'Now!':(c.label||'Now')+'!'};}
 // Some buttons are only there when they make sense.
-const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-forest-drop':s=>s.player.gold>0,'x-all-war2y':s=>s.player.items.minor>0,'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-big':s=>s.done>1&&(s.wounded??3)>2};
+const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-village-ask':s=>s.done>=3,'x-forest-drop':s=>s.player.gold>0,'x-all-war2y':s=>s.player.items.minor>0,'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-big':s=>s.done>1&&(s.wounded??3)>2};
 const buttons=(s,c)=>c.b.map((b,i)=>['b'+i,b]).filter(([,b])=>b.t&&(s.try||!SHOW[b.to]||SHOW[b.to](s))).map(([id,b])=>[id,
  b.to==='x-village-better'?`${b.t} · ${SMITH[s.player.gear.weapon||0]} gold`:b.to==='x-village-healed'&&s.player.gold>=HEAL?`${b.t} · ${HEAL} gold`:b.to==='x-mountains-advice'?`${b.t} · ${-card(s,b.to).gold} gold`:b.t]);
 function reach(s,id){ // somebody who has never been here
@@ -104,16 +106,18 @@ function branch(s,c,id,at){
  if(at==='seen'&&c.q==='x-witch')return card(s,'q3-woods')&&unseen(s,card(s,'q3-woods')).length?0:1;
  if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);{const k=reach(s,id);return c.stay?Math.min(k,l-1):k%l;}
 }
+// Where you fall. A rope holds you once.
+const FALLS=['m-things-well1l','m-things-h-nestl','x-forest-slip'];
 function go(s,to,x={},deep=0){
  // It is the same forest as in the third quest, but now she already knows you.
  if(to==='q3-house'&&s.mode==='trip'&&card(s,'x-witch-line'))to='x-witch-line';
  const t=s.t;let c=card(s,to);if(!c||deep>30)return over(s,x);
- // The potions come from the witch. As long as you have not found her, there are none.
- if(['x-village-potion','x-village-price'].includes(to)&&s.done<3&&!s.try&&card(s,'x-village-none'))return go(s,'x-village-none',x);
+ // Nobody goes down there without a light. Every trip burns one torch.
+ if(to==='x-forest-down'&&s.mode==='trip'&&!s.try&&card(s,'x-forest-dark')&&!use(s,'Torch'))return go(s,'x-forest-dark',x);
  const Q=s.mode==='quest'?RULES[c.q]:null,was=t.at&&card(s,t.at);
  if(Q?.next){const n=Q.next(s,t,was?local(was,t.at):'',local(c,to)),id=c.q+'-'+n;if(n!==local(c,to)&&card(s,id)){to=id;c=card(s,to);}}
  const at=local(c,to),again=t.at===to&&!x.fresh;t.at=to;
- let text=PAUSE.has(to)?c.text:flow(c.text||'');
+ let text=PAUSE.has(to)?c.text:flow(c.text||'');const held=!again&&FALLS.includes(to)&&!s.try&&use(s,'Rope');if(held){c={...c,hp:0};text='You fall, but your rope holds you.\nThen it breaks.';}
  if(!again){
   t.round=0;t.g=null;const goal=c.goal??GOALS[to];if(goal!=null)t.goal=goal;
   if(+c.gold&&c.type!=='end')gold(s,+c.gold);
@@ -210,6 +214,7 @@ function follow(s,c,w,x){
 const TITLE=n=>cap(num(n));
 function game(s,c,text,w,x){
  const t=s.t,p=s.player,say=(l,y)=>screen(s,y||text,choice(l),w);
+ if(c.game==='Shop'){const x0=x,{say,...it}=shop(s,c.lines?.length?c.lines:[c.text]),l=buttons(s,c);return screen(s,x0.paid?'“Always a pleasure, my friend!”':say,{type:'shop',...it,options:l.map(([id,label])=>({id,label}))},{...w,pending:{type:'card',opts:l.map(([id])=>id),shop:true}});}
  // These two are played on the page itself. It only tells us if it went well.
  if(c.game==='Fishing')return screen(s,text,{type:'fish',label:'Wait for a fish'},{...w,...ROLL});
  if(c.game==='Balancing')return screen(s,text,{type:'balance',label:c.label||'Walk'},{...w,...ROLL});
@@ -263,8 +268,10 @@ export function turn(s,input={},random=rollDie){
  if(s.engine!==ENGINE)return begin({mode:'custom',name:s.identity?.name,className:s.identity?.className});
  if(input.hit)s.lit=true;const t=s.t||={},p=s.player,id=String(input.id||''),no=()=>{throw Error('Choose an available action.');};
  if(input.useItem){
-  const k=input.useItem;if(!s.last||!(p.items[k]>0)||!['minor','greater'].includes(k))no();
+  const k=input.useItem;if(s.last&&FOOD[k]&&use(s,k)){p.hp=Math.min(p.maxHp,p.hp+FOOD[k]);const l=s.last;return screen(s,l.text,l.action,{place:l.place,time:l.time});}
+  if(!s.last||!(p.items[k]>0)||!['minor','greater'].includes(k))no();
   p.items[k]--;p.hp=k==='greater'?p.maxHp:Math.min(p.maxHp,p.hp+8);const l=s.last;return screen(s,l.text,l.action,{place:l.place,time:l.time});}
+ if(s.pending?.type==='fight'&&s.fight&&input.id==='flee'){if(!canFlee(s)||!use(s,'Smoke bomb'))no();s.fight=null;return go(s,card(s,'x-all-smoke')?'x-all-smoke':'');}
  if(s.pending?.type==='fight'&&s.fight)return fightOn(s,card(s,t.at),input,random);
  const c=card(s,t.at);
  if(s.pending?.roll){
@@ -273,8 +280,14 @@ export function turn(s,input={},random=rollDie){
    if(!['fail','good','perfect'].includes(input.hit))no();const ok=input.hit!=='fail';
    if(ok&&c.type==='light'&&(t.round||0)<(c.rounds||[]).length){t.round=(t.round||0)+1;return go(s,t.at);}
    return go(s,c.b[ok?0:1]?.to||c.b[0]?.to);}
-  const die=random(20);return go(s,c.b[die>=(ODDS[c.odds||'normal']??9)?0:1]?.to||c.b[0]?.to,{lastRoll:{roll:die}});}
+  const die=random(20),ok=die>=(ODDS[c.odds||'normal']??9);
+  // It goes wrong, but you have a lucky coin. Then you can roll again, once.
+  if(!ok&&!t.coin&&!s.try&&s.things['Lucky coin']>0){t.coin=t.at;return screen(s,'This is going wrong.\nBut you still have your lucky coin.',choice([['coin','Use the coin, and roll again'],['nocoin','Keep the coin']]),{lastRoll:{roll:die}});}
+  t.coin=null;return go(s,c.b[ok?0:1]?.to||c.b[0]?.to,{lastRoll:{roll:die}});}
+ if(s.pending?.shop&&id==='pay'){pay(s,input.basket);return go(s,t.at,{paid:true});}
  if(!s.pending?.opts?.includes(id))no();
+ if(id==='coin'){use(s,'Lucky coin');return go(s,t.at);}
+ if(id==='nocoin'){t.coin=null;return go(s,c.b[1]?.to||c.b[0]?.to);}
  if(id==='again')return restart(s);
  if(id==='walk')return walk(s);
  if(id==='on'){again(s);return walk(s);}
@@ -291,7 +304,7 @@ export function turn(s,input={},random=rollDie){
  if(c.type==='path')return step(s,c,id,random);
  if(c.type==='follow'){const i=+id.slice(1);if(i)seenThere(s).push(c.b[i].to);t.near=null;t.been=true;return go(s,c.b[i]?.to);}
  if(c.type==='wrong')return go(s,c.b[id==='p-'+t.puzzle.right?0:1]?.to);
- if(c.type==='game')return played(s,c,id,random);
+ if(c.type==='game'&&c.game!=='Shop')return played(s,c,id,random);
  if(c.type==='more'){
   if(id==='stop')return go(s,c.b[0]?.to);
   if(t.n&&random(20)<=risk(s,c))return go(s,c.b[1]?.to);
