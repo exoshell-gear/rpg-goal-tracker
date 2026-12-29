@@ -34,5 +34,5 @@ export function play(g,id,r){
 // Rock, paper, scissors, as they play it here. Everybody knows how it works.
 export const RPS=[['stone','Stone','the stone'],['cloak','Cloak','the cloak'],['dagger','Dagger','the dagger']],BEATS={stone:'dagger',dagger:'cloak',cloak:'stone'};
 // Where the wizard is. Three people say something, and exactly one of them is right. That can only be true for one place.
-export const WHERE=[['castle','in his castle','Castle','The castle','There is light behind the window.'],['mine','in the mine','Mine','The mine','There is a door in the mine.\nThere is light behind it.'],['tower','in the watchtower','Watchtower','The old watchtower','There is light behind the window.']];
+export const WHERE=[['castle','in his castle','Castle','The castle','You get to the castle of the wizard.\nThere is light behind the window, and you knock.'],['mine','in the mine','Mine','The mine','You get to the mine.\nThere is light behind a door, and you knock.'],['tower','in the watchtower','Watchtower','The old watchtower','You get to the old watchtower.\nThere is light behind the window, and you knock.']];
 export function puzzle(){const [x,y]=mix(WHERE),who=mix(['the healer','a guard','the shopkeeper']);return {right:y[0],lines:mix([`He is ${x[1]}`,`He is not ${x[1]}`,`He is not ${y[1]}`]).map((l,i)=>`“${l},” says ${who[i]}.`)};}

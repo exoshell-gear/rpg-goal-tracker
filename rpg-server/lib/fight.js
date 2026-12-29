@@ -57,7 +57,7 @@ const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his to
 // A boss. Same screen, same buttons. But his bar goes down slowly, there is no way out, and halfway through he gets serious.
 const BOSSES={
  smith:{name:'the old blacksmith',kind:'spar',practice:true,intro:()=>'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'},
- monster:{name:'the monster',kind:'orc',it:true,intro:()=>'',attacks:['Scream','Darkness','Shadow','Weight'],half:'It screams so loud that the trees shake.'},
+ monster:{name:'it',kind:'orc',it:true,intro:()=>'',attacks:['Scream','Darkness','Shadow','Weight'],half:'It screams so loud that the trees shake.'},
  captain:{name:'the captain of the orcs',kind:'orc',intro:s=>s.captain?.lost?'The captain of the orcs walks out alone. He looks at you for a while. “You,” he says.':'The captain of the orcs walks out alone. The other orcs take a few steps back.',attacks:['Big axe','Headbutt','Kick','Iron fist'],half:'He throws away his shield and picks up a second axe.'}
 };
 // How good your weapon and your armor are, from 0 to 5.
@@ -79,7 +79,7 @@ export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  // The old blacksmith teaches you to look at him. When he attacks, it is up to you again.
  if(f.parry)return {type:'fight',foe:bar(f),defend:`${cap(f.foe.name)} uses ${f.parry}! Stop the light to block it.`,moves:[{id:'parry',label:'Block it',skill:{speed:Math.round((f.half?3.4:2.8)*.86*100)/100,words:['fail','fail','perfect','good','fail']}}],potion:null,flee:null};
- const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!(f.boss==='smith'&&m.guard)).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
+ const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!(f.boss==='smith'&&m.guard)).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&f.foe.name!=='the wolf'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
  return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label,skill:light(s,f,m)})),potion:potion?{label:`Potion · ${(p.items.minor||0)+(p.items.greater||0)} left`}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
 // One round. Every beat is one short line, with the health of both sides after it.

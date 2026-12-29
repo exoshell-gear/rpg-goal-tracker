@@ -113,7 +113,7 @@ function branch(s,c,id,at){
  if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);{const k=reach(s,id);return c.stay?Math.min(k,l-1):k%l;}
 }
 // Where you fall. A rope holds you once.
-const FALLS=['m-things-well1l','m-things-h-nestl','x-forest-slip'];
+const FALLS=['m-things-h-nestl','x-forest-slip'];
 function go(s,to,x={},deep=0){
  // It is the same forest as in the third quest, but now she already knows you.
  if(to==='q3-house'&&s.mode==='trip'&&card(s,'x-witch-line'))to='x-witch-line';
@@ -124,7 +124,7 @@ function go(s,to,x={},deep=0){
  if(Q?.next){const n=Q.next(s,t,was?local(was,t.at):'',local(c,to)),id=c.q+'-'+n;if(n!==local(c,to)&&card(s,id)){to=id;c=card(s,to);}}
  const at=local(c,to),again=t.at===to&&!x.fresh;t.at=to;
  // Some places say something else each time that you come in.
- const own=c.lines?.length&&c.game!=='Shop'?c.lines[(t.line??={})[to]??=reach(s,to)%c.lines.length]:c.text||'';
+ const own=c.lines?.length&&c.game!=='Shop'?c.lines[(t.line??={})[to]??=reach(s,to)%c.lines.length]:c.again&&!s.try&&reach(s,to)?c.again:c.text||'';
  let text=PAUSE.has(to)?c.text:flow(own);const held=!again&&FALLS.includes(to)&&!s.try&&use(s,'Rope');if(held){c={...c,hp:0};text='You fall, but your rope holds you.\nThen it breaks.';}
  if(!again){
   t.round=0;t.g=null;const goal=c.goal??GOALS[to];if(goal!=null)t.goal=goal;
@@ -244,8 +244,8 @@ function played(s,c,id,r){
   if(id.startsWith('bet')){const bet=+id.slice(3),at=t.at,left=PURSE-(s.purse[at]||0),{g,text,opts}=deal(c.game,{bet,left,who:/-big/.test(at)?'big':''},r);t.g={...g,text,opts};return go(s,at);}
   const o=playGame(t.g,id,r);if(o.won===undefined){t.g.text=o.text;t.g.opts=o.opts;return go(s,t.at);}
   const n=o.won?o.gold??t.g.bet:t.g.bet;s.purse[t.at]=(s.purse[t.at]||0)+(o.won?n:-n);gold(s,o.won?n:-n);t.g=null;return go(s,c.b[o.won?0:1]?.to,{say:o.text});}
- const her=RPS[r(3)-1];if(her[0]===id)return go(s,t.at,{only:`She takes ${her[2]} too. “Again!” she says.`});
- return go(s,c.b[BEATS[id]===her[0]?0:1]?.to,{say:`She takes ${her[2]}.`,flow:true});
+ const her=RPS[r(3)-1];if(her[0]===id)return go(s,t.at,{only:`You: ${id}. She: ${id}.\nNobody wins. Pick again!`});
+ return go(s,c.b[BEATS[id]===her[0]?0:1]?.to,{say:`You: ${id}. She: ${her[0]}.${s.mode==='quest'?'':BEATS[id]===her[0]?' You win!':' You lose!'}`});
 }
 // ---- Fights
 const FOE={Imp:['imp'],Warrior:['spar'],'Small spiders':['spider'],Orc:['orc'],Troll:['orc','the troll'],Wolf:['orc','the wolf'],Spider:['spider'],Skeleton:['undead'],Griffin:['griffin']};
@@ -253,7 +253,7 @@ function fight(s,c){
  const quest=s.mode==='quest',p=s.player;if(quest)atLeast(s,.5);const was=p.hp;if(c.practice)p.hp=p.maxHp;
  if(c.type==='boss'){
   if(/dragon/i.test(c.foe||''))s.fight=dragonFight(s);
-  else{s.fight=makeBoss(s,c.practice?'smith':/orc/i.test(c.foe||'')?'captain':'monster');s.fight.foe.name=(c.foe||'the monster').replace(/^The /,'the ');if(c.nowin){s.fight.foe.hp=s.fight.foe.max=s.fight.foe.max*4;s.fight.half=true;}
+  else{s.fight=makeBoss(s,c.practice?'smith':/orc/i.test(c.foe||'')?'captain':'monster');s.fight.foe.name=(c.foe||'it').replace(/^The /,'the ').replace(/^It$/,'it');if(c.nowin){s.fight.foe.hp=s.fight.foe.max=s.fight.foe.max*4;s.fight.half=true;}
    if(+c.strength)s.fight.foe.hp=s.fight.foe.max=+c.strength;}} // it does not grow with you: one day, somebody can beat it
  else{const [kind,own]=FOE[c.foe]||FOE.Orc;const orc=kind==='orc'&&!own,kinds=c.kinds||(orc?mix(ORCS):undefined);s.fight=makeFight(s,null,{kind,n:Math.max(1,Math.min(6,+c.n||1)),kinds,practice:!!c.practice,sub:kinds?undefined:own||kind==='undead'||kind==='spar'?null:undefined,name:own});if(c.endless)s.fight.endless=true;}
  s.fight.was=was;s.fight.gold=p.gold;
