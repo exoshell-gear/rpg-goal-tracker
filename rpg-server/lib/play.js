@@ -15,7 +15,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B119',ENGINE=7;
+export const BUILD='B120',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -60,7 +60,8 @@ function village(s,x={}){
  return screen(s,[x.say,text],choice(o,{village:true,calm:true}),{place:'Briarwatch',time:s.time});
 }
 function visit(s,k){
- s.mode='visit';s.t={};const p=s.player,to={tavern:s.done>5?'x-tavern-after':'x-tavern-in',shop:'x-village-shop0',smith:p.gear.weapon>=SMITH.length?'x-village-best':'x-village-smith',heal:p.hp<p.maxHp?'x-village-heal':'x-village-well',dojo:'x-village-dojo',wizard:'x-mountains-busy'}[k];
+ s.mode='visit';s.t={};const p=s.player,to={tavern:s.done>5&&!s.told.quiet&&card(s,'x-tavern-after')?'x-tavern-after':'x-tavern-in',shop:'x-village-shop0',smith:p.gear.weapon>=SMITH.length?'x-village-best':'x-village-smith',heal:p.hp<p.maxHp?'x-village-heal':'x-village-well',dojo:'x-village-dojo',wizard:'x-mountains-busy'}[k];
+ if(k==='tavern'){if(s.done>5)s.told.quiet=true;s.t.owner=!!s.order['x-tavern-bar']&&R(4)===0;}
  return go(s,to,{place:k==='wizard'?'The wizard’s castle':undefined});
 }
 // ---- Outside
@@ -74,7 +75,7 @@ function walk(s){
  return go(s,'x-village-round',{pause:[['on','Keep exploring'],['home',card(s,'x-village-round')?.b?.[0]?.t||'Go home']]});
 }
 function comeHome(s){
- restock(s);
+ restock(s);s.ate=false;
  const lost=s.trip?.lost,{gold:g,things}=keep(s),l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>4)l.splice(3,l.length,`${num(l.length-3).toLowerCase()} other things`);s.t={};s.mode='visit';
  if(lost)return village(s);
  return go(s,l.length?'x-village-back':'x-village-empty',{add:l.length?`You have brought home ${list(l)}.`:'',pause:[['home','Go to the village']]});
@@ -92,18 +93,23 @@ function after(s,x={}){
  return s.mode==='quest'?[['done','Go to the village']]:[['home','Back to the village']];
 }
 const over=(s,x)=>s.try?restart(s):s.mode==='trip'&&!s.trip.lost?walk(s):s.mode==='trip'?comeHome(s):s.mode==='quest'?finishQuest(s):village(s);
-function finishQuest(s){restock(s);s.done=Math.max(s.done,STORY.indexOf(s.q)+1);s.player.hp=s.player.maxHp;s.purse={};return village(s);}
+function finishQuest(s){restock(s);s.ate=false;s.done=Math.max(s.done,STORY.indexOf(s.q)+1);s.player.hp=s.player.maxHp;s.purse={};return village(s);}
 function light(c,n){return {speed:.95+.12*n,words:['fail','good','perfect','good','fail'],go:(c.label||'Now').split(' ').length>1?'Now!':(c.label||'Now')+'!'};}
 // Some buttons are only there when they make sense.
-const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-village-ask':s=>s.done>=3,'x-forest-drop':s=>s.player.gold>0,'x-all-war2y':s=>s.player.items.minor>0,'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-big':s=>s.done>1&&(s.wounded??3)>2};
-const buttons=(s,c)=>c.b.map((b,i)=>['b'+i,b]).filter(([,b])=>b.t&&(s.try||!SHOW[b.to]||SHOW[b.to](s))).map(([id,b])=>[id,
- b.to==='x-village-better'?`${b.t} · ${SMITH[s.player.gear.weapon||0]} gold`:b.to==='x-village-healed'&&s.player.gold>=HEAL?`${b.t} · ${HEAL} gold`:b.to==='x-mountains-advice'?`${b.t} · ${-card(s,b.to).gold} gold`:b.t]);
+const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-village-ask':s=>s.done>=3,'x-forest-drop':s=>s.player.gold>0,'x-all-war2y':s=>s.player.items.minor>0,'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-bar':s=>!s.t.busy};
+// The bartender: two questions on each visit. What you have not asked yet comes first, and some things you only know about after the third quest.
+const TOPIC=/^x-tavern-her\d+$/,LATER=/r[5-9]$/;
+function topics(s,l){const n=b=>s.asked?.[b.to]||0,k=l.filter(([,b])=>s.try||s.done>=3||!LATER.test(b.to));return k.sort((a,b)=>n(a[1])-n(b[1])).slice(0,2);}
+const shown=(s,c)=>{const l=c.b.map((b,i)=>['b'+i,b]).filter(([,b])=>b.t&&(s.try||!SHOW[b.to]||SHOW[b.to](s)));return l.length&&l.every(([,b])=>TOPIC.test(b.to))?topics(s,l):l;};
+const buttons=(s,c)=>shown(s,c).map(([id,b])=>[id,
+ b.to==='x-village-better'?`${b.t} · ${SMITH[s.player.gear.weapon||0]} gold`:b.to==='x-village-healed'&&s.player.gold>=HEAL?`${b.t} · ${HEAL} gold`:['x-mountains-advice','x-tavern-beer','x-tavern-food'].includes(b.to)?`${b.t} · ${-card(s,b.to).gold} gold`:b.t]);
 function reach(s,id){ // somebody who has never been here
  const k=s.order[id]||0;s.order[id]=k+1;return k;}
 function branch(s,c,id,at){
  const Q=RULES[c.q],n=s.mode==='quest'?Q?.split?.(s,s.t,at):null;if(n!=null)return n;const l=c.b.length;
  if(id==='x-all-imps'&&s.player.gold<4)return 1+R(l-1);
  if(at==='seen'&&c.q==='x-witch')return card(s,'q3-woods')&&unseen(s,card(s,'q3-woods')).length?0:1;
+ if(c.how==='bar'){reach(s,id);s.t.busy=true;return s.t.owner?1:0;}
  if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);{const k=reach(s,id);return c.stay?Math.min(k,l-1):k%l;}
 }
 // Where you fall. A rope holds you once.
@@ -117,12 +123,14 @@ function go(s,to,x={},deep=0){
  const Q=s.mode==='quest'?RULES[c.q]:null,was=t.at&&card(s,t.at);
  if(Q?.next){const n=Q.next(s,t,was?local(was,t.at):'',local(c,to)),id=c.q+'-'+n;if(n!==local(c,to)&&card(s,id)){to=id;c=card(s,to);}}
  const at=local(c,to),again=t.at===to&&!x.fresh;t.at=to;
- let text=PAUSE.has(to)?c.text:flow(c.text||'');const held=!again&&FALLS.includes(to)&&!s.try&&use(s,'Rope');if(held){c={...c,hp:0};text='You fall, but your rope holds you.\nThen it breaks.';}
+ // Some places say something else each time that you come in.
+ const own=c.lines?.length&&c.game!=='Shop'?c.lines[(t.line??={})[to]??=reach(s,to)%c.lines.length]:c.text||'';
+ let text=PAUSE.has(to)?c.text:flow(own);const held=!again&&FALLS.includes(to)&&!s.try&&use(s,'Rope');if(held){c={...c,hp:0};text='You fall, but your rope holds you.\nThen it breaks.';}
  if(!again){
   t.round=0;t.g=null;const goal=c.goal??GOALS[to];if(goal!=null)t.goal=goal;
   if(+c.gold&&c.type!=='end')gold(s,+c.gold);
   if(c.item){thing(s,c.item);if(s.trip&&s.mode==='trip'&&!s.told.find&&c.item[0]!=='-')s.trip.first=c.item;}
-  if(to==='x-mountains-busy')s.castle=true;if(+c.hp)health(s,+c.hp);
+  if(to==='x-mountains-busy')s.castle=true;if(TOPIC.test(to))(s.asked??={})[to]=(s.asked[to]||0)+1;if(+c.hp&&!(to==='x-tavern-plate'&&s.ate))health(s,+c.hp);if(to==='x-tavern-plate')s.ate=true;
   if(to==='x-village-better'){gold(s,-SMITH[s.player.gear.weapon||0]);s.player.gear.weapon=(s.player.gear.weapon||0)+1;}
   if(to==='x-village-healed')gold(s,-HEAL);
   if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion)s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
@@ -158,7 +166,7 @@ function go(s,to,x={},deep=0){
  }
  const l=buttons(s,c);
  if(x.pause||!l.length){const a=after(s,x);if(s.mode==='trip'&&!again&&!x.pause)gainXp(s.player,5);return screen(s,text,choice(a,{calm:s.mode!=='quest'&&!s.try}),where);}
- if(l.length>1)t.from=to;return opts(l);
+ if(l.length>1)t.from=to;return opts(l,/^x-tavern-(in|after)$/.test(to)?{x:{village:true,room:'tavern'}}:{});
 }
 // The last words of a quest have their own screen, and then you see what you have done.
 const win=(s,c,text,where)=>screen(s,text,choice([['finish',c.b[0]?.t||'Next']]),where);

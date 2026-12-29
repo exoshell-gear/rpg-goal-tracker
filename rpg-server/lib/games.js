@@ -2,7 +2,7 @@
 import {num,cap,an,pick,mix,R} from './text.js';
 export const PURSE=40;
 const D10=r=>r(10),card=()=>1+R(13),NAME=n=>num(n);
-const RULE={'Twenty-one':'Get as close to twenty-one as you can.\nIf you have more than that, you lose.','Higher or lower':'Every time you are right, you can win more.\nIf you are wrong, your gold is gone.','Is he lying?':'He tells you what he has.\nYou only have to know if it is true.'};
+const RULE={'Twenty-one':'Get as close to twenty-one as you can, but not over it.','Higher or lower':'Every time you are right, you can win more.\nIf you are wrong, your gold is gone.','Is he lying?':'He tells you what he has.\nYou only have to know if it is true.'};
 export const GAMES=Object.keys(RULE);
 // Your first card or your first question. x: {bet,who}
 export const bets=(s,left)=>[5,10,20].filter(b=>b<=s.player.gold&&b<=left);
