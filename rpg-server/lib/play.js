@@ -126,7 +126,7 @@ function branch(s,c,id,at){
 const FALLS=['m-things-h-nestl','x-forest-slip'];
 function go(s,to,x={},deep=0){
  // It is the same forest as in the third quest, but now she already knows you.
- if(to==='q3-house'&&s.mode==='trip'&&card(s,'x-witch-line'))to='x-witch-line';
+ if(to==='q3-house'&&s.mode==='trip'&&card(s,'x-witch-arrive'))to='x-witch-arrive';
  const t=s.t;let c=card(s,to);if(!c||deep>30)return over(s,x);
  if(to==='x-village-warn'&&s.mode==='visit')return trip(s);
  // Nobody goes down there without a light. Every trip burns one torch.
@@ -232,8 +232,9 @@ function unseen(s,c){const night=s.mode==='trip'&&['Evening','Night'].includes(s
 function follow(s,c,w,x){
  const t=s.t;
  if(!t.near)t.near=mix([0,...mix(unseen(s,c)).slice(0,2)]);
- const text=(x.say?x.say+'\n':'')+flow(c.text||'');
- return screen(s,text.replaceAll('[name]',s.identity.name),choice(t.near.map(i=>['f'+i,c.b[i].t])),w);
+ // Outside of the quest, you can always go straight to the witch, and you can always leave.
+ const out=s.mode==='trip'&&card(s,'x-witch-out'),text=(x.say?x.say+'\n':'')+flow((out?t.been?c.tripagain:c.trip:t.been&&c.again)||c.text||'');
+ return screen(s,text.replaceAll('[name]',s.identity.name),choice([...(out?[...t.near].sort((a,b)=>a-b):t.near).map(i=>['f'+i,out&&!i?'Go to the witch':c.b[i].t]),...(out?[['leave','Leave the forest']]:[])]),w);
 }
 // ---- Small games
 const TITLE=n=>cap(num(n));
@@ -332,7 +333,7 @@ export function turn(s,input={},random=rollDie){
  if(!c)return over(s);
  if(id==='fight')return fight(s,c);
  if(c.type==='path')return step(s,c,id,random);
- if(c.type==='follow'){const i=+id.slice(1);if(i)seenThere(s).push(c.b[i].to);t.near=null;t.been=true;return go(s,c.b[i]?.to);}
+ if(c.type==='follow'){if(id==='leave')return go(s,'x-witch-out');const i=+id.slice(1);if(i)seenThere(s).push(c.b[i].to);t.near=null;t.been=true;return go(s,c.b[i]?.to);}
  if(c.type==='wrong')return go(s,c.b[id==='p-'+t.puzzle.right?0:1]?.to);
  if(c.type==='game'&&c.game!=='Shop')return played(s,c,id,random);
  if(c.type==='more'){

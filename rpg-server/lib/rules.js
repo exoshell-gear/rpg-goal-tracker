@@ -28,7 +28,7 @@ export const RULES={
   split:(s,t,at)=>at==='count'?alive(t)===6?0:1:at==='when'?t.late?1:0:null,
   text:(s,t,at,x)=>{const n=alive(t),d=6-n;if(at==='some')return x.replace(/“\w+ of the warriors/,`“${cap(num(d))} of the warriors`);
    if(at==='alive'&&t.fell)return x.replace('You are alive!','You are alive, but one of your mandrakes is gone.');
-   if(n===1){if(/the rest only survived/.test(x))return x.replace('the rest only survived','the last one only survived');if(at==='beard')return x.replace('The men are sitting in their beds.','Only one man is sitting in his bed.').replace('says a man with a red beard','he says. He has a red beard').replace('red beard.','red beard.');}
+   if(n===1){if(/the rest only survived/.test(x))return x.replace('the rest only survived','the last one only survived');if(at==='beard')return x.replace('the men are sitting in their beds.','only one man is still alive.').replace('says a man with a red beard','he says. He has a red beard').replace('red beard.','red beard.');}
    return x;},
   // Only the ones who are alive can talk to you: first the one with the red beard, then the boy, then the big one.
   next:(s,t,at,to)=>to==='ears'&&alive(t)<2||to==='big'&&alive(t)<3?'end':to},
