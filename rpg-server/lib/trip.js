@@ -31,10 +31,13 @@ export function next(s){
  }
  return null;
 }
+const NIGHT=22;
 function meet(s,a){
  const t=s.trip;if(t.soon){const id=t.soon;t.soon=null;if(CARDS[id]&&!t.fought&&ALL.some(e=>e.id===id&&e.areas.includes(a))){t.seen.push(id);return id;}}
  const dark=['Evening','Night'].includes(s.time),l=ALL.filter(e=>e.areas.includes(a)&&!t.seen.includes(e.id)&&!(t.fought&&e.fight)&&!(t.calm&&e.orc)&&!(e.day&&dark)&&!(e.night&&(!dark||owns(s,'Claw of the werewolf')))).map(e=>e.often===a?{...e,tier:'common'}:e);
  t.fought=false;if(!l.length)return null;
+ // The werewolf only comes when it is dark. So that he is not rarer than the other super rare things, he comes first when you are in the forest at night.
+ const wolf=l.find(e=>e.night&&e.tier==='super');if(wolf&&R(100)<NIGHT){t.seen.push(wolf.id);s.seen=[...s.seen,wolf.id].slice(-14);return wolf.id;}
  // First, how rare it is. Somebody who is only in one place does not come more often because nobody else is there.
  const roll=()=>{let x=R(100);return TIERS.findIndex(([,p])=>(x-=p)<0);};let at=roll(),of=TIERS[at][0]==='super'?l.filter(e=>e.tier==='super'&&(e.id!=='x-all-woman'||R(100)<17)):[];
  if(of.length>1&&of.some(e=>e.id==='x-all-woman'))of=of.filter(e=>e.id==='x-all-woman');
