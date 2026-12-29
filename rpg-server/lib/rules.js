@@ -7,13 +7,13 @@ import {slots} from './bag.js';
 const alive=t=>Math.max(1,Math.min(6,Math.max(1,t.herbs||1))-(t.late||0));
 const boy=s=>(s.wounded??3)>1; // is the boy with the big ears still alive?
 export const RULES={
- q1:{goal:'Bring the king’s guests to Briarwatch',time:'Night',luck:[2,4,8,11,14,16],
+ q1:{goal:'Bring the king’s guests to Briarwatch',did:'The king’s guests are safe.',time:'Night',luck:[2,4,8,11,14,16],
   took:t=>{t.took=(t.took||0)+1;},
   // The letter and the hat come first, and the rest is different every time.
   order:l=>[...l.slice(0,2),...mix(l.slice(2))],
   enter:(s,t,at)=>{if(at==='wake')t.fell=true;},
   bonus:t=>t.fell?0:5*Math.max(0,(t.took||0)-1)},
- q2:{goal:'Find mandrakes before it is too late',time:'Night',luck:[1,1,2,4,6],
+ q2:{goal:'Find mandrakes before it is too late',did:'You found the herbs.',time:'Night',luck:[1,1,2,4,6],
   // You can say no. Then the healer waits for you.
   wait:{at:'later',start:'q2-moon',button:'Go to the healer'},
   enter:(s,t,at)=>{
@@ -32,7 +32,7 @@ export const RULES={
    return x;},
   // Only the ones who are alive can talk to you: first the one with the red beard, then the boy, then the big one.
   next:(s,t,at,to)=>to==='ears'&&alive(t)<2||to==='big'&&alive(t)<3?'end':to},
- q3:{goal:'Buy potions from the witch',wait:{at:'later',start:'cmy64trj0ht4a',button:'Go to the witch'},time:'Morning',luck:[3,5,8],enter:(s,t,at)=>{const p=s.player,i=p.items;
+ q3:{goal:'Buy potions from the witch',did:'You brought back the potions.',wait:{at:'later',start:'cmy64trj0ht4a',button:'Go to the witch'},time:'Morning',luck:[3,5,8],enter:(s,t,at)=>{const p=s.player,i=p.items;
    if(at==='quiet'||at==='huge')t.time='Afternoon';if(at==='out')t.time='Evening';
    // Everybody gets hurt on the way home, so that everybody learns how a potion works.
    if(at==='won'||at==='lost')p.hp=Math.max(1,Math.ceil(p.maxHp*.25));
@@ -40,8 +40,8 @@ export const RULES={
    if(at==='drink'){i.minor=Math.max(0,(i.minor||0)-1);p.hp=Math.min(p.maxHp,p.hp+8);}},
   split:(s,t,at)=>at==='has'?s.player.items.minor>0?0:1:null,
   next:(s,t,at,to)=>to==='gift'&&room(s.player,'minor')<1?'bye':to},
- q4:{goal:'Bring food to the dragon',wait:{at:'later',start:'q4-push',button:'Go to Bram'},time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
- q5:{goal:'Find Bram in the woods',wait:{at:'later',start:'q5-fire',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
+ q4:{goal:'Bring food to the dragon',did:'The dragon has her food.',wait:{at:'later',start:'q4-push',button:'Go to Bram'},time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
+ q5:{goal:'Find Bram in the woods',did:'You found Bram.',wait:{at:'later',start:'q5-fire',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
  q6:{goal:'Save the village',time:'Night',
   enter:(s,t,at)=>{if(at==='axe')s.player.hp=1;if(at==='she')atLeast(s,.5);if(at==='morning')t.time='Morning';},
   text:(s,t,at,x)=>{if(at==='light'&&t.puzzle)return WHERE.find(p=>p[0]===t.puzzle.right)[4];

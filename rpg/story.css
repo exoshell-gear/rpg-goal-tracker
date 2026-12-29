@@ -39,3 +39,10 @@ body.story.playing[data-place=tavern] .places .choice{background:var(--do);color
 body.story.playing[data-place=tavern] .places .choice:last-child:nth-child(odd){grid-column:1/-1}
 .door-sign{position:fixed;inset:0;z-index:50;display:grid;align-content:center;justify-items:center;background:#120c08;cursor:pointer;transition:opacity .35s}.door-sign.gone{opacity:0;pointer-events:none}
 .door-sign p{margin:0;font:700 52px/1.05 var(--name);color:#f0d596}
+
+/* A quest is over. The title of the place makes room for it. */
+#game.done .location{display:none}
+body.story .victory{padding:0;margin:0 0 26px;background:none;text-align:left;animation:none}
+body.story .victory h3{margin:4px 0 22px;font:700 48px/.98 var(--name);color:var(--text)}
+body.story .victory-did{margin:0 0 26px;font:500 clamp(36px,9.7vw,48px)/1.26 Georgia,'Times New Roman',serif;letter-spacing:-.02em;color:#eff8ef}
+body.story .victory-gain,body.story .victory-level{display:block;margin:0;font:400 24px/1.4 var(--label);color:#f0d596}body.story .victory-level{color:#eef8f1}

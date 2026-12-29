@@ -176,7 +176,7 @@ function completed(s,c){
  if(first)s.deeds=[...(s.deeds||[]),{title,goal:Q?.goal||''}].slice(-40);
  // After the long night, nobody celebrates.
  if(c.quiet){if(s.try)return restart(s);if(first)s.owed=true;return finishQuest(s);}
- return screen(s,'',{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:s.try?'Play it again':'Go to the village',next:true},{time:s.t.time||s.time,victory:{title,goal:Q?.goal||'',gold:g,xp:+c.xp||0,level:p.stage>old?p.stage:undefined},pending:{type:'card',opts:['return']}});
+ return screen(s,'',{type:'end',status:'completed',village:true,quiet:false,outcome:'Quest completed',canReturn:true,returnLabel:s.try?'Play it again':'Go to the village',next:true},{time:s.t.time||s.time,victory:{title,did:Q?.did||'',goal:Q?.goal||'',gold:g,xp:+c.xp||0,level:p.stage>old?p.stage:undefined},pending:{type:'card',opts:['return']}});
 }
 // ---- Remember the way, and running away
 const WAY={left:'Go left',straight:'Go straight',right:'Go right'},ORDER=['left','straight','right'],BACK={left:'right',right:'left',straight:'straight'};
