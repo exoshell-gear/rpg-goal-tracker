@@ -106,9 +106,9 @@ const over=(s,x)=>s.try?restart(s):s.mode==='trip'&&!s.trip.lost?walk(s):s.mode=
 function finishQuest(s){restock(s);s.ate=false;s.sold=0;s.done=Math.max(s.done,STORY.indexOf(s.q)+1);s.player.hp=s.player.maxHp;s.purse={};return village(s);}
 function light(c,n){return {speed:.95+.12*n,words:['fail','good','perfect','good','fail'],go:(c.label||'Now').split(' ').length>1?'Now!':(c.label||'Now')+'!'};}
 // Some buttons are only there when they make sense.
-const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-village-ask':s=>s.done>=3,'x-forest-drop':s=>s.player.gold>0,'x-all-war2y':s=>s.player.items.minor>0,'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-bar':s=>!s.t.busy};
+const SHOW={'x-witch-healed':s=>s.player.hp<s.player.maxHp,'x-village-shop':s=>owns(s,'Glowing mushroom'),'x-village-ask':s=>s.done>=3,'x-forest-drop':s=>s.player.gold>0,'x-all-war2y':s=>s.player.items.minor>0,'x-tavern-beard':s=>s.done>1&&s.done<6,'x-tavern-bar':s=>!s.t.busy,'x-village-mandrake':s=>owns(s,'Mandrake'),'x-village-healbye':s=>s.t.at!=='x-village-well'||owns(s,'Mandrake')};
 // The bartender: two questions on each visit. What you have not asked yet comes first, and some things you only know about after the third quest.
-const TOPIC=/^x-tavern-her\d+$/,LATER=/r[5-9]$/;
+const TOPIC=/^x-tavern-her\d+$/,LATER=/r([5-9]|1[01])$/;
 function topics(s,l){const n=b=>s.asked?.[b.to]||0,k=l.filter(([,b])=>s.try||s.done>=3||!LATER.test(b.to));return k.sort((a,b)=>n(a[1])-n(b[1])).slice(0,2);}
 const shown=(s,c)=>{const l=c.b.map((b,i)=>['b'+i,b]).filter(([,b])=>b.t&&(s.try||!SHOW[b.to]||SHOW[b.to](s)));return l.length&&l.every(([,b])=>TOPIC.test(b.to))?topics(s,l):l;};
 const buttons=(s,c)=>shown(s,c).map(([id,b])=>[id,
@@ -123,7 +123,7 @@ function branch(s,c,id,at){
  if(c.how==='been')return s.castle?0:1;if(c.how==='thing')return owns(s,c.thing||'')?0:1;if(c.how==='first')return R(10)<7?0:1+R(l-1);if(c.how==='random')return R(l);{const k=reach(s,id);return c.stay?Math.min(k,l-1):k%l;}
 }
 // Where you fall. A rope holds you once.
-const FALLS=['m-things-h-nestl','x-forest-slip'];
+const FALLS=['x-forest-stairsl','m-things-h-nestl','x-forest-slip'];
 function go(s,to,x={},deep=0){
  // It is the same forest as in the third quest, but now she already knows you.
  if(to==='q3-house'&&s.mode==='trip'&&card(s,'x-witch-arrive'))to='x-witch-arrive';
@@ -149,6 +149,8 @@ function go(s,to,x={},deep=0){
   if(to==='x-mountains-busy')s.castle=true;if(TOPIC.test(to))(s.asked??={})[to]=(s.asked[to]||0)+1;if(+c.hp&&!(to==='x-tavern-plate'&&s.ate))health(s,+c.hp);if(to==='x-tavern-plate')s.ate=true;
   if(to==='x-village-better'){gold(s,-SMITH[s.player.gear.weapon||0]);s.player.gear.weapon=(s.player.gear.weapon||0)+1;}
   if(to==='x-village-healed')gold(s,-HEAL);
+  // She buys all of your mandrakes at once.
+  if(to==='x-village-mandrake'&&!s.try){const n=s.things.Mandrake||0;delete s.things.Mandrake;gold(s,n);if(n>1)text=`“${cap(num(n))} mandrakes! These will save somebody,” says the healer.\nShe gives you ${num(n).toLowerCase()} gold for them.`;}
   if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion){if(c.potion>0&&room(s.player,'minor')<1)text+='\nBut your bag is already full.';else s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);}if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
   if(to==='x-all-imp'&&s.trip){t.stolen=Math.min(s.player.gold,Math.max(1,Math.round(s.trip.gold*.4)));gold(s,-t.stolen);}
   if(to==='x-all-upside'&&t.stolen)gold(s,t.stolen);
@@ -271,9 +273,9 @@ function fight(s,c){
  const quest=s.mode==='quest',p=s.player;if(quest)atLeast(s,.5);const was=p.hp;if(c.practice)p.hp=p.maxHp;
  if(c.type==='boss'){
   if(/dragon/i.test(c.foe||''))s.fight=dragonFight(s);
-  else{s.fight=makeBoss(s,c.practice?'smith':/orc/i.test(c.foe||'')?'captain':'monster');s.fight.foe.name=(c.foe||'it').replace(/^The /,'the ').replace(/^It$/,'it');if(c.nowin){s.fight.foe.hp=s.fight.foe.max=s.fight.foe.max*4;s.fight.half=true;}
+  else{s.fight=makeBoss(s,c.practice?'smith':/werewolf/i.test(c.foe||'')?'werewolf':/orc/i.test(c.foe||'')?'captain':'monster');s.fight.foe.name=(c.foe||'it').replace(/^The /,'the ').replace(/^It$/,'it');if(c.nowin){s.fight.foe.hp=s.fight.foe.max=s.fight.foe.max*4;s.fight.half=true;}
    if(+c.strength)s.fight.foe.hp=s.fight.foe.max=+c.strength;}} // it does not grow with you: one day, somebody can beat it
- else{const [kind,own]=FOE[c.foe]||FOE.Orc;const orc=kind==='orc'&&!own,kinds=c.kinds||(orc?mix(ORCS):undefined);s.fight=makeFight(s,null,{kind,n:Math.max(1,Math.min(6,+c.n||1)),kinds,practice:!!c.practice,sub:kinds?undefined:own||kind==='undead'||kind==='spar'?null:undefined,name:own});if(c.endless)s.fight.endless=true;}
+ else{const [kind,own]=FOE[c.foe]||FOE.Orc;const orc=kind==='orc'&&!own,kinds=c.kinds||(orc?mix(ORCS):undefined);s.fight=makeFight(s,null,{kind,n:Math.max(1,Math.min(6,+c.n||1)),kinds,practice:!!c.practice,sub:own==='the troll'?'troll':kinds?undefined:own||kind==='undead'||kind==='spar'?null:undefined,name:own});if(c.endless)s.fight.endless=true;}
  s.fight.was=was;s.fight.gold=p.gold;
  if(s.trip)s.trip.fought=true;return fightScreen(s,(LOOK[s.fight.foe.sub]?LOOK[s.fight.foe.sub]+'\n':'')+'What do you do?');
 }

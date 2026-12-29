@@ -12,7 +12,7 @@ export const FOOD={Bread:3,'Hot cider':5};
 const POTION={Potion:'minor','Strong potion':'greater'},WINTER=[10,11,0,1],MAX=9;
 export const has=(s,k)=>POTION[k]?s.player.items[POTION[k]]||0:k==='Bigger bag'?s.player.bag||0:s.things?.[k]||0;
 // He buys what you find out there, but only two things a day.
-export const SELL={'Golden feather':2,'Silver spoon':1,'Silver spoons':3,Earring:1,'Gold tooth':1,Ring:2};
+export const SELL={'Golden feather':2,'Silver spoon':1,'Silver spoons':3,Earring:1,'Gold tooth':1,Ring:2,'Silver ring':2,'Troll tooth':3};
 export const wanted=s=>Object.entries(SELL).filter(([k])=>s.things?.[k]>0);
 export function use(s,k){const b=s.trip?.things;if(b?.[k]>0){if(!--b[k])delete b[k];return true;}if(!(s.things?.[k]>0))return false;if(!--s.things[k])delete s.things[k];return true;}
 const fits=(s,k)=>POTION[k]?Math.max(0,room(s.player,POTION[k])):k==='Bigger bag'?(s.player.bag?0:1):Math.max(0,MAX-has(s,k));

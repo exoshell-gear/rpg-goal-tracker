@@ -2,6 +2,7 @@
 // You meet one to three things before every landmark. Never two fights in a row.
 import {CARDS,QUESTS} from './cards.js';
 import {R,mix} from './text.js';
+import {owns} from './bag.js';
 export const AREAS=['x-forest','x-mountains','x-battlefield','x-farms'];
 const TIMES=['Morning','Afternoon','Afternoon','Evening','Night','Night'];
 const NEAR={'The dark forest':'x-forest','The mountains':'x-mountains','The battlefield':'x-battlefield','The river':'x-farms'}; // where the strange things are
@@ -13,7 +14,7 @@ const inside=id=>{const seen=new Set(),todo=[id];while(todo.length){const k=todo
 const led=new Set(Object.values(CARDS).flatMap(c=>c.b.map(b=>b.to)).filter(Boolean));
 const roots=Object.entries(CARDS).filter(([id,c])=>!led.has(id)&&['explore','moment','talk'].includes(QUESTS[c.q]?.group)&&!SKIP.includes(c.q)&&c.q!=='m-street'&&c.rate);
 export const ALL=roots.filter(([,c])=>TIERS.some(([t])=>t===c.rate)).map(([id,c])=>{const l=inside(id);
- return {id,tier:c.rate,areas:c.in||(AREAS.includes(c.q)?[c.q]:NEAR[c.place]?[NEAR[c.place]]:c.q==='m-elves'?['x-forest']:AREAS),fight:l.some(x=>['fight','boss'].includes(x.type)),orc:l.some(x=>x.foe==='Orc'),day:l.some(x=>/it is day/.test(x.text||''))};});
+ return {id,tier:c.rate,areas:c.in||(AREAS.includes(c.q)?[c.q]:NEAR[c.place]?[NEAR[c.place]]:c.q==='m-elves'?['x-forest']:AREAS),fight:l.some(x=>['fight','boss'].includes(x.type)),orc:l.some(x=>x.foe==='Orc'),day:l.some(x=>/it is day/.test(x.text||'')),night:!!c.night,often:c.often};});
 const first=a=>roots.find(([,c])=>c.q===a&&c.rate==='first')?.[0];
 // The places that you always pass. The witch lives in the dark forest, too.
 const lands=a=>[...roots.filter(([,c])=>c.q===a&&c.rate==='always').map(([id])=>id),...(a==='x-forest'&&CARDS['x-witch-pass']?['x-witch-pass']:[])];
@@ -31,8 +32,8 @@ export function next(s){
  return null;
 }
 function meet(s,a){
- const t=s.trip;if(t.soon){const id=t.soon;t.soon=null;if(CARDS[id]&&!t.fought){t.seen.push(id);return id;}}
- const l=ALL.filter(e=>e.areas.includes(a)&&!t.seen.includes(e.id)&&!(t.fought&&e.fight)&&!(t.calm&&e.orc)&&!(e.day&&['Evening','Night'].includes(s.time)));
+ const t=s.trip;if(t.soon){const id=t.soon;t.soon=null;if(CARDS[id]&&!t.fought&&ALL.some(e=>e.id===id&&e.areas.includes(a))){t.seen.push(id);return id;}}
+ const dark=['Evening','Night'].includes(s.time),l=ALL.filter(e=>e.areas.includes(a)&&!t.seen.includes(e.id)&&!(t.fought&&e.fight)&&!(t.calm&&e.orc)&&!(e.day&&dark)&&!(e.night&&(!dark||owns(s,'Claw of the werewolf')))).map(e=>e.often===a?{...e,tier:'common'}:e);
  t.fought=false;if(!l.length)return null;
  // First, how rare it is. Somebody who is only in one place does not come more often because nobody else is there.
  const roll=()=>{let x=R(100);return TIERS.findIndex(([,p])=>(x-=p)<0);};let at=roll(),of=TIERS[at][0]==='super'?l.filter(e=>e.tier==='super'&&(e.id!=='x-all-woman'||R(100)<17)):[];

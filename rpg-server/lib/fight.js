@@ -46,11 +46,11 @@ const FOES={
 const KINDS={undead:[['walker',55],['deadorc',25],['armor',20]],orc:[['brute',1],['knives',1],['shield',1],['angry',1],['coward',1],['horn',1]]};
 // Six kinds of orcs. Each of them has one thing that changes how you fight him.
 export const ORCS=KINDS.orc.map(([k])=>k);
-const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.08,miss:.24,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:1.9,miss:.55,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.65,miss:.16,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:.92,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.7,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.8,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.84,agile:1.8},big:{name:'the giant spider',agile:2.6}};
+const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.08,miss:.24,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:1.9,miss:.55,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.65,miss:.16,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:.92,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.7,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.8,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.84,agile:1.8},big:{name:'the giant spider',agile:2.6},troll:{name:'the troll',hp:1.22,force:1.22,miss:.42,cap:.5,agile:1.3}};
 const kindOf=k=>{let x=Math.random()*(k==='orc'?6:100);for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
 const MISS={orc:.25,undead:.2},FORCE={orc:.68,undead:.72},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
-const SPECIAL={knives:[[4,'Knife'],[6,'Two knives']],coward:[[6,'Rock throw'],[4,'Bite']],shield:[[6,'Shield'],[6,'Club']],brute:[[8,'Big club'],[8,'Headbutt']]};
-export const LOOK={brute:'He is slow, but you do not want him to hit you.',knives:'He is fast, and he has two knives.',shield:'He is hiding behind his shield.',angry:'He is already shaking.',coward:'He looks for a way out.',horn:'He has a horn around his neck.'};
+const SPECIAL={knives:[[4,'Knife'],[6,'Two knives']],coward:[[6,'Rock throw'],[4,'Bite']],shield:[[6,'Shield'],[6,'Club']],brute:[[8,'Big club'],[8,'Headbutt']],troll:[[8,'Big club'],[8,'Stomp']]};
+export const LOOK={troll:'He is slow, but you do not want him to hit you.',brute:'He is slow, but you do not want him to hit you.',knives:'He is fast, and he has two knives.',shield:'He is hiding behind his shield.',angry:'He is already shaking.',coward:'He looks for a way out.',horn:'He has a horn around his neck.'};
 const beast=k=>k==='spider'||k==='griffin';
 const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his tongue.'];
 // Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.
@@ -58,11 +58,12 @@ const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his to
 const BOSSES={
  smith:{name:'the old blacksmith',kind:'spar',practice:true,intro:()=>'The old blacksmith puts down his hammer. Everybody in the yard stops to watch.',attacks:['Wooden sword','Kick','Shoulder','Hammer fist'],half:'He takes off his apron. “Now we can start,” he says.'},
  monster:{name:'it',kind:'orc',it:true,intro:()=>'',attacks:['Scream','Darkness','Shadow','Weight'],half:'It screams so loud that the trees shake.'},
+ werewolf:{name:'the werewolf',kind:'orc',intro:()=>'',attacks:['Bite','Claws','Jump','Kick'],half:'He howls so loud that you cannot hear anything else.'},
  captain:{name:'the captain of the orcs',kind:'orc',intro:s=>s.captain?.lost?'The captain of the orcs walks out alone. He looks at you for a while. “You,” he says.':'The captain of the orcs walks out alone. The other orcs take a few steps back.',attacks:['Big axe','Headbutt','Kick','Iron fist'],half:'He throws away his shield and picks up a second axe.'}
 };
 // How good your weapon and your armor are, from 0 to 5.
 const gl=(p,k)=>Math.min(5,Number(p.gear?.[k])||0);
-export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+gl(p,'weapon'),max=Math.round(hit*(key==='smith'?SMITH_HITS:key==='monster'?BOSS_HITS*.8:BOSS_HITS));
+export function makeBoss(s,key='smith',next){const B=BOSSES[key];const p=s.player,L=p.level,cls=p.className||s.identity.className,best=(MOVES[cls]||MOVES.Warrior)[0].die,hit=(best+1)/2+Math.floor(L/3)+gl(p,'weapon'),max=Math.round(hit*(key==='smith'?SMITH_HITS:key==='monster'?BOSS_HITS*.8:key==='werewolf'?BOSS_HITS*.72:BOSS_HITS));
  return {v:3,n:1,kind:B.kind,boss:key,practice:!!B.practice,next,L,side:0,friends:[],dead:0,i:0,left:0,tough:0,foe:{name:B.name,hp:max,max},intro:B.intro(s)};}
 export const BOSS_HITS=11,SMITH_HITS=14,BD=.01,BH=1.3;
 // Whoever is losing fights harder. That is why nobody knows who will win until the end.
@@ -70,7 +71,7 @@ const behind=(mine,his)=>1+Math.max(0,Math.min(.7,(his-mine)*1.3));
 const newFoe=(kind,i,L,n,t=0,own)=>{const sub=own?own:kind==='spider'?(n===1?'big':null):kindOf(kind);return shape(kind,i,L,n,t,KIND[sub]?sub:null);};
 const shape=(kind,i,L,n,t,sub)=>{const K=KIND[sub],hp=kind==='imp'?Math.round(5+L*1.25):kind==='spider'&&sub==='big'?Math.round((9+L*1.9)*2.6):kind==='spider'?Math.round(6+L*1.05):Math.round((9+L*1.9)*(BIG[kind]||1)*(n>=3?.62:n===2?.78:1)*(1+t*.08))+(i===0&&kind==='orc'?2:0)+(kind==='griffin'?4:0);const h=Math.round(hp*(K?.hp||1)*(TOUGH[kind]||1));return {name:K?K.name:n===1&&kind==='spider'?'the giant spider':n===1&&kind==='imp'?'the imp':FOES[kind].names[i%FOES[kind].names.length],hp:h,max:h,sub:K?sub:undefined};};
 export function makeFight(s,w,{kind,n,friends=[],next,practice,tough=0,share:own,name,sub,kinds}){
- const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,kinds,foe:sub===null?shape(kind,0,L,n-share,tough,null):newFoe(kind,0,L,n-share,tough,kinds?.[0])};
+ const L=s.player.level,share=friends.length?own||Math.min(n-1,friends.length>1?2:Math.floor(n/2)):0,f={v:3,tough,n:n-share,kind,next,practice,L,side:share,friends,dead:0,i:0,left:n-share-1,kinds,foe:sub===null?shape(kind,0,L,n-share,tough,null):newFoe(kind,0,L,n-share,tough,sub||kinds?.[0])};
  if(name){f.foe.name=name;if(name==='the wolf')f.wolf=true;}
  f.intro=(share?`${cap(friends.map(a=>a.name).join(' and '))} ${friends.length>1||friends[0].many?'take':'takes'} on ${share===1?'one':num(share).toLowerCase()} of them. `:'')+`${cap(f.foe.name)} wants to fight you!`;return f;
 }
@@ -79,7 +80,7 @@ export function view(s){
  const f=s.fight,p=s.player,cls=p.className||s.identity.className,potion=!f.practice&&p.hp<p.maxHp&&(p.items.minor>0||p.items.greater>0);
  // The old blacksmith teaches you to look at him. When he attacks, it is up to you again.
  if(f.parry)return {type:'fight',foe:bar(f),defend:`${cap(f.foe.name)} uses ${f.parry}! Stop the light to block it.`,moves:[{id:'parry',label:'Block it',skill:{speed:Math.round((f.half?3.4:2.8)*.86*100)/100,words:['fail','fail','perfect','good','fail']}}],potion:null,flee:null};
- const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!(f.boss==='smith'&&m.guard)).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&f.foe.name!=='the wolf'&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
+ const l=(MOVES[cls]||MOVES.Warrior).filter(m=>!(f.boss==='smith'&&m.guard)).filter(m=>!m.cost||p.gold>=m.cost&&f.kind==='orc'&&!['the wolf','the troll'].includes(f.foe.name)&&!f.boss).filter((m,i,all)=>m.id!=='cane'||!all.some(x=>x.bribe));
  return {type:'fight',foe:bar(f),moves:l.slice(0,3).map(m=>({id:m.id,label:m.label,skill:light(s,f,m)})),potion:potion?{label:`Potion · ${(p.items.minor||0)+(p.items.greater||0)} left`}:null,flee:f.boss?null:f.practice?'Stop':'Run away'};
 }
 // One round. Every beat is one short line, with the health of both sides after it.
