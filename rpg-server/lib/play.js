@@ -20,7 +20,7 @@ export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
 const LUCK=[2,4,8,11,14,16,18],HEAT=[-1,2,3],SMITH=[8,18,32,52,80],HEAL=2,PRICE={minor:1,greater:4};
-const PAUSE=new Set(['q1-fell', 'q2-alive', 'q2-river', 'q4-end', 'q4-wake', 'q4-white', 'q5-nobody', 'q5-tail', 'q6-axe', 'q6-boy', 'q6-dies', 'q6-end', 'q6-hot', 'q6-look', 'q6-puzzle', 'q6-sit', 'q6-sun', 'q6-jump', 'x-forest-stop', 'x-forest-thing', 'x-mountains-shadow']); // here, the break is a real pause
+const PAUSE=new Set(['q1-fell', 'q2-alive', 'q2-river', 'q4-end', 'q4-wake', 'q4-black', 'q5-nobody', 'q5-tail', 'q6-axe', 'q6-boy', 'q6-dies', 'q6-end', 'q6-hot', 'q6-look', 'q6-puzzle', 'q6-sit', 'q6-sun', 'q6-jump', 'x-forest-stop', 'x-forest-thing', 'x-mountains-shadow']); // here, the break is a real pause
 const card=(s,id)=>s.over?.[id]||CARDS[id];
 const name=q=>(QUESTS[q]?.name||'').replace(/^\d+\.\s*/,'');
 const local=(c,id)=>id.startsWith(c.q+'-')?id.slice(c.q.length+1):id;

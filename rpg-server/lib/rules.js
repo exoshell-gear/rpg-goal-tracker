@@ -40,7 +40,11 @@ export const RULES={
    if(at==='drink'){i.minor=Math.max(0,(i.minor||0)-1);p.hp=Math.min(p.maxHp,p.hp+8);}},
   split:(s,t,at)=>at==='has'?s.player.items.minor>0?0:1:null,
   next:(s,t,at,to)=>to==='gift'&&room(s.player,'minor')<1?'bye':to},
- q4:{goal:'Bring food to the dragon',did:'The dragon has her food.',wait:{at:'later',start:'q4-push',button:'Go to Bram'},time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
+ q4:{goal:'Bring food to the dragon',did:'The dragon has her food.',wait:{at:'later',start:'q4-push',button:'Go to Bram'},time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{
+   // Five sacks of meat. Every one that gets to the dragon is worth one more gold.
+   t.sacks??=5;if(['steep2','throw','orcs2'].includes(at))t.sacks--;if(at==='looked')t.looked=true;
+   if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';t.did=s.sneeze||'sneezed';}},
+  split:(s,t,at)=>at==='eats'?t.sacks>3?0:1:null,fill:(t,x)=>(t.looked?x.replace('“I thought that it was over.”','“It was only for a second.”'):x).replace('[did]',t.did||'sneezed'),bonus:t=>t.sacks??5},
  q5:{goal:'Find Bram in the woods',did:'You found Bram.',wait:{at:'later',start:'q5-fire',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
  q6:{goal:'Save the village',did:'The orcs are gone.',time:'Night',
   enter:(s,t,at)=>{

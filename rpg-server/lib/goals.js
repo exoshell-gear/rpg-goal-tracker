@@ -4,7 +4,7 @@ export const GOALS={
  'q1-clues':'Find the king’s guests','q1-family':'Help the family get away','q1-run':'Bring the family to Briarwatch','q1-wake':'',
  'q1-arrive':'','q2-bed':'','q2-gates':'Find mandrakes before the moon is over the watchtower','q2-late':'Bring the mandrakes to the healer','cmy58pr8tl9zj':'Bring the mandrakes to the healer','q2-orc':'Bring the mandrakes to the healer','q2-inside':'Wait for the healer','q2-beard':'',
  'q3-need':'','q3-where':'Find the witch','q3-house':'Buy potions from the witch','q3-home':'Go home',
- 'q4-gates':'','q4-push':'Bring food to the dragon','q4-turn':'Walk away, and do not look back','q4-wake':'',
+ 'q4-gates':'','q4-push':'Bring food to the dragon','q4-down':'Walk away, and do not look back','q4-wake':'',
  'q5-walk':'Find Bram','q5-rock':'Say sorry to Bram','q5-friends':'Go home with Bram','q5-run':'Run back and warn the village','q5-fell':'Run back and warn the village','q5-gates':'Warn the village',
  'q6-wall':'Defend the village','q6-run':'Find the wizard','q6-busy':'Ask the wizard to bring the dragon','q6-close':'Go back to the wall','q6-climb':'Defend the village','q6-burns':'Get out of the fire','q6-lands':'Do not move','q6-sit':''
 };

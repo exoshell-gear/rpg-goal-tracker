@@ -8,6 +8,8 @@ export function dragonRound(s,f,m,potion,r,say){
  else if(!m)throw Error('You cannot do that right now.');
  else if(m.guard){say(`You use ${m.label}!`);say('She watches you do it.');}
  else{const n=high?1+r(2):r(3);f.foe.hp-=n;say(`You use ${m.label}!`);say('You hit her with everything you have.',{hit:true});say(f.turn?'It feels like hitting the mountain.':'She looks at the place where you hit her. Then she looks at you again.');}
- if(high&&!f.turn){f.turn=1;say(`The dragon uses ${['Yawn','Little Sneeze','Gentle Tap','Sniff'][r(4)-1]}!`);p.hp=Math.max(1,Math.round(p.maxHp*.07));say('You cannot see anything. You cannot hear anything. You are lying forty steps away.',{shake:true});say('“Oh,” says the dragon. “You are still there.”');return null;}
- say(high?'The dragon stops playing.':'The dragon breathes out.');p.hp=0;say('Everything goes white.',{shake:true});return 'lost';
+ // It sounds harmless. That is the scary part.
+ const [name,did]=[['Little Sneeze','sneezed'],['Little Sneeze','sneezed'],['Yawn','yawned'],['Hiccup','hiccuped']][r(4)-1];
+ if(high&&!f.turn){f.turn=1;say(`The dragon uses ${name}!`);p.hp=Math.max(1,Math.round(p.maxHp*.07));say('You cannot see anything. You cannot hear anything. You are lying forty steps away.',{shake:true});say('“Oh,” says the dragon. “You are still there.”');return null;}
+ s.sneeze=did;say(`The dragon uses ${name}!`);p.hp=0;say('You do not even see it coming.',{shake:true});return 'lost';
 }
