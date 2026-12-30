@@ -15,12 +15,12 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow,SEP} from './text.js';
-export const BUILD='B122b',ENGINE=7;
+export const BUILD='B123',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
 const LUCK=[2,4,8,11,14,16,18],HEAT=[-1,2,3],SMITH=[8,18,32,52,80],HEAL=2,PRICE={minor:1,greater:4};
-const PAUSE=new Set(['q1-fell', 'q2-alive', 'q2-river', 'q4-end', 'q4-wake', 'q4-black', 'q5-nobody', 'q5-tail', 'q6-axe', 'q6-boy', 'q6-dies', 'q6-end', 'q6-hot', 'q6-look', 'q6-puzzle', 'q6-sit', 'q6-sun', 'q6-jump', 'x-forest-stop', 'x-forest-thing', 'x-mountains-shadow']); // here, the break is a real pause
+const PAUSE=new Set(['q1-fell', 'q2-alive', 'q2-river', 'q4-end', 'q4-wake', 'q4-black', 'q5-tail', 'q6-axe', 'q6-boy', 'q6-dies', 'q6-end', 'q6-hot', 'q6-look', 'q6-puzzle', 'q6-sit', 'q6-sun', 'q6-jump', 'x-forest-stop', 'x-forest-thing', 'x-mountains-shadow']); // here, the break is a real pause
 const card=(s,id)=>s.over?.[id]||CARDS[id];
 const name=q=>(QUESTS[q]?.name||'').replace(/^\d+\.\s*/,'');
 const local=(c,id)=>id.startsWith(c.q+'-')?id.slice(c.q.length+1):id;
@@ -248,7 +248,9 @@ function game(s,c,text,w,x){
  if(c.game==='Shop'){const x0=x,{say,...it}=shop(s,c.lines?.length?c.lines:[c.text]),l=buttons(s,c);return screen(s,x0.paid?'“Always a pleasure, my friend!”':say,{type:'shop',...it,options:l.map(([id,label])=>({id,label}))},{...w,pending:{type:'card',opts:l.map(([id])=>id),shop:true}});}
  // These two are played on the page itself. It only tells us if it went well.
  if(c.game==='Fishing')return screen(s,text,{type:'fish',label:'Wait for a fish'},{...w,...ROLL});
- if(c.game==='Balancing')return screen(s,text,{type:'balance',label:c.label||'Walk'},{...w,...ROLL});
+ if(c.game==='Balancing')return screen(s,text,{type:'balance',label:c.label||'Walk',...(c.gusts?{start:c.start,gusts:c.gusts,steps:c.steps}:{})},{...w,...ROLL});
+ // Tap as fast as you can. The button fills up, and it empties when you stop.
+ if(c.game==='Button mash')return screen(s,text,{type:'mash',label:c.label||'Push!',secs:+c.secs||11,...(c.up?{up:true}:{})},{...w,...ROLL});
  if(/^Buy/.test(c.game)){
   const k=/wizard/.test(c.game)?'greater':'minor',one=+c.price||PRICE[k],free=room(p,k),n=Math.min(free,Math.floor(p.gold/one)),l=[];for(let i=1;i<=n;i++)l.push(['buy'+i,`${TITLE(i)} · ${i*one} gold`]);
   return say([...l,['buy0',n?'I do not need any':'Leave']],n?text:text+SEP+(free?`One costs ${one} gold, and you do not have that.`:'But your bag is already full.'));}

@@ -52,3 +52,9 @@ body.story .victory{padding:0;margin:0 0 26px;background:none;text-align:left;an
 body.story .victory h3{margin:4px 0 22px;font:700 48px/.98 var(--name);color:var(--text)}
 body.story .victory-did{margin:0 0 26px;font:500 clamp(36px,9.7vw,48px)/1.26 Georgia,'Times New Roman',serif;letter-spacing:-.02em;color:#eff8ef}
 body.story .victory-gain,body.story .victory-level{display:block;margin:0;font:400 24px/1.4 var(--label);color:#f0d596}body.story .victory-level{color:#eef8f1}
+
+/* Button mash */
+body.story .actions .mash{position:relative;display:block;width:100%;min-height:124px;padding:0;overflow:hidden;border:0;background:#1d5a37;color:#fff;font-family:var(--label);font-size:34px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body.story .actions .mash i{position:absolute;inset:0;background:var(--green);transform-origin:left;transform:scaleX(0)}
+body.story .actions .mash span{position:relative;display:inline-block}
+body.story .actions .mash.full{color:#06150c}

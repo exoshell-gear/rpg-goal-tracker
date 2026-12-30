@@ -242,19 +242,29 @@ const tell=t=>$('storyText').replaceChildren(el('p',t));
 function renderBalance(a,area){
  const go=el('button',a.label,'primary');area.append(go);
  go.onclick=async()=>{
-  const box=$('storyText'),row=el('div',null,'places lean'),here=()=>row.isConnected,GUST=['The wind pushes you to the $.','Your foot slips to the $.','A bird flies past you, and you tip to the $.','The railing shakes. You tip to the $.','A big gust pushes you to the $.'];
+  const box=$('storyText'),row=el('div',null,'places lean'),here=()=>row.isConnected,GUST=a.gusts||['The wind pushes you to the $.','Your foot slips to the $.','A bird flies past you, and you tip to the $.','The railing shakes. You tip to the $.','A big gust pushes you to the $.'];
   let side='',answer=null;for(const d of ['left','right']){const b=el('button','Lean '+d,'choice');b.addEventListener('pointerdown',e=>{e.preventDefault();answer?.(d)});b.addEventListener('click',e=>{if(!e.detail)answer?.(d)});row.append(b)}
   area.replaceChildren(row);box.classList.add('tilt');const tip=(deg,ms)=>{box.style.transitionDuration=ms+'ms';box.style.transform='rotate('+deg+'deg)'};
-  tell('You take the first step.');await sleep(1100);
+  tell(a.start||'You take the first step.');await sleep(1100);
   for(let i=0;i<5;i++){
    if(!here())return;side=i&&Math.random()<.35?side:Math.random()<.5?'left':'right';const ms=[2600,2200,1850,1550,1300][i],k=side==='left'?-1:1;
    tell((i<4?GUST[Math.floor(Math.random()*4)]:GUST[4]).replace('$',side));tip(9*k,ms);
    const d=await Promise.race([new Promise(r=>answer=r),sleep(ms)]);answer=null;if(!here())return;
    if(!d||d===side){tip(26*k,350);tell(d?'That was the wrong side!':'You wait too long!');await sleep(1000);box.classList.remove('tilt');box.style.transform='';advance({auto:true,hit:'fail'});return}
-   tip(0,220);tell(['You take a step.','You stand still, and you breathe.','You are in the middle now.','Only a few more steps.','You jump down on the other side.'][i]);await sleep(i<4?850:1000);
+   tip(0,220);tell((a.steps||['You take a step.','You stand still, and you breathe.','You are in the middle now.','Only a few more steps.','You jump down on the other side.'])[i]);await sleep(i<4?850:1000);
   }
   box.classList.remove('tilt');box.style.transform='';if(here())advance({auto:true,hit:'good'})}
 }
+// Button mash: every tap fills the button, and it empties when you stop. Uphill, the text moves up with you.
+let quiet=0;document.addEventListener('click',e=>{if(performance.now()<quiet){e.stopPropagation();e.preventDefault()}},true);
+function renderMash(a,area){
+ const b=el('button',null,'mash'),fill=el('i'),word=el('span',a.label),box=$('storyText'),HILL=150;b.append(fill,word);area.append(b);
+ let p=0,pop=0,t0=0,start=0,done=false;if(a.up)box.style.paddingTop=HILL+'px';
+ const draw=()=>{fill.style.transform='scaleX('+p+')';b.style.transform='scale('+(1-pop*.04)+')';word.style.transform='scale('+(1+pop*.22)+')';b.classList.toggle('full',p>.56);if(a.up)box.style.transform='translateY('+(-HILL*p)+'px)'};
+ const end=hit=>{done=true;quiet=performance.now()+900;setTimeout(()=>{box.style.paddingTop='';box.style.transform='';if(b.isConnected)advance({auto:true,hit})},hit==='good'?160:0)};
+ const frame=n=>{if(done||!b.isConnected){if(!b.isConnected){box.style.paddingTop='';box.style.transform=''}return}const dt=Math.min(.05,(n-t0)/1000);t0=n;p=Math.max(0,p-.1*dt);pop*=Math.pow(.0006,dt);draw();if((n-start)/1000>a.secs)return end('fail');requestAnimationFrame(frame)};
+ const tap=()=>{if(done||busy||playing)return;const n=performance.now();if(!start){start=t0=n;requestAnimationFrame(frame)}p=Math.min(1,p+.048);pop=1;navigator.vibrate?.(12);draw();if(p>=1)end('good')};
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();tap()});b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)tap()}});b.addEventListener('contextmenu',e=>e.preventDefault())}
 // Fishing: nothing happens for a while, and that is the point. If you pull too early, the fish is gone.
 function renderFish(a,area){
  const go=el('button',a.label,'primary');area.append(go);
@@ -296,6 +306,7 @@ function renderAction(){
  }else if(a.type==='shop')renderShop(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='balance')renderBalance(a,area);
+ else if(a.type==='mash')renderMash(a,area);
  else if(a.type==='fish')renderFish(a,area);
  else if(a.type==='roll')a.skill?renderReady(a,area):renderDice(area);
  else if(a.type==='end'){

@@ -45,7 +45,9 @@ export const RULES={
    t.sacks??=5;if(['steep2','throw','orcs2'].includes(at))t.sacks--;if(at==='looked')t.looked=true;
    if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';t.did=s.sneeze||'sneezed';}},
   split:(s,t,at)=>at==='eats'?t.sacks>3?0:1:null,fill:(t,x)=>(t.looked?x.replace('“I thought that it was over.”','“It was only for a second.”'):x).replace('[did]',t.did||'sneezed'),bonus:t=>t.sacks??5},
- q5:{goal:'Find Bram in the woods',did:'You found Bram.',wait:{at:'later',start:'q5-tracks',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='follow')t.time='Night';}},
+ q5:{goal:'Find Bram in the woods',did:'You found Bram.',luck:[4,8],
+  // If you dare to count them all, it is worth a bit more.
+  took:(t,c,n)=>{if(n)t.close=(t.close||0)+1;},bonus:t=>t.close||0,wait:{at:'later',start:'q5-tracks',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='follow')t.time='Night';}},
  q6:{goal:'Save the village',did:'The orcs are gone.',time:'Night',
   enter:(s,t,at)=>{
    t.puzzle||=puzzle();t.left??=31;
