@@ -1,6 +1,6 @@
 // What only one quest knows. Everything else is on the cards. If a card is gone from the board, its rule simply never happens.
 import {num,cap,mix} from './text.js';
-import {atLeast,gold,room} from './bag.js';
+import {gold,room} from './bag.js';
 import {puzzle,WHERE} from './games.js';
 import {slots} from './bag.js';
 // How many of the six live. Every herb saves one of them, and everything that takes too long costs one. One of them always lives.
@@ -42,8 +42,8 @@ export const RULES={
   next:(s,t,at,to)=>to==='gift'&&room(s.player,'minor')<1?'bye':to},
  q4:{goal:'Bring food to the dragon',did:'The dragon has her food.',wait:{at:'later',start:'q4-push',button:'Go to Bram'},time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
  q5:{goal:'Find Bram in the woods',did:'You found Bram.',wait:{at:'later',start:'q5-fire',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
- q6:{goal:'Save the village',time:'Night',
-  enter:(s,t,at)=>{if(at==='axe')s.player.hp=1;if(at==='she')atLeast(s,.5);if(at==='morning')t.time='Morning';},
+ q6:{goal:'Save the village',did:'The orcs are gone.',time:'Night',
+  enter:(s,t,at)=>{if(at==='axe')s.player.hp=1;if(at==='morning')t.time='Morning';},
   text:(s,t,at,x)=>{if(at==='light'&&t.puzzle)return WHERE.find(p=>p[0]===t.puzzle.right)[4];
    if(boy(s))return x;return at==='pull'?'You fall.\nA young guard pulls you up.':at==='boy'?'The young guard is lying on the ground.\nHe does not move anymore.':x;},
   place:(t,at,x)=>at==='light'&&t.puzzle?WHERE.find(p=>p[0]===t.puzzle.right)[3]:x}

@@ -50,7 +50,7 @@ const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.08,miss:.24,agile:1.7},
 const kindOf=k=>{let x=Math.random()*(k==='orc'?6:100);for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
 const MISS={orc:.25,undead:.2},FORCE={orc:.68,undead:.72},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
 const SPECIAL={knives:[[4,'Knife'],[6,'Two knives']],coward:[[6,'Rock throw'],[4,'Bite']],shield:[[6,'Shield'],[6,'Club']],brute:[[8,'Big club'],[8,'Headbutt']],troll:[[8,'Big club'],[8,'Stomp']]};
-export const LOOK={troll:'He is slow, but you do not want him to hit you.',brute:'He is slow, but you do not want him to hit you.',knives:'He is fast, and he has two knives.',shield:'He is hiding behind his shield.',angry:'He is already shaking.',coward:'He looks for a way out.',horn:'He has a horn around his neck.'};
+export const LOOK={troll:'He is slow, but you do not want him to hit you.',brute:'He is slow, but you do not want him to hit you.',angry:'He is already shaking.',coward:'He looks for a way out.'};
 const beast=k=>k==='spider'||k==='griffin';
 const LAUGH=['He laughs at you.','“Ha!” says the imp.','He sticks out his tongue.'];
 // Enemies grow with you. One alone is about as tough as you are. In a group, each of them is a bit weaker.

@@ -232,8 +232,10 @@ function renderLight(skill,area,after){
  const press=async late=>{const n=performance.now();if(done||n-last<150)return;last=n;
   if(!run){run=true;t0=n;$('replay').classList.add('hidden');b.textContent=skill.go||'Now!';requestAnimationFrame(frame);return}
   run=false;done=true;calc(n);draw();const e=near(),hit=late===true?'fail':e.dataset.k;words.forEach(x=>x.classList.remove('lit'));e.classList.add('stop');row.classList.add('stopped');say.textContent=hit;if(after){b.textContent=late===true?'Too slow!':WORD[hit];b.classList.add('done');await sleep(550);after(hit);return}b.style.visibility='hidden';await sleep(850);advance({auto:true,hit})};
- b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after?!skill.lesson||game.story:game.story)press();
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();press()});b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});b.addEventListener('click',e=>{if(!e.detail&&!run&&!done&&performance.now()-last>150)press()});b.focus({preventScroll:true});if(after&&(!skill.lesson||game.story))press();
 }
+// You read what happens first. The light only starts when you are ready.
+function renderReady(a,area){if(!game.story){renderLight(a.skill,area);return}const b=el('button',a.label||'I am ready','primary');b.onclick=()=>{if(busy||playing)return;area.replaceChildren();tell('Stop the light in the middle!');renderLight(a.skill,area);area.querySelector('.light-stop')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))};area.append(b)}
 // One line of the story, without a new page.
 const tell=t=>$('storyText').replaceChildren(el('p',t));
 // Balancing: the wind pushes you, the whole page starts to tip over, and you lean to the other side before you fall.
@@ -285,17 +287,17 @@ function levelBar(c){const box=el('div',null,'level-bar'),t=el('div',null,'bar')
 // It is done, this is what you did, and this is what you got.
 function victoryCard(v){const c=el('section',null,'victory');c.append(el('h3','Quest completed'),el('p',v.did||v.title,'victory-did'));
  for(const [n,w] of [[v.gold,'gold'],[v.xp,'experience']])if(n)c.append(el('p','+'+n+' '+w,'victory-gain'));
- if(v.level)c.append(el('p','You are level '+v.level+' now.','victory-level'));return c}
+ if(v.level)c.append(el('p','You are level '+v.level+' now.','victory-level'));if(v.rest)c.append(el('p','You sleep, and nothing hurts anymore.','victory-level'));return c}
 function renderAction(){
  if(!game)return;const a=game.action,area=$('actionArea');area.replaceChildren();area.classList.remove('hidden');if(a.type==='gate')return renderGate(a,area);
  if(a.type==='choice'){
   if(a.village)renderVillage(a,area);
-  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one'&&a.stake.heat>=0)b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');b.onclick=()=>advance({id:o.id});area.append(b)}}
+  else{for(const o of a.options){const go=['go','accept'].includes(o.id),b=el('button',o.id==='go'?big(o.label):o.label,go&&(a.options.length===1||o.id==='accept')||game.story&&a.options.length===1?'primary':'choice'+(['decline','leave','back','home'].concat(a.options.length>1?['go']:[]).includes(o.id)&&!/^Tell/.test(o.label)?' way-out':''));if(a.stake&&o.id==='one'&&a.stake.heat>=0)b.classList.add('risk',['calm','calm','near','now','now'][a.stake.heat]||'calm');if(a.heat>=0)b.classList.add('risk','hot'+Math.min(2,a.heat));b.onclick=()=>advance({id:o.id});area.append(b)}}
  }else if(a.type==='shop')renderShop(a,area);
  else if(a.type==='fight')renderFight(a,area);
  else if(a.type==='balance')renderBalance(a,area);
  else if(a.type==='fish')renderFish(a,area);
- else if(a.type==='roll')a.skill?renderLight(a.skill,area):renderDice(area);
+ else if(a.type==='roll')a.skill?renderReady(a,area):renderDice(area);
  else if(a.type==='end'){
   if(game.victory)area.append(victoryCard(game.victory));else if(a.status!=='failed')area.append(el('p',a.outcome,'end-title'));
   if(a.canReturn){const r=el('button',game.story?a.returnLabel:big(a.status),a.status==='failed'?'secondary':'primary');if(game.story)r.classList.add('centered');r.onclick=()=>advance({id:'return'});area.append(r)}}
@@ -322,7 +324,7 @@ function renderVillage(a,area){
  area.append(grid)}
 // The sign at the door of the tavern. It is there every time, and it goes away on its own. While you read it, the tavern opens.
 async function showSign(){
- const sign=el('div',null,'door-sign');sign.setAttribute('role','status');sign.append(el('p','Swords outside.'),el('p','Beer inside.'));let skip=false;sign.onclick=()=>{skip=true};document.body.append(sign);
+ const sign=el('div',null,'door-sign');sign.setAttribute('role','status');sign.append(el('p','Leave your weapons at the door.'));let skip=false;sign.onclick=()=>{skip=true};document.body.append(sign);
  for(let t=0;t<60&&(t<11&&!skip||busy);t++)await sleep(100);
  sign.classList.add('gone');await sleep(350);sign.remove()}
 // What you carry can be used at any time.
@@ -454,5 +456,9 @@ $('menuBtn').onclick=()=>{
   item('Back to the start screen',()=>{$('panel').close();stopAudio();persist();updateResume();show('home')});
 };
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('panel').open||$('game').classList.contains('hidden')||playing||busy||!game)return;if(game.action.type==='choice'&&['a','b','c','d'].includes(e.key.toLowerCase())&&game.action.options.some(o=>o.id===e.key.toLowerCase()))advance({id:e.key.toLowerCase()})});
+// The back button of the phone never throws you out of the game. It closes the bag, or it brings you to the start screen, and your game is still there.
+const held=()=>{if(!history.state?.veroniumGame)history.pushState({veroniumGame:true},'')};
+window.addEventListener('popstate',()=>{if($('game').classList.contains('hidden'))return;if($('panel').open){$('panel').close();held();return}if(busy){held();return}stopAudio();if(document.body.classList.contains('gate')){show('home');return}persist();updateResume();show('home')});
+new MutationObserver(()=>{if(!$('game').classList.contains('hidden'))held()}).observe($('game'),{attributes:true,attributeFilter:['class']});
 window.addEventListener('pagehide',()=>{stopAudio();stopMusic()});
 window.addEventListener('pageshow',()=>{if(!$('game').classList.contains('hidden'))startMusic()});

@@ -38,7 +38,13 @@ body.story.playing[data-place=tavern] #game.tavern-room:not(.in-village):not(.fi
 body.story.playing[data-place=tavern] .places .choice{background:var(--do);color:#f6ece0;min-height:64px}body.story.playing[data-place=tavern] .places .way-out{background:var(--side);color:var(--side-text)}
 body.story.playing[data-place=tavern] .places .choice:last-child:nth-child(odd){grid-column:1/-1}
 .door-sign{position:fixed;inset:0;z-index:50;display:grid;align-content:center;justify-items:center;background:#120c08;cursor:pointer;transition:opacity .35s}.door-sign.gone{opacity:0;pointer-events:none}
-.door-sign p{margin:0;font:700 52px/1.05 var(--name);color:#f0d596}
+.door-sign p{margin:0;padding:0 24px;text-align:center;font:700 52px/1.05 var(--name);color:#f0d596}
+body.story.playing[data-place=tavern] .primary{background:#f0d596;color:#2a1708}
+
+/* The longer you stay, the redder it gets. */
+body .choice.risk.hot0{background:#7d2f22;color:#fff}body .choice.risk.hot1{background:#a52a1f;color:#fff}body .choice.risk.hot2{background:#d41f1a;color:#fff}
+/* You always see who you are fighting. */
+body.story .bars .bar-row:first-child strong{font:700 34px/1.05 var(--name);color:#fff}
 
 /* A quest is over. The title of the place makes room for it. */
 #game.done .location{display:none}
