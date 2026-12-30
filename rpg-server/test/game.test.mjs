@@ -103,3 +103,5 @@ test('two ways to earn gold: Mara pays for orc weapons, and the shopkeeper buys 
  r=hero(1,'explore');r.state.things['Orc horn']=1;r.state.t={at:'x-all-ambush'};r.state.pending={type:'card',opts:['fight']};r=turn(r.state,{id:'fight'});assert.equal(r.scene.action.horn,'Blow the horn');r=turn(r.state,{id:'horn'});assert.equal(r.scene.narration[0],'The orc is gone.');assert(!r.state.things['Orc horn']&&!Object.keys(r.state.trip.things).length);
  // An old game gets new coins.
  r=hero(1,'village');delete r.state.lean;r.state.player.gold=118;r=turn(r.state,{id:'to:dojo'});assert.equal(r.scene.character.gold,24);});
+
+test('the first screens of a new game are short, too',()=>{const l=PLAY.opening();assert(l.at(-1).name&&l.length>2);for(const x of l)assert(!/---/.test(x.text)&&x.text.split(/\s+/).length<=16,x.text);});

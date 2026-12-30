@@ -15,7 +15,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow,SEP} from './text.js';
-export const BUILD='B122',ENGINE=7;
+export const BUILD='B122b',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -359,4 +359,4 @@ export function turn(s,input={},random=rollDie){
 }
 export const sealed=r=>({...r.scene,token:seal(r.state)});
 // The first two screens are on the page itself, because there is no character yet.
-export function opening(){let at=QUESTS[STORY[0]]?.start;const out=[];for(let i=0;i<6&&at;i++){const c=CARDS[at];if(!c)break;out.push({text:c.text,button:c.b[0]?.t||'Next',name:c.type==='name'});if(c.type==='name')break;at=c.b[0]?.to;}return out;}
+export function opening(){let at=QUESTS[STORY[0]]?.start;const out=[];for(let i=0;i<6&&at;i++){const c=CARDS[at];if(!c)break;c.text.split(SEP).forEach((v,j,l)=>out.push({text:v,button:j<l.length-1?'Continue':c.b[0]?.t||'Next',name:c.type==='name'&&j===l.length-1}));if(c.type==='name')break;at=c.b[0]?.to;}return out;}
