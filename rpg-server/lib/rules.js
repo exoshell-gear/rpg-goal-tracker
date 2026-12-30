@@ -43,11 +43,18 @@ export const RULES={
  q4:{goal:'Bring food to the dragon',did:'The dragon has her food.',wait:{at:'later',start:'q4-push',button:'Go to Bram'},time:'Afternoon',luck:[6,10],enter:(s,t,at)=>{if(at==='wake'){s.player.hp=Math.ceil(s.player.maxHp*.4);t.time='Evening';}}},
  q5:{goal:'Find Bram in the woods',did:'You found Bram.',wait:{at:'later',start:'q5-fire',button:'Look for Bram'},time:'Evening',enter:(s,t,at)=>{if(at==='fire')t.time='Night';}},
  q6:{goal:'Save the village',did:'The orcs are gone.',time:'Night',
-  enter:(s,t,at)=>{if(at==='axe')s.player.hp=1;if(at==='morning')t.time='Morning';},
-  text:(s,t,at,x)=>{if(at==='light'&&t.puzzle)return WHERE.find(p=>p[0]===t.puzzle.right)[4];
-   if(boy(s))return x;return at==='pull'?'You fall.\nA young guard pulls you up.':at==='boy'?'The young guard is lying on the ground.\nHe does not move anymore.':x;},
-  place:(t,at,x)=>at==='light'&&t.puzzle?WHERE.find(p=>p[0]===t.puzzle.right)[3]:x}
+  enter:(s,t,at)=>{
+   t.puzzle||=puzzle();t.left??=31;
+   // How many people are still alive. Everything that takes time costs some of them.
+   if(at==='stop')t.left=t.hours?Math.max(16,t.left-2):22;if(at==='hour')t.hours=(t.hours||0)+1;
+   if(at==='turn'||at==='dark')t.left=Math.max(10,t.left-3);
+   if(at==='climb')t.left=Math.max(7,Math.round(t.left*.58));if(at==='nine'||at==='sit')t.left=Math.max(4,t.left-2);
+   if(at==='dark')t.puzzle.tried.push(t.puzzle.pick);
+   if(at==='axe')s.player.hp=1;if(at==='sun')t.time='Morning';},
+  split:(s,t,at)=>at==='there'?t.puzzle.pick===t.puzzle.right?0:1:null,
+  text:(s,t,at,x)=>at==='light'&&t.puzzle.tried.length?x.replace('You were right. The wizard is here.','This is the right place. The wizard is here.'):boy(s)?x:x.replace('The boy with the big ears is dead.\nHe is not scared anymore.','The young guard is dead.\nHe is not scared anymore.').replace('The boy with the big ears is standing on your other side','A young guard is standing on your other side').replace('The boy sees','The guard sees').replace('The boy with the big ears','The young guard').replace('the boy with the big ears','the young guard'),
+  fill:(t,x)=>{const p=t.puzzle;if(!p)return x;const W=p.way.map(k=>WHERE[k]);return x.replaceAll('[left]',num(t.left)).replace(/\[(in|try|to|say)(\d)\]/g,(_,a,n)=>W[n-1][{try:'it'}[a]||a]).replaceAll('[deny]',WHERE[p.deny].in).replace('[window]',WHERE[p.pick||p.right].light);},
+  place:(t,at,x)=>['dark','light'].includes(at)?WHERE[t.puzzle.pick||t.puzzle.right].place:x}
 };
-export const wrong=t=>t.puzzle||=puzzle();
 // What a player usually has when he gets to this quest. Only for the test links.
 export function kit(s,n){const p=s.player;s.done=n-1;if(n>2){p.gold=12;s.wounded=3;}if(n>3){p.items.minor=Math.min(2,slots(p));s.things['Spell book of the witch']=1;}}

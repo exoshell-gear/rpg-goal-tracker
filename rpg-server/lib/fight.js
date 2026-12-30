@@ -46,7 +46,7 @@ const FOES={
 const KINDS={undead:[['walker',55],['deadorc',25],['armor',20]],orc:[['brute',1],['knives',1],['shield',1],['angry',1],['coward',1],['horn',1]]};
 // Six kinds of orcs. Each of them has one thing that changes how you fight him.
 export const ORCS=KINDS.orc.map(([k])=>k);
-const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.08,miss:.24,agile:1.7},armor:{name:'the dead warrior in armor',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:1.9,miss:.55,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.65,miss:.16,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:.92,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.7,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.8,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.84,agile:1.8},big:{name:'the giant spider',agile:2.6},troll:{name:'the troll',hp:1.22,force:1.22,miss:.42,cap:.5,agile:1.3}};
+const KIND={deadorc:{name:'the dead orc',hp:1.25,force:1.08,miss:.24,agile:1.7},armor:{name:'the dead soldier',hp:1,agile:1.4},hand:{name:'the dead hand',hp:.7,force:.7,agile:2.4},brute:{name:'the big orc',hp:1.3,force:1.9,miss:.55,cap:.5,agile:1.6},knives:{name:'the orc with two knives',hp:1,force:.65,miss:.16,agile:2.3},shield:{name:'the orc with the shield',hp:.8,force:.92,agile:1.6},angry:{name:'the angry orc',hp:1.15,force:.7,agile:1.8},coward:{name:'the scared orc',hp:1.1,force:.8,agile:1.9},horn:{name:'the orc with the horn',hp:1.1,force:.84,agile:1.8},big:{name:'the giant spider',agile:2.6},troll:{name:'the troll',hp:1.22,force:1.22,miss:.42,cap:.5,agile:1.3}};
 const kindOf=k=>{let x=Math.random()*(k==='orc'?6:100);for(const [id,p] of KINDS[k]||[]){x-=p;if(x<=0)return id;}return null;};
 const MISS={orc:.25,undead:.2},FORCE={orc:.68,undead:.72},FAR=['shoot','fire','ice','bomb'],BIG={undead:1,griffin:1.4};
 const SPECIAL={knives:[[4,'Knife'],[6,'Two knives']],coward:[[6,'Rock throw'],[4,'Bite']],shield:[[6,'Shield'],[6,'Club']],brute:[[8,'Big club'],[8,'Headbutt']],troll:[[8,'Big club'],[8,'Stomp']]};
@@ -153,7 +153,7 @@ export function round(s,w,c,id,r,hit){
  }
  f.both=both;let over=p.hp<=0?'lost':null;
  if(!over&&f.foe.hp<=0){if(!f.fled)who='Your turn';f.dead++;if(f.fled){f.dead--;f.fled=false;}else if(!['bribe','horn'].includes(id))say(f.practice||K==='imp'||K==='undead'||f.boss?`${cap(f.foe.name)} is down!`:`${cap(f.foe.name)} is dead!`);if(f.thief){const t=f.thief;f.thief=null;if(t.gold)p.gold+=t.gold;else p.items[t.item]++;say('You take your things back.');}
-  const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough,f.kinds?.[f.i%f.kinds.length]);f.turns=0;if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
+  const nextFoe=()=>{who='';f.i++;f.guarded=false;f.foe=newFoe(f.kind,f.i,f.L,f.n,f.tough,f.kinds?.[f.i%f.kinds.length]);if(f.strong)f.foe.hp=f.foe.max=Math.round(f.foe.max*f.strong);f.turns=0;if(K==='spider'&&f.left===0&&f.n>1)f.foe.name='the last spider';};
   if(f.left>0){f.left--;nextFoe();if(K==='spider'){who='Its turn';bite();if(p.hp<=0)over='lost';}else say(`${cap(f.foe.name)} wants to fight you!`);}
   else over='won';
   if(over==='won')who='';if(over==='won')say(f.endless?'There is no time to rest.':f.ran&&!f.dead?'He is gone, and you are still standing.':f.kind==='imp'&&!f.dead?'They are gone, and so are your things.':'You have won the fight!');}

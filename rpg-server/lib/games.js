@@ -33,6 +33,6 @@ export function play(g,id,r){
 }
 // Rock, paper, scissors, as they play it here. Everybody knows how it works.
 export const RPS=[['stone','Stone','the stone'],['cloak','Cloak','the cloak'],['dagger','Dagger','the dagger']],BEATS={stone:'dagger',dagger:'cloak',cloak:'stone'};
-// Where the wizard is. Three people say something, and exactly one of them is right. That can only be true for one place.
-export const WHERE=[['castle','in his castle','Castle','The castle','You get to the castle of the wizard.\nThere is light behind the window, and you knock.'],['mine','in the mine','Mine','The mine','You get to the mine.\nThere is light behind a door, and you knock.'],['tower','in the watchtower','Watchtower','The old watchtower','You get to the old watchtower.\nThere is light behind the window, and you knock.']];
-export function puzzle(){const [x,y]=mix(WHERE),who=mix(['the healer','a guard','the shopkeeper']);return {right:y[0],lines:mix([`He is ${x[1]}`,`He is not ${x[1]}`,`He is not ${y[1]}`]).map((l,i)=>`“${l},” says ${who[i]}.`)};}
+// Where the wizard is. Mara says one place, the healer says that this is wrong, and the shopkeeper says no to one of the two. Exactly one of them is right.
+export const WHERE={castle:{b:'Castle',in:'in his castle',it:'his castle',say:'the castle of the wizard',to:'the castle',place:'The castle',light:'window'},mine:{b:'Mine',in:'in the mine',it:'the mine',say:'the mine',to:'the mine',place:'The mine',light:'door'},tower:{b:'Watchtower',in:'in the watchtower',it:'the watchtower',say:'the watchtower',to:'the watchtower',place:'The old watchtower',light:'window'}};
+export function puzzle(){const way=mix(Object.keys(WHERE)),deny=way[R(2)];return {way,deny,right:deny,tried:[]};}
