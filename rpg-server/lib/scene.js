@@ -1,5 +1,6 @@
 // What the player sees: one screen with a few short lines, and what he can do there.
 import {progress} from './story.js';
+import {SEP} from './text.js';
 import {slots} from './bag.js';
 import {view} from './fight.js';
 import {FOOD} from './shop.js';
@@ -7,7 +8,15 @@ export const ID='briarwatch-living',HOME='Briarwatch';
 export const choice=(opts,x={})=>({type:'choice',step:true,options:opts.map(([id,label])=>({id,label})),...x});
 export const ROLL={pending:{type:'card',roll:true}},FIGHT={pending:{type:'fight'}};
 const names=o=>Object.entries(o||{}).filter(([,n])=>n>0).map(([k,n])=>n>1?`${k} × ${n}`:k);
+// A long text is spread over several screens. You read the last one together with what you can do.
 export function screen(s,text,action,x={}){
+ const parts=[text].flat().filter(Boolean).join('\n').split(SEP).map(v=>v.trim()).filter(Boolean);
+ if(parts.length>1){const {beats,lastRoll,...rest}=x,r=show(s,parts[0],choice([['page','Continue']]),{beats,lastRoll,place:x.place,time:x.time});s.held={parts:parts.slice(1),action,x:rest};return r;}
+ return show(s,parts[0]||'',action,x);
+}
+export const turnPage=s=>{const {parts,action,x}=s.held;return screen(s,parts.join(SEP),action,x);};
+function show(s,text,action,x={}){
+ s.held=null;
  const p=s.player,goal=s.mode==='quest'||s.try?s.t?.goal||'':'';s.turn++;const all=[text].flat().filter(Boolean).join('\n'),narration=[all];s.history=[...(s.history||[]),{turn:s.turn,narration}].slice(-12);
  s.place=x.place||s.place||HOME;s.time=x.time||s.time||'Night';s.pending=x.pending||{type:'card',opts:(action.options||[]).map(o=>o.id)};
  // Between two things, there is time to drink a potion.

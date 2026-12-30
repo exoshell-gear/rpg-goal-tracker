@@ -56,7 +56,7 @@ export const RULES={
    if(at==='dark')t.puzzle.tried.push(t.puzzle.pick);
    if(at==='axe')s.player.hp=1;if(at==='sun')t.time='Morning';},
   split:(s,t,at)=>at==='there'?t.puzzle.pick===t.puzzle.right?0:1:null,
-  text:(s,t,at,x)=>at==='light'&&t.puzzle.tried.length?x.replace('You were right. The wizard is here.','This is the right place. The wizard is here.'):boy(s)?x:x.replace('The boy with the big ears is dead.\nHe is not scared anymore.','The young guard is dead.\nHe is not scared anymore.').replace('The boy with the big ears is standing on your other side','A young guard is standing on your other side').replace('The boy sees','The guard sees').replace('The boy with the big ears','The young guard').replace('the boy with the big ears','the young guard'),
+  text:(s,t,at,x)=>at==='light'&&t.puzzle.tried.length?x.replace('You were right.','This is the right place.'):boy(s)?x:x.replace('The boy with the big ears is there','A young guard is there').replaceAll('The boy with the big ears','The young guard').replaceAll('the boy with the big ears','the young guard').replace('The boy sees','The guard sees'),
   fill:(t,x)=>{const p=t.puzzle;if(!p)return x;const W=p.way.map(k=>WHERE[k]);return x.replaceAll('[left]',num(t.left)).replace(/\[(in|try|to|say)(\d)\]/g,(_,a,n)=>W[n-1][{try:'it'}[a]||a]).replaceAll('[deny]',WHERE[p.deny].in).replace('[window]',WHERE[p.pick||p.right].light);},
   place:(t,at,x)=>['dark','light'].includes(at)?WHERE[t.puzzle.pick||t.puzzle.right].place:x}
 };

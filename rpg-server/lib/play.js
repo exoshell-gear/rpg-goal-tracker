@@ -4,7 +4,7 @@ import {randomInt} from 'node:crypto';
 import {QUESTS,CARDS} from './cards.js';
 import {newHero,gainXp} from './player.js';
 import {seal} from './engine.js';
-import {screen,fightScreen,canFlee,canBlow,choice,ROLL} from './scene.js';
+import {turnPage,screen,fightScreen,canFlee,canBlow,choice,ROLL} from './scene.js';
 import {shop,pay,restock,use,FOOD,GOODS,SELL,wanted} from './shop.js';
 import {gold,thing,health,owns,keep,lose,atLeast,slots,room} from './bag.js';
 import {RULES,kit} from './rules.js';
@@ -14,8 +14,8 @@ import {dragonFight} from './dragon.js';
 import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
-import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B121',ENGINE=7;
+import {num,cap,R,pick,mix,an,list,flow,SEP} from './text.js';
+export const BUILD='B122',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -44,7 +44,7 @@ function restart(s){const q=card(s,s.try).q;s.trip=null;s.t={};s.fight=null;s.pl
 // Before a quest starts, you hear what it is, and you can still say no.
 function brief(s,n){
  const id=STORY[n-1];if(s.waiting===id||n<3)return quest(s,n);s.t={};
- return screen(s,`Quest: ${RULES[id]?.goal||name(id)}.\nWhen you start, you cannot go back until it is done.`,choice([['begin','Start the quest'],['home','Not now']],{calm:true}),{place:'Briarwatch',time:s.time});
+ return screen(s,`Quest: ${RULES[id]?.goal||name(id)}.`,choice([['begin','Start the quest'],['home','Not now']],{calm:true}),{place:'Briarwatch',time:s.time});
 }
 function quest(s,n){
  const id=STORY[n-1],Q=QUESTS[id],back=s.waiting===id&&card(s,RULES[id]?.wait?.start)?RULES[id].wait.start:null;s.waiting=null;s.mode='quest';s.q=id;s.t={time:RULES[id]?.time};s.fight=null;s.place='Briarwatch';s.purse={};let at=back||Q.start;
@@ -54,7 +54,7 @@ function quest(s,n){
 // ---- The village
 const SPOT={tavern:'Tavern',shop:'Shop',smith:'Blacksmith',dojo:'Dojo',heal:'Healing house'};
 // What the last quest has done to the village. You read it once. After that, you are simply in the village.
-function marks(s,text){const l=text.split('\n');if(s.done===5||l.length<2)return text;if(s.home===s.done)return l[0];return s.done===2&&s.wounded===6?l[0]+'\nAll six beds in the healing house are full.':text;}
+function marks(s,text){const l=text.split('\n');if(l.length<2||s.home===s.done&&s.done!==5)return l[0];return (s.done===2&&s.wounded===6?'All six beds in the healing house are full.':l[1])+SEP+l[0];}
 function village(s,x={}){
  s.mode='village';s.fight=null;s.t={};s.place='Briarwatch';const h=card(s,'x-village-home'+s.done),n=s.done+1,closed=s.done===5,wait=s.waiting===STORY[n-1]?RULES[s.waiting]?.wait:null,text=marks(s,h?.text||'');
  s.home=s.done;s.time=h?.time||'Afternoon';
@@ -88,9 +88,9 @@ function comeHome(s){
  const {gold:g,things}=keep(s);s.pages=[];
  if(won.length){gold(s,won.length);s.pages.push({to:'x-village-paid',x:{fill:{weapons:arms(won),gold:num(won.length).toLowerCase()}}});}
  if(map&&!s.told.map){s.told.map=true;s.pages.push({to:'x-village-mapped',x:{}});}
- const l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${k} × ${n}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>4)l.splice(3,l.length,`${num(l.length-3).toLowerCase()} other things`);s.t={};s.mode='visit';
+ const l=[...(g>0?[g+' gold']:[]),...things.map(([k,n])=>n>1?`${num(n).toLowerCase()} ${k[0].toLowerCase()+k.slice(1)}${/(s|silk|bread|cider)$/i.test(k)?'':'s'}`:(/spoons$/.test(k)?t=>t:an)(k[0].toLowerCase()+k.slice(1)))];if(l.length>4)l.splice(3,l.length,`${num(l.length-3).toLowerCase()} other things`);s.t={};s.mode='visit';
  if(lost)return village(s);
- const more=s.pages.length>0;if(l.length||!more)s.pages.push({to:l.length?'x-village-back':'x-village-empty',x:{add:l.length?`You have brought home ${list(l)}.`:'',...(more?{only:'Everything else in your bag is safe now, too.'}:{})}});
+ const more=s.pages.length>0;if(l.length||!more)s.pages.push({to:l.length?'x-village-back':'x-village-empty',x:{add:l.length?`You have brought home ${list(l.slice(0,2))}.`+(l.length>2?`${SEP}And ${list(l.slice(2))}!`:''):'',...(more?{only:'Everything else in your bag is safe now, too.'}:{})}});
  return page(s);
 }
 // ---- Playing the cards
@@ -143,20 +143,20 @@ function go(s,to,x={},deep=0){
  const old=!again&&c.again&&!s.try&&(to==='x-battlefield-map1'?s.told.map||s.done>5||owns(s,'Map of the orcs'):to==='x-forest-web1'?owns(s,'Spider silk'):reach(s,to)>0);if(old)c={...c,item:''};
  // Some places say something else each time that you come in.
  const own=c.lines?.length&&c.game!=='Shop'?c.lines[(t.line??={})[to]??=reach(s,to)%c.lines.length]:old?c.again:c.text||'';
- let text=PAUSE.has(to)?c.text:flow(own);const held=!again&&FALLS.includes(to)&&!s.try&&(owns(s,'Spider silk')?'silk':use(s,'Rope')&&'rope');if(held){c={...c,hp:0};text=held==='silk'?'You fall, but your rope of spider silk holds you.\nIt does not break.':'You fall, but your rope holds you.\nThen it breaks.';}
+ let text=PAUSE.has(to)?c.text:flow(own);const held=!again&&FALLS.includes(to)&&!s.try&&(owns(s,'Spider silk')?'silk':use(s,'Rope')&&'rope');if(held){c={...c,hp:0};text=held==='silk'?'You fall, but your rope of spider silk holds you.':'You fall, but your rope holds you.'+SEP+'Then it breaks.';}
  let got=[];
  if(!again){
   t.round=0;t.g=null;const goal=c.goal??GOALS[to];if(goal!=null)t.goal=goal;
   if(+c.gold&&c.type!=='end')gold(s,+c.gold);
   if(c.item){thing(s,c.item);if(s.trip&&s.mode==='trip'&&!s.told.find&&c.item[0]!=='-'&&!GOODS[c.item])s.trip.first=c.item;}
   // Mara needs the weapons of the orcs. If some of them ran away, you get fewer.
-  if(c.loot){const n=Math.min(c.loot,x.killed??c.loot);got=Array.from({length:n},()=>c.loot>5?'Axe':pick(ARMS));for(const a of got)thing(s,a);if(n<c.loot)text=n?`The fight is over.\nYou take ${arms(got)} for Mara.`:c.loot>1?'The orcs are gone.':'The orc is gone.';}
+  if(c.loot){const n=Math.min(c.loot,x.killed??c.loot);got=Array.from({length:n},()=>c.loot>5?'Axe':pick(ARMS));for(const a of got)thing(s,a);if(n<c.loot)text=n?`You take ${arms(got)} for Mara.`:c.loot>1?'The orcs are gone.':'The orc is gone.';}
   if(to==='x-mountains-busy')s.castle=true;if(TOPIC.test(to)){(s.asked??={})[to]=(s.asked[to]||0)+1;(t.asked??=[]).push(to);}if(+c.hp&&!(to==='x-tavern-plate'&&s.ate))health(s,+c.hp);if(to==='x-tavern-plate')s.ate=true;
   if(to==='x-village-better'){gold(s,-SMITH[s.player.gear.weapon||0]);s.player.gear.weapon=(s.player.gear.weapon||0)+1;}
   if(to==='x-village-healed')gold(s,-HEAL);
   // She buys all of your mandrakes at once.
-  if(to==='x-village-mandrake'&&!s.try){const n=s.things.Mandrake||0;delete s.things.Mandrake;gold(s,n);if(n>1)text=`“${cap(num(n))} mandrakes! These will save somebody,” says the healer.\nShe gives you ${num(n).toLowerCase()} gold for them.`;}
-  if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion){if(c.potion>0&&room(s.player,'minor')<1){text=c.full||text+'\nBut your bag is already full.';if(to==='q6-gift')s.player.hp=Math.min(s.player.maxHp,s.player.hp+8);}else s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);}if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
+  if(to==='x-village-mandrake'&&!s.try){const n=s.things.Mandrake||0;delete s.things.Mandrake;gold(s,n);if(n>1)text=`“These will save somebody,” says the healer.${SEP}She gives you ${num(n).toLowerCase()} gold for the mandrakes.`;}
+  if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion){if(c.potion>0&&room(s.player,'minor')<1){text=c.full||text+SEP+'But your bag is already full.';if(to==='q6-gift')s.player.hp=Math.min(s.player.maxHp,s.player.hp+8);}else s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);}if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
   if(to==='x-all-imp'&&s.trip){t.stolen=Math.min(s.player.gold,Math.max(1,Math.round(s.trip.gold*.4)));gold(s,-t.stolen);}
   if(to==='x-all-upside'&&t.stolen)gold(s,t.stolen);
   if(to==='x-battlefield-drink'&&s.trip)s.trip.calm=true;
@@ -167,7 +167,7 @@ function go(s,to,x={},deep=0){
  if(to==='x-mountains-advice'){if(!again){let left=QUOTES.map((_,i)=>i).filter(i=>!(s.heard||[]).includes(i));if(!left.length){s.heard=[];left=QUOTES.map((_,i)=>i).filter(i=>i!==t.quote);}t.quote=pick(left);(s.heard??=[]).push(t.quote);}text=`“${QUOTES[t.quote]}”`;}
  text=(Q?.text?.(s,t,at,text)??text);
  const F=v=>Q?.fill?Q.fill(t,v):v,say=v=>F(v).replaceAll('[name]',s.identity.name).replace('[thing]',x.thing||'it').replace('[weapons]',x.fill?.weapons||arms(got.length?got:['Axe','Club'])).replace('[weapon]',(got[0]||'Axe').toLowerCase()).replace('[gold]',x.fill?.gold||'one'),where={place:x.here||Q?.place?.(t,at,c.place)||c.place||x.place,time:s.mode==='quest'?t.time:s.time,beats:x.beats,lastRoll:x.lastRoll};
- const front=x.say?x.say+(x.flow?' ':'\n'):'';text=x.only||say(front+text);if(x.add)text+='\n'+x.add;
+ const front=x.say?x.say+(x.flow?' ':SEP):'';text=x.only||say(front+text);if(x.add)text+=SEP+x.add;
  const opts=(l,y={})=>screen(s,y.text||text,choice(l,y.x),where);
  switch(c.type){
   case 'split':{const n=branch(s,c,to,at);t.at=to;return go(s,c.b[n]?.to||c.b.at(-1)?.to,x,deep+1);}
@@ -206,11 +206,11 @@ const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
 const SAME='You are back where the path splits.';
 function path(s,c,w,x,front){
  const t=s.t,n=Math.max(1,Math.min(9,+c.n||3)),runs=s.mode==='quest';
- if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}const said=(c.lines||['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']).filter(v=>v!==t.said);t.said=pick(said.length?said:[t.said]);return screen(s,front+t.said,sorted(['left','right']),w);}
+ if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}const said=(c.lines||['It is still behind you.','You can hear it breathe.','A tree falls down behind you.']).filter(v=>v!==t.said);t.said=pick(said.length?said:[t.said]);return screen(s,front+t.said,sorted(['left','right']),w);}
  if(c.mode!=='back'){
   if(!t.forks||t.way!==t.at){const d=mix(c.dead?.length?c.dead:['It’s a dead end.']);t.way=t.at;t.fork=0;t.run=false;t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[i%d.length]};});x={...x,first:true};}
   const f=t.forks[t.fork],a=sorted(f.l),r=c.rooms?.[t.fork-1];if(t.fork)a.options.push({id:'turn',label:'Turn back'});else if(c.rooms?.length)a.options.push({id:'door',label:'Go back to the door'});
-  return screen(s,front+(x.first?flow(c.text):x.same?SAME:x.turned?c.rooms?.length?(r?'You go back. '+flow(r):'You are back at the door.\nThe path splits here.'):'You go back to where the path split before.':r?flow(r)+'\nThe path splits again.':t.fork%2?'The path splits again.':'You walk on, and the path splits again.'),a,w);}
+  return screen(s,front+(x.first?flow(c.text):x.same?SAME:x.turned?c.rooms?.length?(r?'You go back. '+flow(r):'You are back at the door.'):'You go back to where the path split before.':r?flow(r):t.fork%2?'The path splits again.':'You walk on, and the path splits again.'),a,w);}
  if(!t.forks){const d=['It’s a dead end.'];t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[0]};});}
  if(!t.run){t.run=true;t.fork=t.forks.length-1;x={...x,first:true};}
  const l=BACK[t.forks[t.fork].right]==='straight'?['straight','right']:['left','right'],q='Which way did you come?';
@@ -238,7 +238,7 @@ function follow(s,c,w,x){
  const t=s.t;
  if(!t.near)t.near=mix([0,...mix(unseen(s,c)).slice(0,2)]);
  // Outside of the quest, you can always go straight to the witch, and you can always leave.
- const out=s.mode==='trip'&&card(s,'x-witch-out'),text=(x.say?x.say+'\n':'')+flow((out?t.been?c.tripagain:c.trip:t.been&&c.again)||c.text||'');
+ const out=s.mode==='trip'&&card(s,'x-witch-out'),text=(x.say?x.say+SEP:'')+flow((out?t.been?c.tripagain:c.trip:t.been&&c.again)||c.text||'');
  return screen(s,text.replaceAll('[name]',s.identity.name),choice([...(out?[...t.near].sort((a,b)=>a-b):t.near).map(i=>['f'+i,out&&!i?'Go to the witch':c.b[i].t]),...(out?[['leave','Leave the forest']]:[])]),w);
 }
 // ---- Small games
@@ -251,10 +251,10 @@ function game(s,c,text,w,x){
  if(c.game==='Balancing')return screen(s,text,{type:'balance',label:c.label||'Walk'},{...w,...ROLL});
  if(/^Buy/.test(c.game)){
   const k=/wizard/.test(c.game)?'greater':'minor',one=+c.price||PRICE[k],free=room(p,k),n=Math.min(free,Math.floor(p.gold/one)),l=[];for(let i=1;i<=n;i++)l.push(['buy'+i,`${TITLE(i)} · ${i*one} gold`]);
-  return say([...l,['buy0',n?'I do not need any':'Leave']],n?text:text+(free?`\nOne costs ${one} gold, and you do not have that.`:'\nBut your bag is already full.'));}
+  return say([...l,['buy0',n?'I do not need any':'Leave']],n?text:text+SEP+(free?`One costs ${one} gold, and you do not have that.`:'But your bag is already full.'));}
  if(GAMES.includes(c.game)){
   if(t.g)return say(t.g.opts,t.g.text);
-  const left=PURSE-(s.purse[t.at]||0),b=bets(s,left);if(left<1)return say([['stop','Stand up']],'“I have no gold left,” you hear.\n“Come back another day.”'.replace('you hear',c.q.includes('tavern')&&/woman/.test(t.at)?'she says':'he says'));
+  const left=PURSE-(s.purse[t.at]||0),b=bets(s,left);if(left<1)return say([['stop','Stand up']],'“I have no gold left,” you hear.'.replace('you hear',c.q.includes('tavern')&&/woman/.test(t.at)?'she says':'he says'));
   if(!b.length)return say([['stop','Stand up']],'You do not have enough gold to play.');
   return s.told[c.game]?say([...b.map(n=>['bet'+n,`Play for ${n} gold`]),['how','How does it work?'],['stop','Not today']]):say([['rules','Continue']],rule(c.game));}
  return say(RPS.map(([id,l])=>[id,l]));
@@ -268,7 +268,7 @@ function played(s,c,id,r){
   if(id.startsWith('bet')){const bet=+id.slice(3),at=t.at,left=PURSE-(s.purse[at]||0),{g,text,opts}=deal(c.game,{bet,left,who:/-big/.test(at)?'big':''},r);t.g={...g,text,opts};return go(s,at);}
   const o=playGame(t.g,id,r);if(o.won===undefined){t.g.text=o.text;t.g.opts=o.opts;return go(s,t.at);}
   const n=o.won?o.gold??t.g.bet:t.g.bet;s.purse[t.at]=(s.purse[t.at]||0)+(o.won?n:-n);gold(s,o.won?n:-n);t.g=null;return go(s,c.b[o.won?0:1]?.to,{say:o.text});}
- const her=RPS[r(3)-1];if(her[0]===id)return go(s,t.at,{only:`You: ${id}. She: ${id}.\nNobody wins. Pick again!`});
+ const her=RPS[r(3)-1];if(her[0]===id)return go(s,t.at,{only:`You: ${id}. She: ${id}.\nNobody wins!`});
  return go(s,c.b[BEATS[id]===her[0]?0:1]?.to,{say:`You: ${id}. She: ${her[0]}.${s.mode==='quest'?'':BEATS[id]===her[0]?' You win!':' You lose!'}`});
 }
 // ---- Fights
@@ -281,7 +281,7 @@ function fight(s,c){
    if(+c.strength)s.fight.foe.hp=s.fight.foe.max=+c.strength;}} // it does not grow with you: one day, somebody can beat it
  else{const [kind,own]=FOE[c.foe]||FOE.Orc;const orc=kind==='orc'&&!own,kinds=c.kinds||(orc?mix(ORCS):undefined);s.fight=makeFight(s,null,{kind,n:Math.max(1,Math.min(6,+c.n||1)),kinds,practice:!!c.practice,sub:own==='the troll'?'troll':kinds?undefined:own||kind==='undead'||kind==='spar'?null:undefined,name:own});if(c.endless)s.fight.endless=true;if(c.strong){s.fight.strong=+c.strong;s.fight.foe.hp=s.fight.foe.max=Math.round(s.fight.foe.max*s.fight.strong);}}
  s.fight.was=was;s.fight.gold=p.gold;
- if(s.trip)s.trip.fought=true;return fightScreen(s,(LOOK[s.fight.foe.sub]?LOOK[s.fight.foe.sub].replace(/^He/,cap(s.fight.foe.name))+'\n':'')+'What do you do?');
+ if(s.trip)s.trip.fought=true;return fightScreen(s,(LOOK[s.fight.foe.sub]?LOOK[s.fight.foe.sub].replace(/^He/,cap(s.fight.foe.name)):'What do you do?'));
 }
 function fightOn(s,c,input,r){
  const id=String(input.id||'').match(/^m:([a-z]+)/)?.[1],p=s.player,f=s.fight;if(!id)throw Error('Choose an available action.');
@@ -292,7 +292,7 @@ function fightOn(s,c,input,r){
  const won=done==='won'&&!c.nowin,n=f.dead||(f.kind==='orc'?1:0),killed=Math.max(0,(f.dead||0)-(f.paid||0));s.fight=null;if(s.trip)s.trip.gold=Math.max(0,s.trip.gold+p.gold-f.gold);
  if(c.practice){p.hp=f.was;if(won)gainXp(p,5*(f.dead||1));}else if(s.mode==='quest'){if(!won)atLeast(s,.4);}else if(won)gainXp(p,12*n);else if(c.keep)p.hp=Math.max(1,Math.ceil(p.maxHp*.3)); // somebody has saved you, and your bag too
  else{lose(s);p.hp=p.maxHp;}
- const to=c.b[won?0:1]?.to;if(!to)return s.mode==='trip'&&!won?card(s,'x-village-wake')?go(s,'x-village-wake',{beats,place:'The healing house'}):screen(s,'You wake up in the healing house.\nEverything in your bag is gone.',choice(after(s)),{place:'The healing house',beats}):over(s,{beats});
+ const to=c.b[won?0:1]?.to;if(!to)return s.mode==='trip'&&!won?card(s,'x-village-wake')?go(s,'x-village-wake',{beats,place:'The healing house'}):screen(s,'You wake up in the healing house.'+SEP+'Your bag is empty.',choice(after(s)),{place:'The healing house',beats}):over(s,{beats});
  if(won&&s.trip&&f.kind==='orc'&&f.kinds?.includes('horn')&&killed&&!owns(s,'Orc horn')&&card(s,'x-all-horn')&&R(2))s.trip.horn=true;
  return go(s,to,{beats,...(won&&f.kind==='orc'?{killed}:{}),...(!won&&s.trip&&!c.keep?{place:'The healing house'}:{}),...(card(s,to)?.type==='path'?{same:true}:{})});
 }
@@ -301,6 +301,7 @@ export function turn(s,input={},random=rollDie){
  if(s.engine!==ENGINE)return begin({mode:'custom',name:s.identity?.name,className:s.identity?.className});
  // Gold is worth more than it was. An older game gets the same amount in new coins.
  if(!s.lean){s.lean=true;s.player.gold=Math.round(s.player.gold/5);if(s.trip)s.trip.gold=Math.round((s.trip.gold||0)/5);if(s.fight)s.fight.gold=s.player.gold;for(const x of s.shop?.shelf||[])delete x.sale;}
+ if(input.id==='page'){if(!s.held)throw Error('Choose an available action.');return turnPage(s);}
  if(input.hit)s.lit=true;const t=s.t||={},p=s.player,id=String(input.id||''),no=()=>{throw Error('Choose an available action.');};
  if(input.useItem){
   const k=input.useItem;if(s.last&&FOOD[k]&&use(s,k)){p.hp=Math.min(p.maxHp,p.hp+FOOD[k]);const l=s.last;return screen(s,l.text,l.action,{place:l.place,time:l.time});}
@@ -318,7 +319,7 @@ export function turn(s,input={},random=rollDie){
    return go(s,c.b[ok?0:1]?.to||c.b[0]?.to);}
   const die=random(20),ok=die>=(ODDS[c.odds||'normal']??9);
   // It goes wrong, but you have a lucky coin. Then you can roll again, once.
-  if(!ok&&!t.coin&&!s.try&&s.things['Lucky coin']>0){t.coin=t.at;return screen(s,'This is going wrong.\nBut you still have your lucky coin.',choice([['coin','Use the coin, and roll again'],['nocoin','Keep the coin']]),{lastRoll:{roll:die}});}
+  if(!ok&&!t.coin&&!s.try&&s.things['Lucky coin']>0){t.coin=t.at;return screen(s,'This is going wrong.'+SEP+'But you still have your lucky coin.',choice([['coin','Use the coin, and roll again'],['nocoin','Keep the coin']]),{lastRoll:{roll:die}});}
   t.coin=null;return go(s,c.b[ok?0:1]?.to||c.b[0]?.to,{lastRoll:{roll:die}});}
  if(s.pending?.shop&&id==='pay'){pay(s,input.basket);return go(s,t.at,{paid:true});}
  if(!s.pending?.opts?.includes(id))no();
@@ -353,7 +354,7 @@ export function turn(s,input={},random=rollDie){
  if(!to)return over(s);
  if(to==='x-village-healed'&&p.gold<HEAL)to='x-village-healfree';
  const need=to==='x-village-better'?SMITH[p.gear.weapon||0]:cost(s,to);
- if(need>p.gold)return screen(s,`You do not have enough gold.\nYou need ${need} gold.`,choice(t.from===t.at?[['poor','Go back']]:after(s)));
+ if(need>p.gold)return screen(s,`You need ${need} gold for that.`,choice(t.from===t.at?[['poor','Go back']]:after(s)));
  return go(s,to,{fresh:to===t.at});
 }
 export const sealed=r=>({...r.scene,token:seal(r.state)});

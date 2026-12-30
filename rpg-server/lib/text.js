@@ -3,7 +3,9 @@ const N=['no','one','two','three','four','five','six','seven','eight','nine','te
 export const num=n=>N[n]??String(n);
 export const cap=t=>t[0].toUpperCase()+t.slice(1);
 // Two sentences stay together. An empty line on the card is a real pause, and so is every break in a longer text.
-export const flow=t=>/\n\s*\n/.test(t)?t.replace(/\n\s*\n/g,'\n'):t.split('\n').filter(x=>x.trim()).length===2?t.split('\n').map(x=>x.trim()).filter(Boolean).join(' '):t;
+// One screen, one thing. What comes after this line is on the next screen.
+export const SEP='\n---\n';
+export const flow=t=>t.includes(SEP)?t.split(SEP).map(flow).join(SEP):/\n\s*\n/.test(t)?t.replace(/\n\s*\n/g,'\n'):t.split('\n').filter(x=>x.trim()).length===2?t.split('\n').map(x=>x.trim()).filter(Boolean).join(' '):t;
 export const R=n=>Math.floor(Math.random()*n);
 export const pick=l=>l[R(l.length)];
 export const mix=l=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
