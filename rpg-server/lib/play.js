@@ -206,7 +206,7 @@ const sorted=l=>choice(ORDER.filter(k=>l.includes(k)).map(k=>[k,WAY[k]]));
 const SAME='You are back where the path splits.';
 function path(s,c,w,x,front){
  const t=s.t,n=Math.max(1,Math.min(9,+c.n||3)),runs=s.mode==='quest';
- if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}return screen(s,front+pick(c.lines||['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']),sorted(['left','right']),w);}
+ if(c.mode==='run'){if(!t.run_){t.run_=1;return screen(s,front+flow(c.text),sorted(['left','right']),w);}const said=(c.lines||['It is still behind you.\nThe path splits again.','You can hear it breathe.\nThe path splits again.','A tree falls down behind you.\nThe path splits again.']).filter(v=>v!==t.said);t.said=pick(said.length?said:[t.said]);return screen(s,front+t.said,sorted(['left','right']),w);}
  if(c.mode!=='back'){
   if(!t.forks||t.way!==t.at){const d=mix(c.dead?.length?c.dead:['It’s a dead end.']);t.way=t.at;t.fork=0;t.run=false;t.forks=Array.from({length:n},(_,i)=>{const l=i?['left','right']:['left','straight'];return {l,right:pick(l),dead:d[i%d.length]};});x={...x,first:true};}
   const f=t.forks[t.fork],a=sorted(f.l),r=c.rooms?.[t.fork-1];if(t.fork)a.options.push({id:'turn',label:'Turn back'});else if(c.rooms?.length)a.options.push({id:'door',label:'Go back to the door'});
