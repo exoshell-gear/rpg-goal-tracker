@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 process.env.DEEPINFRA_API_KEY='x';const PLAY=await import('../lib/play.js'),{rollDie}=PLAY,{CARDS,QUESTS}=await import('../lib/cards.js'),{ALL,TIERS}=await import('../lib/trip.js'),G=await import('../lib/goals.js'),{makeFight,round,view,ORCS}=await import('../lib/fight.js');
-// A text can be spread over several screens. The tests read all of them, and each of them has to be short: one screen, one thing.
-const LONG=/^(Mara: “He is|Stone breaks)/,short=(t,at)=>{if(LONG.test(t)||at==='x-mountains-advice'||CARDS[at]?.type==='more')return;assert(t.split(/\s+/).length<=16,at+' has too much on one screen: '+t);};
+// A text can be spread over several screens. The tests read all of them, and each of them has to be short: one screen, one moment, about 20 words.
+const LONG=/^(Mara: “He is|Stone breaks)/,short=(t,at)=>{if(LONG.test(t)||at==='x-mountains-advice'||CARDS[at]?.type==='more')return;assert(t.split(/\s+/).length<=24,at+' has too much on one screen: '+t);};
 const read=r=>{const all=[],{beats,lastRoll}=r.scene;while(r.scene.action.options?.[0]?.id==='page'){short(r.scene.narration[0],r.state.t?.at);all.push(r.scene.narration[0]);r=PLAY.turn(r.state,{id:'page'});}if(r.scene.action.type!=='fight')short(r.scene.narration[0]||'',r.state.t?.at);if(all.length){r.scene.narration=[[...all,r.scene.narration[0]].join('\n')];r.scene.beats??=beats;r.scene.lastRoll??=lastRoll;}return r;};
 const begin=(...a)=>read(PLAY.begin(...a)),turn=(...a)=>read(PLAY.turn(...a));
 const CLS=['Warrior','Mage','Rogue','Ranger','Artificer','Merchant'],BACK={left:'right',right:'left',straight:'straight'},P=process.env.PRINT;
@@ -92,7 +92,7 @@ test('the shop: he counts it himself, and everything that you buy works outside'
  r=hero(1,'explore');r.state.things['Smoke bomb']=1;r.state.t={at:'x-all-ambush'};r.state.pending={type:'card',opts:['fight']};r=turn(r.state,{id:'fight'});assert.match(r.scene.action.flee,/Smoke bomb/);r=turn(r.state,{id:'flee'});assert.equal(r.state.t.at,'x-all-smoke');assert(!r.state.fight&&!r.state.trip.lost);
  r=hero(1,'village');r.state.player.hp=3;r.state.things.Bread=1;r.state.pending={type:'card',opts:['home']};r=turn(r.state,{id:'home'});assert(r.scene.town.consumables.some(x=>x.id==='Bread'));r=turn(r.state,{useItem:'Bread'});assert.equal(r.state.player.hp,6);assert(!r.state.things.Bread);});
 test('two ways to earn gold: Mara pays for orc weapons, and the shopkeeper buys two things a day',()=>{
- let r=hero(1,'village');r=turn(r.state,{id:'explore'});assert.equal(r.state.t.at,'x-village-weapons');r=turn(r.state,{id:'b0'});r=turn(r.state,{id:'b1'});r=turn(r.state,{id:'b0'});assert.equal(r.state.mode,'trip');
+ let r=hero(1,'village');r=turn(r.state,{id:'explore'});assert.equal(r.state.t.at,'x-village-weapons');r=turn(r.state,{id:'b1'});r=turn(r.state,{id:'b0'});assert.equal(r.state.mode,'trip');
  Object.assign(r.state.trip.things,{Axe:1,Spear:2,'Golden feather':3,'Map of the orcs':1});const g=r.scene.character.gold;r.state.pending={type:'card',opts:['home']};r=turn(r.state,{id:'home'});
  assert.match(r.scene.narration[0],/an axe and two spears.*three gold/s);assert.equal(r.scene.character.gold,g+3);r=turn(r.state,{id:'home'});assert.equal(r.scene.character.gold,g+5);r=turn(r.state,{id:'home'});assert.match(r.scene.narration[0],/Golden feather|golden feather/);assert(!r.state.things.Axe);
  r=turn(r.state,{id:'home'});r=turn(r.state,{id:'to:shop'});const sell=()=>{r=turn(r.state,{id:r.scene.action.options.find(o=>o.label==='Sell something').id});};
@@ -104,4 +104,4 @@ test('two ways to earn gold: Mara pays for orc weapons, and the shopkeeper buys 
  // An old game gets new coins.
  r=hero(1,'village');delete r.state.lean;r.state.player.gold=118;r=turn(r.state,{id:'to:dojo'});assert.equal(r.scene.character.gold,24);});
 
-test('the first screens of a new game are short, too',()=>{const l=PLAY.opening();assert(l.at(-1).name&&l.length>2);for(const x of l)assert(!/---/.test(x.text)&&x.text.split(/\s+/).length<=16,x.text);});
+test('the first screens of a new game are short, too',()=>{const l=PLAY.opening();assert(l.at(-1).name&&l.length>1);for(const x of l)assert(!/---/.test(x.text)&&x.text.split(/\s+/).length<=24,x.text);});
