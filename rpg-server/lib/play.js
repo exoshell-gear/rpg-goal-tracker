@@ -15,7 +15,7 @@ import {begin as leave,next as walkOn,again} from './trip.js';
 import QUOTES from './quotes.js';
 import {GOALS} from './goals.js';
 import {num,cap,R,pick,mix,an,list,flow} from './text.js';
-export const BUILD='B120',ENGINE=7;
+export const BUILD='B121',ENGINE=7;
 export const rollDie=n=>randomInt(1,n+1);
 const STORY=Object.entries(QUESTS).filter(([,q])=>q.group==='story').sort((a,b)=>a[1].order-b[1].order).map(([id])=>id);
 const ODDS={always:0,easy:6,normal:9,hard:13,luck:17}; // what you have to roll, at least
@@ -151,7 +151,7 @@ function go(s,to,x={},deep=0){
   if(to==='x-village-healed')gold(s,-HEAL);
   // She buys all of your mandrakes at once.
   if(to==='x-village-mandrake'&&!s.try){const n=s.things.Mandrake||0;delete s.things.Mandrake;gold(s,n);if(n>1)text=`“${cap(num(n))} mandrakes! These will save somebody,” says the healer.\nShe gives you ${num(n).toLowerCase()} gold for them.`;}
-  if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion){if(c.potion>0&&room(s.player,'minor')<1)text+='\nBut your bag is already full.';else s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);}if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
+  if(c.all){gold(s,-s.player.gold);if(s.trip)s.trip.gold=0;}if(+c.potion){if(c.potion>0&&room(s.player,'minor')<1)text=c.full||text+'\nBut your bag is already full.';else s.player.items.minor=Math.max(0,(s.player.items.minor||0)+ +c.potion);}if(+c.xp&&c.type!=='end')gainXp(s.player,+c.xp);
   if(to==='x-all-imp'&&s.trip){t.stolen=Math.min(s.player.gold,Math.max(1,Math.round(s.trip.gold*.4)));gold(s,-t.stolen);}
   if(to==='x-all-upside'&&t.stolen)gold(s,t.stolen);
   if(to==='x-battlefield-drink'&&s.trip)s.trip.calm=true;

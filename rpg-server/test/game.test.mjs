@@ -27,7 +27,7 @@ for(const q of story)test(`${q}: every card can be reached, and every way ends i
  assert.deepEqual(Object.keys(CARDS).filter(k=>CARDS[k].q===q&&!seen.has(k)&&!split(k)&&!HIDDEN.includes(k)&&!(q==='q1'&&k==='q1-gates')),[]);console.log(q,'taps',Math.round(taps/N),q==='q2'?JSON.stringify(alive):'');});
 test('exploring: a full circle, never two fights in a row, and only what you bring home is yours',()=>{
  const seen=new Set(),n={},st={home:0,lost:0,taps:0,gold:0,met:0,fights:0};const N=5000;
- for(let g=0;g<N;g++){let r=hero(g,'explore');const home=r.scene.character.gold;if(g%2)Object.assign(r.state.things,{Torch:3,Rope:1,'Smoke bomb':1,'Lucky coin':1,Bread:2});if(g%7===2)r.state.player.hp=2;if(g%3===1){r.state.things['Crown of the giant']=1;r.state.order={'x-battlefield-two':g%4,'x-farms-secret':g%4,'x-all-woman':g%4};}let i=0,had=0,lost=0,last='',areas=new Set();const pr=P==='trip'&&g<2;
+ for(let g=0;g<N;g++){let r=hero(g,'explore');if(g%2)r.state.done=4;const home=r.scene.character.gold;if(g%2)Object.assign(r.state.things,{Torch:3,Rope:1,'Smoke bomb':1,'Lucky coin':1,Bread:2});if(g%7===2)r.state.player.hp=2;if(g%3===1){r.state.things['Crown of the giant']=1;r.state.order={'x-battlefield-two':g%4,'x-farms-secret':g%4,'x-all-woman':g%4};}let i=0,had=0,lost=0,last='',areas=new Set();const pr=P==='trip'&&g<2;
   for(;i<900&&r.state.mode!=='village';i++){const at=r.state.t.at;seen.add(at);check(r);if(pr&&r.scene.action.type!=='fight')say(r);
    const o=r.scene.action.options||[],walk=o.find(x=>x.id==='walk'),tr=r.state.trip;
    if(at!==last&&tr){for(const id of tr.seen.slice(had))if(ALL.some(e=>e.id===id)){st.met++;n[id]=(n[id]||0)+1;}had=tr.seen.length;last=at;}
